@@ -1,9 +1,50 @@
+# --- Your private files: never commit these ---
+# API key and settings (copy .env.example to .env)
 .env
+.env.*
+!.env.example
+# Your personal learner profile (copy learner_profile.example.md)
 learner_profile.md
+# Your progress, chats, mock interviews, generated exercises and usage
 data/
+# Exported backups from Settings -> Export all my data (if saved into this folder)
+fde-trainer-export-*.json
+
+# --- Python ---
 .venv/
+venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
+pip-wheel-metadata/
+
+# --- Tests, linters and type checks ---
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+test-results/
+playwright-report/
+
+# --- Logs and temporary files ---
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# --- Operating system files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Editors and local tool settings ---
+.vscode/
+.idea/
+*.code-workspace
+.claude/
