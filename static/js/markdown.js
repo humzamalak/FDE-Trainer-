@@ -22,7 +22,12 @@ export function renderMarkdown(md, target) {
     catch (e) { return tex.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   });
   target.innerHTML = html;
-  target.querySelectorAll("pre code").forEach((c) => { try { hljs.highlightElement(c); } catch (e) { /* unknown language */ } });
+  target.querySelectorAll("pre code").forEach((c) => {
+    // Remember the fence the author wrote: highlighting renames e.g. `py` to `language-python`,
+    // and only ```python / ```js / ```sql fences become runnable (```py stays read-only).
+    c.dataset.fence = [...c.classList].find((k) => k.startsWith("language-")) || "";
+    try { hljs.highlightElement(c); } catch (e) { /* unknown language */ }
+  });
 }
 
 // Short text (quiz questions/options) with inline Markdown such as `code`.

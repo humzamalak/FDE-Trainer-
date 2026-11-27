@@ -66,6 +66,7 @@ function f(x) { return x + 1; }
 - A SQL exercise passes when the query returns the same columns and rows as the solution. Order matters only if the solution has `ORDER BY`.
 - JavaScript tests are one statement per line; `assert(condition, message)` and `assertEqual(actual, expected)` are available, and `await` works.
 - Python exercises and examples may use `await` at the top level (asyncio lessons).
+- Every ` ```python `, ` ```javascript ` and ` ```sql ` example gets a Run button. Python examples that import a package the browser does not have (`anthropic`, `httpx`, `fastapi`, …) are shown read-only automatically. For any other code that only runs on the learner's machine (for example a test file that imports their project), use ` ```py `: it is highlighted as Python but has no Run button.
 
 ## Checklists and flashcards
 

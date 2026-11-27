@@ -382,13 +382,16 @@
 12-portfolio-projects/02-project-1-document-assistant#cards-document-assistant
 12-portfolio-projects/02-project-1-document-assistant#cl-milestones-minimum-version
 12-portfolio-projects/02-project-1-document-assistant#cl-stretch-goals-pick-two
+12-portfolio-projects/02-project-1-document-assistant#ex-score-an-eval-run
 12-portfolio-projects/02-project-1-document-assistant#wr-design-decisions-draft
 12-portfolio-projects/03-project-2-data-integration#cards-data-integration
 12-portfolio-projects/03-project-2-data-integration#cl-milestones-minimum-version
 12-portfolio-projects/03-project-2-data-integration#cl-stretch-goals-pick-two
+12-portfolio-projects/03-project-2-data-integration#ex-clean-and-validate-the-rows
 12-portfolio-projects/04-project-3-agent-with-guardrails#cards-agent-guardrails
 12-portfolio-projects/04-project-3-agent-with-guardrails#cl-milestones-minimum-version
 12-portfolio-projects/04-project-3-agent-with-guardrails#cl-stretch-goals-pick-two
+12-portfolio-projects/04-project-3-agent-with-guardrails#ex-the-agent-loop-with-guardrails
 12-portfolio-projects/05-shipping-and-presenting#cards-shipping-projects
 12-portfolio-projects/05-shipping-and-presenting#cl-ship-each-project
 12-portfolio-projects/05-shipping-and-presenting#q-1

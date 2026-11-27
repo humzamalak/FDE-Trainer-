@@ -17,9 +17,11 @@ const LANGS = { "language-python": "python", "language-javascript": "js", "langu
 // Earlier examples of the same language run first (notebook style), so later ones can use them.
 export function makeExamplesRunnable(article) {
   const earlier = { python: [], js: [], sql: [] };
-  const blocks = [...article.querySelectorAll("pre > code")].filter((c) => [...c.classList].some((k) => k in LANGS));
+  // The fence as written (set by renderMarkdown), so ```py examples stay read-only.
+  const fence = (c) => c.dataset.fence ?? [...c.classList].find((k) => k in LANGS);
+  const blocks = [...article.querySelectorAll("pre > code")].filter((c) => fence(c) in LANGS);
   blocks.forEach((codeEl) => {
-    const lang = LANGS[[...codeEl.classList].find((k) => k in LANGS)];
+    const lang = LANGS[fence(codeEl)];
     const original = codeEl.textContent.replace(/\n$/, "");
     const pre = codeEl.parentElement;
     const needs = lang === "python" && original.match(NEEDS_MACHINE);
