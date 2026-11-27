@@ -112,3 +112,13 @@ Q: Why is vLLM's OpenAI-compatible API useful?
 - [ ] It makes the model as good as GPT
 - [ ] It removes the need for GPUs
 :::
+
+:::cards Self-hosting
+When should a customer self-host instead of using an API? :: Data cannot leave the network, high steady volume keeps GPUs busy, or they already run GPUs.
+Why is vLLM popular? :: High throughput (continuous batching, PagedAttention) and an OpenAI-compatible API, so clients change only the base URL.
+What uses GPU memory during inference? :: Model weights plus the KV cache; long contexts and many users need more KV cache.
+Tensor parallelism :: Split one model across several GPUs in a node, connected by fast NVLink.
+Quantisation trade-off :: 8-bit, 4-bit or FP8 use less memory and run faster, with a small quality loss: evaluate it.
+Batching trade-off :: Many requests share each GPU step: throughput goes up, latency per request goes up a little.
+Key inference metrics :: Time to first token, tokens/second, requests/second, GPU utilisation, queue time.
+:::

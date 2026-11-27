@@ -70,6 +70,21 @@ def test_every_quiz_has_one_answer():
                     assert len(q["options"]) >= 2
 
 
+def test_every_flashcard_line_is_a_card():
+    """Each line of a :::cards block must be `front :: back`; a line without `::` is silently dropped."""
+    import re
+
+    block_re = re.compile(r"^:::cards[ \t]*(.*?)\n(.*?)^:::[ \t]*$", re.S | re.M)
+    for path in sorted((ROOT / "content").glob("*/[0-9]*.md")):
+        lesson = path.relative_to(ROOT / "content").as_posix()
+        for title, body in block_re.findall(path.read_text(encoding="utf-8")):
+            lines = [line for line in body.splitlines() if line.strip()]
+            assert len(lines) >= 3, f"{lesson} '{title}': fewer than 3 cards"
+            for line in lines:
+                front, sep, back = line.partition("::")
+                assert sep and front.strip() and back.strip(), f"{lesson} '{title}': not a card: {line!r}"
+
+
 def run_python(code: str) -> None:
     """Run code like the browser does: top-level await is allowed (asyncio lessons)."""
     import asyncio

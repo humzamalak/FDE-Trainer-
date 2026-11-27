@@ -182,3 +182,13 @@ Q: Topological sort on a graph with a cycle…
 - [x] cannot include every node, so you detect the cycle
 - [ ] loops forever
 :::
+
+:::cards Graphs
+How do you store a graph in Python? :: An adjacency list: a dict of node to a list of neighbours.
+Find the fewest steps between two nodes when all edges cost the same. :: BFS with a queue and a `seen` set.
+Why do you always keep a `seen` set in graph search? :: Without it, cycles make you loop forever.
+Count the islands of land in a grid. :: For each unseen land cell, flood fill (DFS) its up/down/left/right neighbours and add 1.
+Find an order where every dependency comes first. :: Topological sort (Kahn's algorithm): start with nodes that have 0 incoming edges.
+How does Kahn's algorithm detect a cycle? :: Not every node ends up in the order.
+What is the Big-O of BFS, DFS and topological sort? :: O(V + E): nodes plus edges.
+:::

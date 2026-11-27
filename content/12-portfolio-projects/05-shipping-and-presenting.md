@@ -27,7 +27,7 @@ Write one short blog post or LinkedIn article per project: the problem, one hard
 - [ ] CI is green and the badge is in the README
 - [ ] A clean repo: no API keys in the history, no large data files, a licence
 - [ ] One write-up published (blog or LinkedIn) with a link to the repo
-- [ ] Practised the 5-minute presentation of this project out loud (see lesson 7 "Project deep dive")
+- [ ] Practised the 5-minute presentation of this project out loud (see track 7, lesson "Project deep dive")
 - [ ] Added the project to my CV with one line of impact
 :::
 
@@ -36,4 +36,12 @@ Q: You find your API key in an old commit of a public repo. What do you do first
 - [ ] Delete the commit
 - [x] Revoke the key in the provider's console immediately, then clean the history
 > Once a key is public it must be treated as stolen. Removing it from git does not remove it from forks, caches and scanners.
+:::
+
+:::cards Shipping projects
+Name the README order. :: One sentence, screenshot and video, quick start, results, architecture diagram, design decisions, limits and next steps.
+How do you split the 2-minute demo video? :: Problem 15 s, product on a real example 60 s, evals or numbers 20 s, one design decision 25 s.
+What goes in a project write-up? :: The problem, one hard decision, one number, and one thing you learned.
+You find your API key in an old public commit. What do you do first? :: Revoke the key in the provider's console at once, then clean the history.
+What makes a clean repo? :: No API keys in the history, no large data files, and a licence.
 :::

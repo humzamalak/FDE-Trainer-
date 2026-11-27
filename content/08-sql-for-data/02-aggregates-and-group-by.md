@@ -114,3 +114,14 @@ Q: A column has 10 rows, 3 of them NULL. What does COUNT(col) return?
 - [x] 7
 - [ ] 3
 :::
+
+:::cards Aggregates and groups
+What is the difference between WHERE and HAVING? :: WHERE filters rows before grouping; HAVING filters groups after grouping.
+Keep only projects whose total cost is over 100. :: `GROUP BY project HAVING SUM(usd) > 100`.
+What is the GROUP BY rule for SELECT columns? :: Each column must be in GROUP BY or inside an aggregate. Postgres gives an error; SQLite silently picks a row.
+What is the difference between `COUNT(*)` and `COUNT(col)`? :: `COUNT(*)` counts all rows; `COUNT(col)` counts rows where `col` is not NULL.
+How do SUM and AVG treat NULL? :: They ignore NULLs.
+How do you treat NULL as 0 in a calculation? :: `COALESCE(col, 0)`.
+Count failed jobs per group in the same query as the total. :: `SUM(CASE WHEN state = 'FAILED' THEN 1 ELSE 0 END)`.
+Count how many different projects there are. :: `COUNT(DISTINCT project)`.
+:::

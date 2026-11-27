@@ -63,3 +63,13 @@ Q: The interviewer changes a constraint halfway: "The budget is cut by half." Wh
 - [x] Say what changes in your priority (for example drop the high-effort option) and keep the rest of the structure
 - [ ] Argue that the budget should not change
 :::
+
+:::cards Worked examples
+The six steps of a decomposition answer, in order :: Goal and metric, actors and workflow, split (issue tree), data, prioritise, first version and risks.
+What is the first task when nobody knows which cause is biggest? :: Measurement: for example a waste breakdown by cause in a sample of stores.
+How do you prove a first version works? :: Measure it against matched control stores or a baseline over a fixed period.
+In the insurer example, how do you split the backlog? :: By claim journey stage, and by claim type (simple claims may be most of the volume).
+Which data lets you find where claims wait longest? :: Claims system events with timestamps for each stage.
+What to say when you must assume something :: State the assumption, move on, and ask the interviewer to say if it is wrong.
+The interviewer changes a constraint halfway. What do you do? :: Say what changes in your priority and keep the rest of the structure.
+:::

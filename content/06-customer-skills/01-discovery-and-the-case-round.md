@@ -54,3 +54,13 @@ Q: When should you summarise during a case?
 - [x] Several times: after discovery, before recommending, and at the end
 - [ ] Only at the end
 :::
+
+:::cards Case round
+What three things does the case round grade? :: Do you find the real problem, scope it to something shippable, and handle trade-offs and push back well?
+Name the six steps of the case framework. :: Goal, users and workflow today, constraints, options, recommendation, plan and risks.
+What do you ask first about the goal? :: "What outcome do you want? How will you know it worked?" Try to get a number.
+Which constraints should you check in a case? :: Data (where, how sensitive), systems, security/compliance, budget, deadline, and who must approve.
+What should your recommendation include? :: One chosen option, why you chose it, and a first milestone: a pilot in 2–4 weeks.
+The customer says "we need an AI agent". What do you do? :: Ask about the goal first, then offer a simpler, lower-risk option that reaches it; add more later.
+Name four common mistakes in a case round. :: Jumping to technology, accepting every requirement, forgetting success metrics, not summarising.
+:::

@@ -138,3 +138,14 @@ Q: Why pass `send` as a parameter instead of calling Slack directly inside the f
 - [ ] Python requires it
 > This is dependency injection. It makes code easy to test.
 :::
+
+:::cards Testing
+Which files and functions does pytest find? :: Files named `test_*.py` and functions named `test_*`.
+Run all tests in a project :: `python -m pytest` in the project folder.
+Test that a call raises `ValueError` :: `with pytest.raises(ValueError):` and call it inside the block.
+Run one test with many inputs :: `@pytest.mark.parametrize("a, expected", [(1, 2), (3, 4)])`
+Three kinds of cases to test :: The normal case, edge cases (empty, zero, negative, duplicates) and error cases.
+How do you avoid real API calls in a unit test? :: Pass the dependency in as a parameter and give it a fake, e.g. `send=sent.append`.
+What is `tmp_path`? :: A built-in pytest fixture: a new temporary folder for each test.
+The three TDD steps :: Write a failing test, write the smallest code that passes, then clean the code.
+:::

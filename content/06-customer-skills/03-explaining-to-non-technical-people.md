@@ -30,3 +30,11 @@ Explain each of these in 2–3 sentences for the audience given: (1) embeddings,
 - States why it matters to that person (risk, cost, decision)
 - Honest about limits; the eval explanation gives a clear reason not to skip testing and offers a fast option
 :::
+
+:::cards Explaining simply
+Name the five steps for explaining to a non-technical person. :: Why it matters to them, one idea at a time, an analogy from their world, check understanding, be honest about limits.
+What do you say first: the outcome or the mechanism? :: The outcome. Say why it matters to them, then how it works.
+How do you check that they understood? :: Ask "Does that make sense for your team?" and let them say it back in their words.
+How do you explain RAG to a manager in one line? :: Like a librarian: it looks up the most relevant pages, answers only from them, and shows its sources.
+How do you explain hallucination to an executive? :: It can sound confident and be wrong; we answer only from your documents, show sources, and measure errors weekly.
+:::

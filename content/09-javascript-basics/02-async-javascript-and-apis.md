@@ -130,3 +130,14 @@ Q: Promise.all with three promises, one rejects. What happens?
 - [x] Promise.all rejects with that error
 - [ ] It waits forever
 :::
+
+:::cards Async and fetch
+What does an async network call return in JavaScript? :: A Promise; use `await` inside an `async` function to get its value.
+What does `fetch` do when the server returns 404 or 500? :: The Promise resolves normally. Check `res.ok` yourself; it rejects only on network failure.
+How do you read the JSON body of a fetch response? :: `const data = await res.json();`
+How do you send a JSON body with fetch? :: `method: "POST"`, header `Content-Type: application/json`, `body: JSON.stringify(obj)`.
+Run several async calls at the same time and wait for all. :: `await Promise.all([...])`; results come in input order.
+What happens to `Promise.all` if one promise rejects? :: The whole `Promise.all` rejects with that error.
+How do you get every result, even when some promises fail? :: `Promise.allSettled`: each result has its status.
+How do you catch an error from an awaited call? :: Wrap the `await` in `try { ... } catch (e) { ... }`.
+:::

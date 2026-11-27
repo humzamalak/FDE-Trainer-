@@ -64,3 +64,14 @@ Q: Why use a virtual environment?
 - [ ] It is required to run print()
 > Like separate AWS accounts: one project's packages cannot break another.
 :::
+
+:::cards Tool setup
+Check your Python version in PowerShell :: `python --version`. You need `Python 3.12` or newer.
+What must you select when you install Python on Windows? :: **"Add python.exe to PATH"**.
+What is a virtual environment (venv)? :: A private set of packages for one project, so one project cannot break another.
+Create a venv in the folder `.venv` :: `python -m venv .venv`
+Activate the venv in PowerShell :: `.\.venv\Scripts\Activate.ps1`
+How do you know the venv is active? :: Your prompt starts with `(.venv)`.
+Two VS Code extensions to install for Python :: **Python** (Microsoft) and **Pylance**.
+A good git habit for coding practice :: One branch per exercise. Commit small and often.
+:::

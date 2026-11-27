@@ -128,3 +128,14 @@ Q: Which is a fix and not just hiding the symptom?
 - [ ] Wrapping the failing line in try/except and continuing
 - [x] Validating the input where it enters the system, and rejecting bad records with a clear error
 :::
+
+:::cards Debugging
+Six steps of the debugging method :: Reproduce, minimise, hypothesise, test the hypothesis, fix the cause, keep the test.
+Why is `try/except: pass` around an error not a fix? :: It hides the symptom; the cause is still there.
+What is a regression test? :: The failing test from step 1, kept after the fix so the bug cannot come back silently.
+How do you find the commit that broke something? :: `git bisect`: binary search over commits, about log2(n) steps (40 commits: about 6).
+Mutable default argument bug and fix :: `def f(items=[])` shares one list between calls; use `items=None`, then create a new list.
+Why not use `round()` for money? :: Python uses banker's rounding (`round(2.5) == 2`); use `decimal`.
+Naive datetime fix :: Use `datetime.now(timezone.utc)` instead of `datetime.now()`.
+Main `pdb` commands after `breakpoint()` :: `p name` print, `n` next line, `s` step in, `c` continue.
+:::

@@ -5,12 +5,12 @@
 
 | Power | Value | Approx | Use |
 |---|---|---|---|
-| $2^{10}$ | 1,024 | thousand (KB) | |
-| $2^{20}$ | 1,048,576 | million (MB) | |
-| $2^{30}$ | | billion (GB) | |
+| $2^{10}$ | 1,024 | thousand (KB) | 1 KiB; binary search over 1,000 items takes about 10 steps |
+| $2^{20}$ | 1,048,576 | million (MB) | 1 MiB; 1 million items: about 20 steps |
+| $2^{30}$ | 1,073,741,824 | billion (GB) | 1 GiB; 1 billion items: about 30 steps |
 | $2^{32}$ | 4,294,967,296 | 4 billion | IPv4 addresses, 32-bit int |
-| $2^{40}$ | | trillion (TB) | |
-| $2^{64}$ | | $1.8 \times 10^{19}$ | 64-bit int |
+| $2^{40}$ | 1,099,511,627,776 | trillion (TB) | 1 TiB of storage |
+| $2^{64}$ | 18,446,744,073,709,551,616 | $1.8 \times 10^{19}$ | 64-bit int |
 
 You already use this: a `/24` subnet has $2^{32-24} = 2^8 = 256$ addresses.
 
@@ -121,4 +121,15 @@ Q: 20 microservices all talk to each other directly. How many connections?
 - [x] 190
 - [ ] 20
 > n(n−1)/2 = 20·19/2 = 190.
+:::
+
+:::cards Binary and counting
+`2**10`, `2**20` and `2**30`, roughly :: About a thousand (KB), a million (MB) and a billion (GB).
+How many addresses does a `/24` subnet have? :: `2**(32 - 24)` = 256.
+Binary `1011` in decimal :: 8 + 0 + 2 + 1 = 11. In Python: `int("1011", 2)`.
+`1 << 4` :: `16`. Shifting left by k multiplies by 2 to the power k.
+Permutations vs combinations :: Permutations: order matters, `math.perm(n, k)`. Combinations: order does not matter, `math.comb(n, k)`.
+How many ways to choose 3 reviewers from 10 people? :: `math.comb(10, 3)` = 120. Order does not matter.
+How many pairs can n items make? :: n(n−1)/2. This is why "compare every pair" is O(n²).
+How many subsets does a set of n items have? :: 2 to the power n. Each item is in or out.
 :::

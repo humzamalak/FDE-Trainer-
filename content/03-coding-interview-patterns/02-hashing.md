@@ -126,3 +126,13 @@ Q: What is the time and space complexity of the hash map Two Sum?
 - [x] O(n) time, O(n) space
 - [ ] O(n log n) time, O(1) space
 :::
+
+:::cards Hash maps
+Find two numbers that add up to a target in an unsorted array. :: Hash map of value to index; for each `x`, check if `target - x` was seen. O(n) time.
+What is the average lookup time in a Python dict or set? :: O(1).
+What is the time and space of hash map Two Sum? :: O(n) time and O(n) space.
+How do you group words that are anagrams? :: Use the sorted letters, `"".join(sorted(w))`, as the dict key.
+How do you check that two strings are anagrams in one line? :: `Counter(s) == Counter(t)`.
+Count subarrays that sum to k (numbers can be negative). :: Prefix sums plus a hash map of how often each running total appeared. O(n).
+In "subarray sum equals k", why start with `seen = {0: 1}`? :: So a subarray that starts at index 0 and sums to k is counted.
+:::

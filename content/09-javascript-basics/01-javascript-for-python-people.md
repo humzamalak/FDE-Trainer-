@@ -128,3 +128,14 @@ Q: Which comparison should you use?
 - [x] ===
 > === does not convert types, so "1" === 1 is false.
 :::
+
+:::cards JS for Python people
+What is the difference between `const` and `let`? :: `const` cannot be reassigned; `let` can. A `const` array can still change with `push`.
+Why use `===` and not `==`? :: `==` converts types, so `"1" == 1` is true. `===` does not convert.
+How do you write Python `f"Hi {name}"` in JavaScript? :: A template literal with backticks: `` `Hi ${name}` ``.
+How do you loop over the values of an array? :: `for (const x of xs)`. Use `of`, not `in`.
+How do you write `[x * 2 for x in xs if x > 0]` in JavaScript? :: `xs.filter(x => x > 0).map(x => x * 2)`.
+What does `[10, 9, 1].sort()` return, and how do you fix it? :: `[1, 10, 9]`: it sorts as text. Use `.sort((a, b) => a - b)`.
+What is `{a: 1} === {a: 1}`, and why? :: `false`: objects are compared by reference, not by content.
+Read `user.address.city` safely when parts may be missing. :: `user?.address?.city ?? "unknown"`.
+:::

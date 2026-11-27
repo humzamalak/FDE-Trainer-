@@ -25,7 +25,7 @@ A ticket is urgent if a deadline within 48 hours or a production outage is menti
 ## Techniques
 
 - **Be explicit.** "Summarise" → "Summarise in 3 bullet points for a non-technical manager."
-- **Let it think** for hard tasks: ask for reasoning first, then the answer (or use the model's extended thinking feature).
+- **Let it think** for hard tasks: ask for reasoning first, then the answer. Current Claude models also think before they answer by default; raise `effort` for harder tasks (lesson 1).
 - **Break big tasks into steps** (prompt chaining): extract → check → write. Each step is easier to test.
 - **Give it a way out**: "If the document does not contain the answer, say 'not found'." This reduces made-up answers (hallucinations).
 - **Put long documents first**, the question last.
@@ -180,4 +180,15 @@ Q: Why put the document inside <document> tags?
 - [x] It separates data from instructions, which helps the model and reduces prompt injection risk
 - [ ] Tags are required by the API
 - [ ] It makes the output shorter
+:::
+
+:::cards Prompting
+Five parts of a good prompt :: Role and goal, context in tags, specific instructions, examples (few-shot), output format.
+Why put a document inside `<document>` tags? :: It separates data from instructions; this helps the model and reduces prompt-injection risk.
+What is the strongest way to control output format and style? :: Few-shot examples: 2-5 input and output pairs.
+How do you reduce made-up answers (hallucinations)? :: Give the model a way out, for example: say 'not found' if the document does not contain the answer.
+Where do long documents go in a prompt? :: First; put the question last.
+Ways to get JSON, from most to least reliable :: Tool use / structured outputs with a schema; format instructions plus examples, then validate; retry with the error.
+What do you do when model JSON fails validation? :: Retry, and include the validation error in the next prompt.
+How should code treat model output? :: Like untrusted user input: always validate it.
 :::

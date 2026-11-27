@@ -49,3 +49,12 @@ Write the "Design decisions" section of the README for your project 1 (or your p
 - Honest about limits (for example scanned PDFs, tables, stale documents)
 - Concise: a reader understands each decision in 2–4 sentences
 :::
+
+:::cards Document assistant
+Name the three things the document assistant must do. :: Answer only from the documents, show the sources, and say "I do not know" when they do not answer.
+What goes in the eval set? :: 30 questions with expected answers, including 5 that the documents cannot answer.
+Which three scores does the eval script report? :: Answer accuracy, citation accuracy and refusal accuracy.
+What experiment should the README show? :: One change and its measured effect, e.g. chunk size 500 → 1,000 tokens changed accuracy from 71% to 78%.
+What is the refusal target for unanswerable questions? :: Refused at least 80% of the time.
+What cost number should you measure? :: Cost per question, written down in the README.
+:::

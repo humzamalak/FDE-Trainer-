@@ -40,3 +40,11 @@ Write your 60-second answer to "Why do you want a forward-deployed role, and why
 - Something specific and accurate about the chosen company's product or customers
 - About 120–160 words, easy to say in 60 seconds, confident tone
 :::
+
+:::cards FDE loop
+Name the typical stages of an FDE loop. :: Recruiter screen, technical screen, take-home, coding, system design, customer case, project deep dive, hiring manager/behavioural.
+What does the recruiter screen mostly test? :: Your background and motivation: why forward-deployed work?
+Name the three parts of a good "why FDE" answer. :: What you enjoy (users, real problems, shipping), evidence that you already do it, and something specific about this company.
+How do you find out a company's exact loop? :: Ask the recruiter. Loops differ by company and change often.
+In what order should you apply to companies? :: "Tier B" companies first, to practise; your top choices after that.
+:::

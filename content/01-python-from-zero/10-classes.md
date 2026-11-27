@@ -197,3 +197,13 @@ Q: Why `field(default_factory=list)` and not `tags: list = []`?
 - [ ] It is faster
 > Mutable defaults are created once and shared. This is a classic Python bug.
 :::
+
+:::cards Classes
+What is `self` in a method? :: The object the method was called on. Every method gets it first.
+When does `__init__` run? :: When you create a new object, e.g. `Server("gpu-01", 4)`.
+What does `@dataclass` write for you? :: `__init__`, a readable print (`__repr__`) and `==` (`__eq__`).
+A dataclass list field with an empty default :: `tags: list[str] = field(default_factory=list)`
+Why not `tags: list = []` as a default? :: A mutable default is made once and shared by every object.
+Function or class? :: A function to transform input to output. A class when data and behaviour belong together and the state changes.
+Make `len(obj)` work on your class :: Define `__len__(self)` and return a number.
+:::

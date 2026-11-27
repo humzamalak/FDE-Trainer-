@@ -51,3 +51,12 @@ Pick a real FDE job post. Write a one-page company brief: what the company sells
 - Says how the interview stages will be confirmed (recruiter) rather than assuming
 - A focused last-week practice plan that matches the loop
 :::
+
+:::cards Company prep
+Name the four main kinds of FDE employer. :: Data/ops platform companies, AI labs and AI platforms, AI start-ups selling to enterprises, consultancies and partners.
+What do you ask the recruiter about the loop? :: "Can you tell me the stages and what each one tests?"
+How do you map a job post to your evidence? :: List the 5 skills it asks for and match each to a project or work example.
+What makes a good "why this company" answer? :: Three specific sentences about its product or customers, not "AI is exciting".
+Give three good questions to ask interviewers. :: What do the first 3 months look like? How is time split between customer sites and product? What separates FDEs who do well?
+How do you adjust the last week for an LLM-heavy loop? :: Re-do the LLM lessons and do one system design mock on an AI system.
+:::

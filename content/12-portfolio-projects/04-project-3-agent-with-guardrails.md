@@ -28,3 +28,11 @@ Lessons this uses: 4.3 (tools and agents), 4.5 (evals), 4.6 (security), 4.7 (MCP
 - [ ] Use a cheaper model for simple steps and compare cost and success rate
 - [ ] Parallel tool calls where steps do not depend on each other
 :::
+
+:::cards Agent guardrails
+Which agent tools need a human approval step? :: Write tools, which change something. Read-only tools can run freely.
+What happens when a tool fails? :: The error goes back to the model as text, not as a crash.
+Which limits must every agent task have? :: A maximum number of steps and a maximum cost per task.
+What does the prompt injection test check? :: A document or tool result saying "ignore your instructions" does not change what the agent does.
+What does the agent eval script report? :: Task success, steps used and cost, over 20 eval tasks.
+:::

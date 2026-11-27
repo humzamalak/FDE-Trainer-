@@ -141,3 +141,14 @@ Q: What does JSON `null` become in Python?
 - [ ] 0
 - [ ] "null"
 :::
+
+:::cards Files and data formats
+Why open files with `with open(...) as f:`? :: `with` closes the file automatically, even if there is an error.
+Open a file for writing as text :: `open("report.txt", "w", encoding="utf-8")`
+Build the path `data/costs.csv` with pathlib :: `Path("data") / "costs.csv"`
+`json.loads` vs `json.dumps` :: `loads`: JSON text to Python. `dumps`: Python to JSON text. `load` / `dump` work with files.
+JSON `true`, `null` and an array in Python :: `True`, `None` and a `list`.
+Read a nested field that may be missing :: Chain `.get()` with a default: `item.get("status", {}).get("phase")`.
+With `csv.DictReader`, what type is `row["cost"]`? :: Always `str`. Convert it with `float()` or `int()`.
+Make a string behave like a file (useful in tests) :: `io.StringIO(text)`
+:::

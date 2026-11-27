@@ -63,3 +63,13 @@ Q: Which is the strongest result statement?
 :::
 
 Practise with the **Project deep dive** mock interview.
+
+:::cards Deep dive
+What four things does the deep dive test? :: Depth, ownership, judgement and honesty.
+Name the six parts of the 5-minute presentation. :: Context, what you built (one diagram), your role, two hard decisions, results with a number, what went wrong.
+How do you present a hard decision? :: The options, what you chose, why, and what it cost you.
+How do you show ownership when you talk? :: Say "I" for your work and "we" for the team's work.
+What do you say when you do not know the answer? :: "I do not know, but I would find out by …" Never guess.
+What is a strong result statement? :: A number, for example "Eval accuracy went from 64% to 81%, and median answer time was 2.1 seconds."
+Why tell a failure story? :: A clear failure with a lesson is one of the best signals in this round.
+:::

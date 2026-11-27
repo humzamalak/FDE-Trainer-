@@ -144,3 +144,14 @@ Q: What is the difference between `sorted(x)` and `x.sort()`?
 - [ ] sorted only works on numbers
 > A common bug: y = x.sort() makes y equal to None.
 :::
+
+:::cards Lists and tuples
+Add an item to the end of a list :: `items.append(x)`
+Remove and return the last item of a list :: `items.pop()`
+`sorted(nums)` vs `nums.sort()` :: `sorted` returns a new list. `nums.sort()` changes `nums` and returns `None`.
+Bug: `y = x.sort()`. What is `y`? :: `None`. Use `y = sorted(x)` for a new sorted list.
+Build a list of `x * 2` for each positive `x` in `nums` :: `[x * 2 for x in nums if x > 0]`
+`a = [1, 2]; b = a; b.append(3)`. What is `a`? :: `[1, 2, 3]`. `b` is the same list. Use `a.copy()` for a real copy.
+List vs tuple :: A list can change. A tuple cannot change; use it for fixed groups like `(lat, lon)`.
+Sort `(service, cost)` pairs by cost, biggest first :: `sorted(items, key=lambda pair: pair[1], reverse=True)`
+:::

@@ -113,3 +113,14 @@ Q: What does `",".join(["a", "b"])` return?
 - [ ] "ab,"
 > join puts the separator between the items.
 :::
+
+:::cards String basics
+Show `cpu = 87.456` with 1 decimal place in an f-string :: `f"{cpu:.1f}"` gives `87.5`.
+`"eu-west-2"[0:2]` and `"eu-west-2"[3:]` :: `"eu"` and `"west-2"`. A slice stops before the end index.
+Reverse a string `s` :: `s[::-1]`
+Split `"a,b,c"` into a list :: `"a,b,c".split(",")` gives `["a", "b", "c"]`.
+Make `"eu-west-2"` from `["eu", "west", "2"]` :: `"-".join(["eu", "west", "2"])`
+Why does `line.lower()` alone not change `line`? :: Strings are immutable. The method returns a new string, so save it: `line = line.lower()`.
+`"abc".find("z")` :: `-1`, because `"z"` is not found.
+Format `n = 7` as three digits with leading zeros :: `f"{n:03d}"` gives `"007"`.
+:::

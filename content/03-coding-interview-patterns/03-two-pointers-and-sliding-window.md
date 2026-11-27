@@ -154,3 +154,13 @@ Q: Why is the sliding window O(n) even though it has a loop inside a loop?
 - [ ] Because the inner loop is a while loop
 - [ ] It is not O(n)
 :::
+
+:::cards Two pointers and windows
+Find a pair that sums to a target in a sorted array. :: Two pointers from both ends; move left if the sum is too small, right if too big. O(n), O(1) space.
+Find the longest substring without repeated characters. :: Sliding window with a dict of last-seen positions. O(n).
+What are the steps of a sliding window? :: Grow the window on the right; shrink it from the left when it breaks a rule.
+Why is a sliding window O(n) with a loop inside a loop? :: Each item enters the window once and leaves once, so the total work is about 2n.
+In "container with most water", which pointer do you move? :: The one at the shorter line.
+Find the best profit from one buy and one later sell. :: One pass: track the lowest price so far and the best `price - lowest`. O(n).
+Check a palindrome without making a reversed copy. :: Two pointers from both ends that move towards each other, comparing characters.
+:::

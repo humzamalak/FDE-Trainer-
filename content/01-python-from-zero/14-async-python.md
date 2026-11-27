@@ -231,3 +231,14 @@ Q: Does asyncio make a CPU-heavy calculation faster?
 - [ ] Yes, it uses all cores
 - [x] No, it helps only while waiting for I/O such as network calls
 :::
+
+:::cards Async Python
+You call `fetch(1)` and `fetch` is `async def`. What do you get? :: A coroutine object. Nothing runs until you `await` it.
+What does `await` do? :: It runs a coroutine and pauses this one until the result is ready. Others run while it waits.
+Run three coroutines at the same time :: `await asyncio.gather(a(), b(), c())`
+In which order does `gather` return results? :: In the order you passed them, not the order they finished.
+Allow at most 3 calls at the same time :: `limit = asyncio.Semaphore(3)`, then `async with limit:` around each call.
+Stop waiting after 0.1 seconds :: `await asyncio.wait_for(coro(), timeout=0.1)` and catch `asyncio.TimeoutError`.
+Stop one failure from cancelling the others in `gather` :: `gather(..., return_exceptions=True)`. Errors come back as values.
+When does async not help? :: CPU-heavy work. Async helps only while waiting for I/O; use processes for CPU work.
+:::

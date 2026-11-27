@@ -89,3 +89,12 @@ Q: An MCP "tool" is…
 - [ ] a prompt template
 - [ ] a vector database
 :::
+
+:::cards MCP
+What is MCP in one line? :: An open protocol that connects AI clients to tool and data servers; write a server once, any client can use it.
+Three things an MCP server can expose :: Tools (functions to call), resources (data to read), prompts (reusable templates).
+Two MCP transports :: `stdio` for a local process; streamable HTTP for a remote server.
+Which message format does MCP use? :: JSON-RPC 2.0: requests have `jsonrpc`, `id`, `method`, `params`; responses have `result` or `error`.
+In FastMCP, where does a tool's schema come from? :: The function name, type hints and docstring.
+Security checklist for MCP servers :: Auth (OAuth for remote), least privilege, approval for writes, install only servers you trust.
+:::

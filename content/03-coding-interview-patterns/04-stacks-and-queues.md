@@ -108,3 +108,13 @@ Q: Which is the correct O(1) way to take from the front of a queue in Python?
 - [x] collections.deque().popleft()
 - [ ] list.remove(list[0])
 :::
+
+:::cards Stacks and queues
+What is the order of a stack and of a queue? :: Stack: last in, first out (LIFO). Queue: first in, first out (FIFO).
+How do you make an O(1) queue in Python? :: `collections.deque` with `append()` and `popleft()`.
+Why not use `list.pop(0)` for a queue? :: It is O(n): every other item moves one place.
+Check that brackets are closed in the right order. :: Push opening brackets on a stack; each closing bracket must match the popped top. Stack empty at the end.
+For each item, find the next greater item to its right. :: Monotonic stack of indexes still waiting for an answer. O(n).
+Simplify a Unix path with `.` and `..`. :: Split on `/`; push folder names on a stack; `..` pops; skip `.` and empty parts.
+What is a monotonic stack? :: A stack whose items stay in increasing or decreasing order; pop items when a new item breaks the order.
+:::

@@ -172,3 +172,13 @@ Q: What must every agent loop have?
 - [ ] At least 10 tools
 - [ ] Temperature 0
 :::
+
+:::cards Tools and agents
+Who runs a tool when the model 'calls' it? :: Your application code. The model only asks for the call with a name and input.
+How do you answer parallel tool calls? :: Append the assistant turn once, then send all `tool_result` blocks in ONE user message.
+What do you send back when a tool fails? :: A `tool_result` for that call with `is_error: true` and the error text.
+Workflow vs agent :: Workflow: your code fixes the steps, predictable and testable. Agent: the model chooses the steps, flexible but harder to control.
+Three limits every agent loop needs :: A maximum number of steps, a cost limit, and logging of every step.
+What should you build first for a customer AI problem? :: The simplest thing that works: often one well-prompted call or a fixed workflow, not an agent.
+Four safety rules for tools :: Read-only first, human approval for changes, validate inputs as untrusted, least-privilege credentials.
+:::

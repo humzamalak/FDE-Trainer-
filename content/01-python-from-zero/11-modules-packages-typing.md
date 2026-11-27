@@ -123,3 +123,14 @@ Q: Why use a generator for a 50 GB log file?
 - [x] It processes one line at a time, so memory stays small
 - [ ] It sorts the file
 :::
+
+:::cards Modules and generators
+Module vs package :: A module is one `.py` file. A package is a folder of modules.
+What does `if __name__ == "__main__":` do? :: Its block runs only when you run the file directly, not when another file imports it.
+Import only `Path` from `pathlib` :: `from pathlib import Path`
+What does `yield` do in a function? :: It gives one value, pauses, and continues later. The function becomes a generator.
+Why use a generator for a huge log file? :: It handles one line at a time, so memory stays small.
+Sum of squares without building a list :: `sum(x * x for x in nums)`, a generator expression.
+Where do you record a project's dependencies? :: In `requirements.txt` or `pyproject.toml`.
+`logging` or `print` in a real service? :: `logging`. Keep `print` for quick scripts.
+:::

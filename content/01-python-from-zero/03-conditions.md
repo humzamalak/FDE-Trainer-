@@ -136,3 +136,14 @@ Q: Which value counts as False in an if?
 - [ ] 1
 > Empty collections, 0, None and "" are falsy. The string "False" is not empty, so it is truthy.
 :::
+
+:::cards Conditions
+With `if` / `elif` / `else`, which blocks run? :: Only the first block whose condition is true, or `else` if none is true.
+Values that count as False in an `if` :: `False`, `None`, `0`, `""`, `[]`, `{}`.
+What does the string `"False"` count as in an `if`? :: True, because it is a non-empty string.
+Check that the list `errors` is empty :: `if not errors:`
+`and` vs `or` :: `and` is true only if both sides are true. `or` is true if one side is true.
+What is a guard clause? :: Handle the bad cases first and `return` early. It keeps code flat and readable.
+Check if `region` is `"eu-west-1"` or `"eu-west-2"` :: `region in ("eu-west-1", "eu-west-2")`
+FizzBuzz: which check must come first, and why? :: Divisible by 3 and 5 (`n % 15 == 0`). Otherwise the `Fizz` check catches 15 first.
+:::

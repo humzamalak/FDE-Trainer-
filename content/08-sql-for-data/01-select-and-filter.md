@@ -114,3 +114,14 @@ Q: How do you find rows where a column has no value?
 - [ ] `col = ''`
 > NULL means "unknown", and any comparison with = gives unknown, not true.
 :::
+
+:::cards SELECT basics
+In what order does SQL run the parts of a simple query? :: FROM, WHERE, SELECT, ORDER BY, LIMIT.
+Can you use a SELECT alias inside WHERE? :: Not in standard SQL or Postgres (SQLite allows it). Repeat the expression or use a subquery or CTE.
+How do you find rows where a column has no value? :: `col IS NULL`. `col = NULL` never matches.
+Why does `col = NULL` return no rows? :: NULL means unknown; any `=` comparison with it gives unknown, not true.
+Is `BETWEEN 1 AND 6` inclusive or exclusive? :: Inclusive: it includes 1 and 6.
+What do `%` and `_` mean in LIKE? :: `%` is any text (also none); `_` is exactly one character.
+How do you write "not equal" in standard SQL? :: `<>`.
+How do you get the 3 biggest rows? :: `ORDER BY col DESC LIMIT 3`.
+:::

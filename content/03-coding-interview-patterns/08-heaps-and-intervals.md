@@ -145,3 +145,14 @@ Q: What is the first step for most interval problems?
 - [x] Sort by start time
 - [ ] Use recursion
 :::
+
+:::cards Heaps and intervals
+What kind of heap is Python's `heapq`? :: A min-heap on a list: the smallest item is at `h[0]`.
+What is the cost of peek, push and pop on a heap? :: Peek O(1); push and pop O(log n).
+How do you get max-heap behaviour with `heapq`? :: Push negative values.
+Find the k-th largest number. :: Min-heap of size k; pop when it grows past k; the answer is `heap[0]`. O(n log k).
+Merge overlapping intervals. :: Sort by start; if a start is at most the last end, extend the last interval, else add a new one.
+How many rooms or GPUs are needed at the same time? :: Sort by start; keep a min-heap of end times; pop ends that are at most the start.
+Merge several already sorted lists. :: A heap of the next item from each list, or `heapq.merge`.
+How do you sort by several keys in Python? :: `key` returns a tuple, e.g. `key=lambda j: (-j.priority, j.submitted)`.
+:::

@@ -117,3 +117,11 @@ Q: You finish a practice problem in 20 minutes. What next?
 - [ ] Stop for the day
 - [ ] Look at the solution to confirm
 :::
+
+:::cards Practice rules
+What are the rules for each practice exercise? :: 35 minutes, no hints, talk aloud, and record yourself.
+You finish a problem early. What do you do next? :: Test edge cases aloud, state the complexity, click Review, then do a second problem.
+What do you do if you cannot finish an exercise? :: Go back to the matching lesson in track 3, then try again.
+How do you merge k sorted lists in O(n log k)? :: Put the first item of each list in a min-heap; pop the smallest, then push the next item from its list.
+Which algorithm finds the shortest word ladder? :: BFS from the start word, one letter change per step, with a `seen` set.
+:::

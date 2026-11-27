@@ -114,3 +114,14 @@ Q: What does a function return if it has no return statement?
 - [ ] An error
 > Every function returns something. With no return, it is None.
 :::
+
+:::cards Functions
+`print` vs `return` :: `print` shows text to a human. `return` gives the value to the calling code; tests check it.
+What does a function return if it has no `return`? :: `None`. A common beginner bug.
+`def cost(hourly, hours=730, count=1)`: call it with 4 machines and default hours :: `cost(0.2, count=4)` (a keyword argument).
+What happens to code after `return` runs? :: It does not run. `return` ends the function.
+Where can you use a variable made inside a function? :: Only inside that function. Send values out with `return`.
+Add type hints: a list of strings in, an int out :: `def f(names: list[str]) -> int:`
+`log("hi", 1, 2, level="info")` with `def log(message, *args, **kwargs)`: what are `args` and `kwargs`? :: `args` is `(1, 2)` and `kwargs` is `{'level': 'info'}`.
+Pass a function to `sorted` to sort words ignoring case :: `sorted(words, key=str.lower)`. Pass the function itself, without `()`.
+:::

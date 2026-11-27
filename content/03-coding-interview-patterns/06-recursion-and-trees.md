@@ -197,3 +197,14 @@ Q: What happens if a recursive function has no base case?
 - [x] It recurses until Python raises RecursionError
 - [ ] It runs once
 :::
+
+:::cards Recursion and trees
+What two parts does every recursive function need? :: A base case that stops, and a recursive case that moves towards the base case.
+What is the maximum depth of a binary tree, recursively? :: 0 for `None`, else `1 + max(depth(left), depth(right))`.
+Return tree values level by level. :: BFS with a `deque`; process `len(queue)` nodes per level.
+What is the difference between DFS and BFS? :: DFS goes down one branch fully first (recursion or stack); BFS goes level by level (queue).
+What is the rule of a binary search tree? :: Every value in the left subtree is smaller than the node; every value in the right subtree is bigger.
+How do you check that a tree is a valid BST? :: Pass down the allowed `(low, high)` range; each node must be strictly inside it.
+Generate all subsets or combinations. :: Backtracking: choose, recurse, un-choose.
+What happens with very deep recursion in Python? :: The default limit is about 1000 calls, then `RecursionError`; use an explicit stack.
+:::

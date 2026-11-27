@@ -3,7 +3,7 @@
 
 **TypeScript** is JavaScript plus types. The compiler checks the types and removes them, so the result is plain JavaScript. Most company codebases and SDKs (including Anthropic's and OpenAI's) use it. It is like Python type hints, but **checked** before the code runs.
 
-The examples here are read-only: the browser runs JavaScript, not TypeScript. To try them, use the TypeScript playground on your own machine (`npx tsc --init`, or Node 22+ with `--experimental-strip-types`).
+The examples here are read-only: the browser runs JavaScript, not TypeScript. To try them, paste them into the TypeScript Playground website (typescriptlang.org/play). On your own machine you can also run `npm install -D typescript` and then `npx tsc` to check a file, or run a `.ts` file directly with Node 22.6 or newer and `--experimental-strip-types`.
 
 ## Basic types
 
@@ -114,4 +114,14 @@ Q: What does `const job = data as Job` do at run time?
 - [ ] Checks that data is a Job
 - [x] Nothing: types are removed; it only tells the compiler to trust you
 - [ ] Converts data to a Job
+:::
+
+:::cards TypeScript basics
+What happens to TypeScript types when the code runs? :: The compiler checks them and then removes them; the result is plain JavaScript.
+How do you say a value can be a string or null? :: A union type: `string | null`.
+How do you mark an interface field as optional? :: Add `?`, e.g. `owner?: string;`.
+How do you allow only a few exact strings for a field? :: A union of string literals: `"PENDING" | "RUNNING" | "DONE"`.
+What does `data as Job` check at run time? :: Nothing. It only tells the compiler to trust you; validate real API data (e.g. with `zod`).
+Write a function that returns the first item of any array type. :: A generic: `function first<T>(items: T[]): T | undefined`.
+How do you get type checking in plain JavaScript in VS Code? :: JSDoc comments such as `@param` and `@returns`.
 :::

@@ -170,3 +170,14 @@ Q: Why must queue workers be idempotent?
 - [x] Most queues deliver at least once, so a message can arrive twice
 - [ ] It makes them faster
 :::
+
+:::cards Building blocks
+Why make services stateless? :: State lives in databases or caches, so any instance can serve any request and you can scale horizontally.
+What do you autoscale GPU workloads on? :: Queue depth.
+Default data store, and when to change it :: PostgreSQL (with pgvector for small or medium RAG); change only with a clear reason.
+Cache-aside pattern :: Read the cache; on a miss read the DB and write the cache. Always set a TTL.
+Why must queue workers be idempotent? :: Most queues deliver at least once, so the same message can arrive twice.
+Where do messages go after repeated failures? :: A dead-letter queue, for inspection.
+Circuit breaker :: After repeated failures, stop calling the failing dependency for a cooldown period.
+RED metrics :: Rate, errors, duration.
+:::

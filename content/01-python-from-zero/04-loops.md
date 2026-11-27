@@ -161,3 +161,14 @@ Q: What does `continue` do?
 - [ ] Restarts the loop from the beginning
 > break ends the loop; continue skips one pass.
 :::
+
+:::cards Loops
+`list(range(5))` and `list(range(2, 10, 2))` :: `[0, 1, 2, 3, 4]` and `[2, 4, 6, 8]`. range stops before the stop value.
+Loop over a list and get the index and the item :: `for i, item in enumerate(items):`
+The accumulator pattern :: Start with a value, update it in the loop, return it after the loop.
+`break` vs `continue` :: `break` exits the loop now. `continue` skips to the next item.
+The most common `while` loop bug :: Nothing changes the condition, so the loop runs forever.
+Find the maximum without `max()`: what is the start value? :: The first item, as "best so far". Not `0`: it fails for all-negative lists.
+When do you use `while` instead of `for`? :: When you repeat until a condition changes, not once for each item.
+Skip comment lines that start with `#` in a loop :: `if line.startswith("#"): continue`
+:::

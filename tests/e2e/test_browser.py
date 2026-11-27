@@ -254,3 +254,14 @@ def by_department(jobs, users):
     }""")
     card.get_by_role("button", name="Check").click()
     card.locator(".pass-banner.ok").wait_for(timeout=180000)
+
+
+def test_tutor_reply_stays_visible(page, server):
+    """A reply that arrives in one quick chunk must stay on screen (a late animation frame used to wipe it)."""
+    page.get_by_role("button", name="Ask tutor").click()
+    page.locator("#tutorInput").fill("What is a list?")
+    page.locator("#tutorInput").press("Enter")
+    reply = page.locator("#tutorLog .msg.assistant").last
+    reply.get_by_text("No API key found").wait_for()  # no key in tests: the server answers at once
+    page.wait_for_timeout(500)  # let any queued animation frame run
+    assert "No API key found" in reply.inner_text()

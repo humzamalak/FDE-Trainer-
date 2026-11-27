@@ -79,3 +79,13 @@ Q: A document is deleted in SharePoint. What must your RAG system do?
 - [x] Remove its chunks from the index in the next sync (and test this)
 - [ ] Nothing: old answers are fine
 :::
+
+:::cards AI system design
+Four deployment options, from least to most data control :: SaaS, customer cloud with API model in region, customer cloud self-hosted model, on-prem or air-gapped.
+Main trade-off of self-hosting for a regulated customer :: Much more data control, but more effort and open-weight models, usually below the best API models.
+Jobs of an LLM gateway :: Model routing, retries, cost tracking, PII redaction.
+How do you test permissions in RAG? :: Sync ACLs, filter at query time, and test with a user who must NOT see a document.
+What must happen when a source document is deleted? :: Its chunks leave the index in the next sync; test this.
+Air-gapped extras :: Internal package and container mirrors, approved weight transfer with checksums, no telemetry out, offline licences, update procedure.
+Ways to control LLM cost :: Caching, smaller models for simple steps (routing), batch for offline work, budgets per team.
+:::

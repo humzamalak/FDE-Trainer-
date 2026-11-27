@@ -26,15 +26,17 @@ export function el(tag, attrs = {}, ...children) {
 
 // Call fn(value) at most once per animation frame, always with the latest value.
 // Used for streaming tutor replies: re-rendering Markdown on every chunk gets slow.
+// call.flush() draws the latest value now and cancels the queued frame: otherwise that frame
+// still fires afterwards with no value and wipes what was drawn (an empty tutor reply).
 export function perFrame(fn) {
   let pending = null;
-  let scheduled = false;
-  const flush = () => { scheduled = false; const v = pending; pending = null; fn(v); };
+  let frame = 0;
+  const flush = () => { frame = 0; const v = pending; pending = null; fn(v); };
   const call = (value) => {
     pending = value;
-    if (!scheduled) { scheduled = true; requestAnimationFrame(flush); }
+    if (!frame) frame = requestAnimationFrame(flush);
   };
-  call.flush = () => { if (scheduled) { scheduled = false; fn(pending); pending = null; } };
+  call.flush = () => { if (frame) { cancelAnimationFrame(frame); flush(); } };
   return call;
 }
 

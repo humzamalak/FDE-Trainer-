@@ -162,3 +162,13 @@ Q: In a practical round you finish early. What is the best use of the time?
 - [x] Add edge-case handling and tests, and explain what you would add for production (logging, retries, validation)
 - [ ] Rewrite everything in a different style
 :::
+
+:::cards Practical problems
+What do practical FDE coding rounds test? :: Clean code, edge cases and speed on real tasks: parse data, call an API, transform records, build a class.
+How do you compare emails from two systems safely? :: Normalise first: `e.strip().lower()`.
+Find users active in HR but missing on the cluster. :: Build sets and use set difference: `hr_active - on_cluster`.
+Build an LRU cache with O(1) get and put in Python. :: `OrderedDict`: `move_to_end(key)` on use, `popitem(last=False)` when over capacity.
+When parsing a log file, what do you do with lines you cannot parse? :: Count them as bad lines and continue; do not crash.
+In overlapping text chunks, how far apart do chunks start? :: `max_words - overlap` words.
+What is the best use of spare time in a practical round? :: Add edge cases and tests, and explain production needs: logging, retries, validation.
+:::

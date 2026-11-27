@@ -30,3 +30,11 @@ Use a free public API with real messy data (for example a public transport, weat
 - [ ] Structured logging and a metrics endpoint
 - [ ] Deploy with docker compose (app + Postgres)
 :::
+
+:::cards Data integration
+What does the data integration service do? :: Pulls records from an API or CSV, cleans and validates them, loads a database, and serves a clean API and daily report.
+What happens to bad rows? :: They go to a "rejected" file with the reason; the README shows counts from a real run.
+How do you avoid duplicates when the load runs twice? :: Use an idempotent upsert, and prove it with a test that runs the pipeline twice.
+What should the job do when the upstream API fails 3 times in a row? :: Stop cleanly and log a clear error.
+How do you test without the network? :: Use recorded API responses in the tests.
+:::

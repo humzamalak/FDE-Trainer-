@@ -95,3 +95,14 @@ Q: What does SCIM do?
 - [ ] Encrypts traffic
 - [ ] Logs users in
 :::
+
+:::cards Integration and identity
+What must you handle when receiving webhooks? :: Verify signatures, retries, duplicates (idempotency) and ordering.
+How do you keep data in sync after the first full load? :: Incremental updates by `updated_since` or events; store a watermark so a crash restarts correctly.
+OIDC vs SAML :: Both give SSO from the customer's IdP; OIDC is modern, SAML is older enterprise.
+Which OAuth flow for a user, and which for a background service? :: Authorization code for users; client credentials for service-to-service.
+What does SCIM do? :: Creates, updates and disables users and groups automatically from the identity provider.
+How do customer groups reach your app's permissions? :: Map IdP groups to app roles (RBAC); for RAG, map groups to document permissions.
+Where do secrets live? :: In a secrets manager (Vault, AWS Secrets Manager), never in code; rotate them.
+Options when a customer forbids public endpoints :: Private connectivity (VPN, PrivateLink, VPC peering), egress allow-lists, or deploy in their account or on-prem.
+:::

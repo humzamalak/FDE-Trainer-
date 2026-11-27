@@ -153,3 +153,14 @@ Q: Your call to a current Claude model fails at `response.content[0].text`. Why?
 - [ ] The API key is wrong
 - [ ] `content` is a string, not a list
 :::
+
+:::cards API basics
+What does the model remember between two API calls? :: Nothing. Every call must send the whole conversation again.
+What does `max_tokens` limit on current Claude models? :: All output tokens, thinking included. If it is hit, `stop_reason` is `max_tokens` and the text is cut.
+How are thinking tokens billed? :: As output tokens, and they count toward `max_tokens`.
+How do you control how much a current Claude model thinks? :: `output_config={"effort": ...}` from `low` to `max`; low for simple extraction, higher for hard reasoning.
+What happens if you send `temperature` to a current Claude model? :: The API returns an error. Use `effort` and clear instructions instead.
+Why must you check the block type in `response.content`? :: The first block can be a thinking block with no text; use the blocks whose type is `text`.
+Two ways to cut the cost of repeated or non-urgent calls :: Prompt caching for a long repeated prefix; the Batch API (about half price) for jobs that can wait.
+Which API errors do you retry, and how? :: `429` and `529`/`5xx`: retry with backoff. `400` means your request is wrong, so fix it.
+:::

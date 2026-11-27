@@ -145,3 +145,14 @@ Q: What does `x = 5` do?
 - [ ] Creates a constant
 > A single = assigns. Two (==) compares.
 :::
+
+:::cards Values and types
+`7 / 2`, `7 // 2` and `7 % 2` :: `3.5`, `3` and `1`.
+Test if `n` is even :: `n % 2 == 0`
+`int(3.9)` and `round(3.9)` :: `3` (int cuts) and `4` (round rounds).
+Turn the text `"42"` into a number :: `int("42")`. Input from files and APIs is usually text, so convert first.
+`=` vs `==` :: `=` assigns a value to a name. `==` compares two values.
+How should you name variables in Python? :: `snake_case` names that say what the value is, e.g. `monthly_cost_gbp`.
+What does a function give back if it has no `return`? :: `None`.
+Get the first and the last item of a list `costs` :: `costs[0]` and `costs[-1]`.
+:::

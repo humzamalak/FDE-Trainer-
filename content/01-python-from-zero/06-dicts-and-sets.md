@@ -155,3 +155,14 @@ Q: Which structure is best to check "have I seen this ID before?"
 - [ ] tuple
 > in on a set is O(1) on average; in on a list is O(n).
 :::
+
+:::cards Dicts and sets
+Read a dict key that may be missing, with a default :: `d.get("owner", "unknown")`. `d["owner"]` raises `KeyError`.
+The counting pattern with a dict :: `counts[w] = counts.get(w, 0) + 1`
+Find the most common item in a list :: `Counter(items).most_common(1)` from `collections`.
+The grouping pattern :: `groups.setdefault(key, []).append(item)`, or use `defaultdict(list)`.
+Loop over keys and values of a dict :: `for key, value in d.items():`
+`used - allowed`, `used & allowed`, `used | allowed` :: In used but not allowed; in both; in either one.
+Set or dict: which one to use? :: A set when you only ask "is it there?". A dict when you also need a value.
+Why use a set, not a list, for "have I seen this?" :: `in` on a set is O(1) on average; on a list it is O(n).
+:::

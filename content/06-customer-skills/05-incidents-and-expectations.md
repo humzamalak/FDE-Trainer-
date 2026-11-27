@@ -72,3 +72,12 @@ Write a status update for a pilot where the model's accuracy is 82% against a ta
 - Facts about accuracy without excuses; a plan to close the gap (error analysis, the second data source)
 - Short, scannable structure
 :::
+
+:::cards Incidents and status
+Name four rules for communication during an incident. :: One communication owner, a fixed update rhythm, impact in the customer's words, and a timeline written as you go.
+What do you send at update time when there is no news? :: "No change. Next update at 14:30." Never stay silent.
+Name the five parts of a blameless postmortem. :: Summary and impact, timeline, root cause and contributing factors, what went well, actions with owner and date.
+What does "blameless" mean in a postmortem? :: Look for system causes and missing safeguards, not a person to blame.
+Why must RAG status be honest? :: An amber that becomes red surprises nobody; a green that becomes red ends trust.
+What goes in a weekly status update? :: RAG status with reason, impact, decision needed (with a date), done this week, next week.
+:::

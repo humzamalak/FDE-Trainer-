@@ -142,3 +142,14 @@ Q: Why avoid a bare `except:`?
 - [ ] It is a syntax error
 > Catch only the errors you expect and can handle.
 :::
+
+:::cards Errors and debugging
+Where do you start reading a traceback? :: At the last line: the error type and message. The line above shows where it happened.
+`"3" + 4` raises which error? :: `TypeError`: wrong type.
+`int("abc")` raises which error? :: `ValueError`: right type, bad value.
+`'NoneType' object has no attribute 'split'`: usual cause? :: The value is `None`, often because a function did not `return`.
+Why avoid a bare `except:`? :: It hides real bugs, even typos. Catch specific errors like `except ValueError:`.
+Code that must always run, even after an error :: Put it in a `finally:` block.
+Reject bad input with a clear error :: `raise ValueError("port must be 1-65535")`
+The debug method in short :: Reproduce with the smallest input, print values with `repr()`, change one thing at a time.
+:::

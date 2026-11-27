@@ -120,3 +120,14 @@ Q: What must be true for binary search to work?
 - [x] The data (or the yes/no answer) must be sorted / monotonic
 - [ ] The list must have an even length
 :::
+
+:::cards Binary search
+Find a target in a sorted list. What pattern and Big-O? :: Binary search: check the middle, drop the half that cannot hold the answer. O(log n).
+What must be true for binary search to work? :: The data, or the yes/no answer, must be sorted (monotonic).
+What is the loop condition in the classic "find the index" binary search? :: `while lo <= hi`, with `lo = mid + 1` or `hi = mid - 1`.
+Find the first bad build when every build after it is also bad. :: Binary search with `while lo < hi`: if `mid` is bad, `hi = mid`, else `lo = mid + 1`.
+What is "binary search on the answer"? :: If "does value x work?" goes no, no, yes, yes as x grows, binary search over x.
+Smallest daily capacity that finishes ordered jobs in d days: what is the search range? :: From `max(jobs)` to `sum(jobs)`.
+Which edge cases do you test for binary search? :: Empty list, 1 item, target first, target last, target missing.
+What does `bisect.bisect_left(sorted_list, x)` return? :: The position where `x` would be inserted to keep the list sorted.
+:::

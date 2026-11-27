@@ -46,3 +46,12 @@ Write your 90-day plan for this situation (about 300 words): you join an AI comp
 - [ ] Sent a status update every week
 - [ ] Wrote the handover document
 :::
+
+:::cards First 90 days
+What does a strong 90-day answer show? :: You listen first, deliver something small early, and build trust before you build big.
+What is the focus of days 1–30? :: Learn the product, meet the people, map systems and approvals, ship one small visible win.
+What do you ask each customer stakeholder first? :: "What does success look like for you? What worries you?"
+When should the first small win ship? :: In the first 2–3 weeks: fix a painful bug, automate a report, or unblock a data feed.
+What is the focus of days 31–60? :: Agree the first milestone with a metric, send weekly status, build with users, feed product gaps back.
+What is the focus of days 61–90? :: Measure against the metric, plan the next phase, hand over: train the team, write runbooks, set up monitoring.
+:::

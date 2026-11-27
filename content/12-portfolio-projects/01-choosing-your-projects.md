@@ -44,3 +44,11 @@ Q: You want to build an assistant over documents from your current job. What is 
 - [ ] Use the internal documents; the repo can be private
 - [x] Use public documents in the same domain, so you can show it openly and break no rules
 :::
+
+:::cards Choosing projects
+What must your projects prove? :: You can build software for a user, end to end, with AI in it, and explain your decisions.
+Name six things a hiring manager checks in 2 minutes. :: README (problem, user, screenshot), it runs, tests and CI, evals, written design decisions, commits over weeks.
+What does each of the three projects prove? :: 1: RAG, prompting, evals. 2: APIs, messy data, SQL, retries. 3: tool use, safety, cost, observability.
+What data may you use in portfolio projects? :: Public documents and fake data only. Never employer material or real user data.
+When do you start stretch goals? :: Only after the minimum version is shipped publicly.
+:::

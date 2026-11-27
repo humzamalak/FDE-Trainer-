@@ -42,3 +42,14 @@ Q: The problem says "find the longest substring without repeating characters". W
 - [x] Sliding window
 - [ ] Heap
 :::
+
+:::cards Problem-solving steps
+What are the 6 UMPIRE steps? :: Understand, Match, Plan, Implement, Review, Evaluate.
+What should you say before you start to code? :: Your approach and its Big-O, then check the interviewer agrees.
+What questions do you ask in the Understand step? :: Input size and types, empty input, duplicates, negative numbers, sorted or not.
+The problem has a sorted array and asks for a pair from both ends. Which pattern? :: Two pointers.
+The problem asks for "top k" or "k-th largest". Which pattern? :: A heap.
+The problem is about meetings, time ranges or overlaps. Which pattern? :: Sort by start time, then handle intervals.
+What do you do in the Review step? :: Walk through your example by hand, line by line, and fix the bugs you find.
+What should you do when you are stuck? :: Think out loud: try a small example, ask if sorting helps, or trade memory for time.
+:::

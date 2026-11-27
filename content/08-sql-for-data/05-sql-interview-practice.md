@@ -62,3 +62,12 @@ WITH ordered AS (
 )
 SELECT DISTINCT user FROM ordered WHERE prev = DATE(day, '-1 day');
 :::
+
+:::cards SQL interview method
+What are the 4 steps for a SQL interview problem? :: Read the tables, write the answer shape, build it in steps with CTEs, check edge cases.
+Which edge cases do you check in a SQL answer? :: NULLs, ties, empty groups, duplicates after joins.
+Count daily active users when a user logs in many times a day. :: `COUNT(DISTINCT user)` grouped by `DATE(at)`.
+Get the row with the second highest total. :: Aggregate in a CTE, then `ORDER BY total DESC LIMIT 1 OFFSET 1`.
+Compare each row with the previous row for the same user. :: `LAG(col) OVER (PARTITION BY user ORDER BY day)`.
+How do you avoid integer division when you compute a percentage? :: Multiply by `100.0` (a decimal), e.g. `spent * 100.0 / budget`.
+:::

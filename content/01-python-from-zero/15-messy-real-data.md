@@ -193,3 +193,13 @@ Q: A CSV import fails with UnicodeDecodeError. Most likely cause?
 - [ ] The CSV has too many rows
 - [ ] Python cannot read CSV
 :::
+
+:::cards Cleaning messy data
+Parse a date in the format `26/11/2026` :: `datetime.strptime(text, "%d/%m/%Y").date()`
+Accept several date formats :: Loop over a list of formats; `try` each with `strptime`, `continue` on `ValueError`, return `None` at the end.
+What do you do with `03/04/2026`? :: Check other rows (a day above 12 shows the order) and confirm with the customer. Never guess silently.
+A CSV import raises `UnicodeDecodeError`. Most likely cause? :: The file is not UTF-8, often `cp1252` from Excel.
+Normalise emails before you compare them :: `e.strip().lower()`
+Why keep counters during an import? :: To report rows read, cleaned and rejected (with reason and line number). Never drop data silently.
+Turn `"£1,200.50"` into a number :: `float(text.replace("£", "").replace(",", ""))` gives `1200.5`.
+:::

@@ -49,3 +49,12 @@ A good answer covers the six steps. A great answer also:
 - Chooses a first part with evidence and a small pilot (one depot), with a control group
 - Risks: driver adoption, data quality, safety (do not push drivers to drive faster)
 :::
+
+:::cards Great answers
+Four things that make a decomposition answer great :: State assumptions and move on, pick one first thing and defend it, name data owner and sensitivity, measure against a baseline.
+How do you practise a problem? :: One per day, 30-minute timer, talk out loud and record yourself if you can.
+First move for a vague brief like 'use AI to improve council services' :: Do not start with AI: narrow to one service and outcome, chosen by volume, pain and data.
+Before solving bill complaints, what do you split first? :: Complaints by cause: estimated readings, price changes, payment problems, errors, unclear bills.
+A bank loses 40% of customers in onboarding. What do you find first? :: Where in the funnel they drop out, using funnel events with timestamps.
+A safety risk to name when fixing late deliveries :: Do not push drivers to drive faster.
+:::

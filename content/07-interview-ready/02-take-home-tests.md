@@ -38,3 +38,12 @@ Brief: "Build a service that takes a PDF of a research grant application and ret
 - Tests for parsing/validation with a fake LLM, plus a small labelled eval set with field-level accuracy
 - README with run instructions, decisions, eval results and next steps
 :::
+
+:::cards Take-home tests
+In what order do reviewers read a take-home? :: README first, then the tests, then the code.
+What do you do when the brief is unclear? :: Ask questions by email. Asking is part of the test.
+How do you handle the time limit? :: Time-box to the stated hours and write down what you would do with more time.
+What should you build first? :: The core path end to end; a complete simple solution beats an unfinished clever one.
+Name the README sections for a take-home. :: Run it, what it does, design decisions and trade-offs, evaluation, assumptions, with more time I would…
+What sets an AI take-home apart? :: A small eval (even 10–20 cases) with the score reported in the README.
+:::

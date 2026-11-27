@@ -124,3 +124,14 @@ Q: A 13B model in fp16 needs about how much memory for weights?
 - [ ] 52 GB
 > 13 × 10⁹ × 2 bytes = 26 GB.
 :::
+
+:::cards Estimation
+The four steps of an estimate :: State assumptions, round to easy numbers, multiply step by step with units, sanity check.
+Seconds per day, roughly :: 86,400, about 10⁵.
+1 million requests per day is how many per second? :: About 12 on average. Peak is often 2–5× that.
+Hours in a month :: About 730.
+Tokens in 1 English word and 1 page :: 1 word ≈ 1.3 tokens. 1 page ≈ 500 words ≈ 650 tokens.
+Memory for model weights :: Parameters × bytes per parameter. 70B in fp16 (2 bytes) = 140 GB.
+Why does a 70B fp16 model need 2 H200s (141 GB each)? :: The 140 GB weights leave no room for the KV cache.
+Monthly LLM API cost formula :: Items per day × (tokens in × input price + tokens out × output price) ÷ 1M × 30 days.
+:::
