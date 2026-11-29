@@ -94,6 +94,7 @@ async function toWav(blob) {
 }
 
 let recorder = null;      // set while recording
+let starting = false;     // true while the browser asks for the microphone
 let modelReady = true;    // false until the speech model has been downloaded once
 
 function setStatus(text, bad = false) {
@@ -103,13 +104,15 @@ function setStatus(text, bad = false) {
 }
 
 async function startRecording(onQuestion) {
+  if (starting) return; // a second click before the microphone opened
+  starting = true;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
     setStatus("The browser did not give access to a microphone. Allow the microphone for this page, then try again.", true);
     return;
-  }
+  } finally { starting = false; }
   stopSpeaking();
   const chunks = [];
   const rec = new MediaRecorder(stream);

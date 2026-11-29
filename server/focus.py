@@ -84,26 +84,32 @@ def focus_lesson(raw: str, query: str, budget: int) -> str:
 
     keep: dict[int, str] = {}
     left = budget
+    note_room = budget // 5
     if pieces and pieces[0]["kind"] == "text":  # the title and introduction say what the lesson is about
-        keep[0] = pieces[0]["text"][: max(200, budget // 4)]
+        intro = pieces[0]["text"]
+        share = budget if len(pieces) == 1 else max(200, budget // 4)  # a lesson with no headings is one piece
+        keep[0] = intro if len(intro) <= share else intro[:share] + "\n[...]"
         left -= len(keep[0])
     for piece in sorted(pieces, key=lambda p: (-p["score"], p["at"])):
         if piece["at"] in keep:
             continue
-        note = 60 * (len(pieces) - len(keep))  # room for the "left out" lines
+        note = min(60 * (len(pieces) - len(keep)), budget // 5)  # room for the "left out" lines
         if len(piece["text"]) <= left - note:
             keep[piece["at"]] = piece["text"]
             left -= len(piece["text"])
         elif len(keep) <= 1 and left - note > 400:  # the best match alone is too long: send its start
             keep[piece["at"]] = piece["text"][: left - note] + "\n[...]"
             left = note
-    out = []
+    out: list[str] = []
+    notes = 0
     for piece in pieces:
         if piece["at"] in keep:
             out.append(keep[piece["at"]])
         elif piece["title"]:
-            name = "section" if piece["kind"] == "text" else piece["kind"]
-            out.append(f"[Not shown here: {name} '{piece['title'][:50]}']")
+            notes += 1
+            if notes * 60 <= max(note_room, 60):  # in a small budget, only the first few are named
+                name = "section" if piece["kind"] == "text" else piece["kind"]
+                out.append(f"[Not shown here: {name} '{piece['title'][:50]}']")
     return "\n\n".join(out)
 
 
@@ -132,6 +138,7 @@ def trim_history(messages: list[dict], budget: int) -> list[dict]:
     (shortened in the middle if it alone is too long). The result starts with a user turn."""
     if not messages:
         return messages
+    budget = max(budget, 200)
     last = dict(messages[-1])
     if len(last["content"]) > budget:
         half = budget // 2

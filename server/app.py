@@ -629,7 +629,8 @@ async def clicky_bridge(path: str, request: Request) -> StreamingResponse:
     """Clicky asks its local model through here (it takes this address as its Ollama address).
     No app token: Clicky is a program, not the page. A web page that tries this is refused,
     because a browser always sends an Origin header with such a request."""
-    if request.headers.get("origin"):
+    # Sec-Fetch-Site: browsers add it to every request, also the ones without Origin (an <img>, a no-cors fetch).
+    if request.headers.get("origin") or request.headers.get("sec-fetch-site"):
         raise HTTPException(403, "This address is for the Clicky program on this computer.")
     data = await request.body()
     status, content_type, pieces = await run_in_threadpool(clicky.handle, path, request.method, data, CONTENT.lesson)

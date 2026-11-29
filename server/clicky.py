@@ -50,6 +50,7 @@ _lock = threading.Lock()
 _study: dict = {"lesson_id": None, "context": "", "at": 0.0}
 _seen = {"at": 0.0, "tutored": 0.0}  # when Clicky last asked anything / asked about the app
 _process: subprocess.Popen | None = None
+_start_lock = threading.Lock()
 
 
 # ---------- what the learner is studying (reported by the page) ----------
@@ -88,8 +89,11 @@ def enrich(body: dict, lesson_lookup: Callable[[str], dict | None]) -> bool:
         return False
 
     options: dict = body.get("options") if isinstance(body.get("options"), dict) else {}  # type: ignore[assignment]
-    window_tokens = int(options.get("num_ctx") or config.local_context())
-    reply_tokens = int(options.get("num_predict") or 1024)
+    try:
+        window_tokens = int(options.get("num_ctx") or config.local_context())
+        reply_tokens = int(options.get("num_predict") or 1024)
+    except (TypeError, ValueError):
+        window_tokens, reply_tokens = config.local_context(), 1024
     said = [m for m in messages[1:] if isinstance(m, dict)]
     images = sum(len(m.get("images") or []) for m in said)
     used = len(text) + sum(len(str(m.get("content") or "")) for m in said)
@@ -216,32 +220,79 @@ def write_settings(path: Path, values: dict[str, str]) -> None:
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+SECRET_RE = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD)", re.I)
+
+
+def child_env(port: int) -> dict[str, str]:
+    """The environment for Clicky: this app's, WITHOUT its keys and tokens. Clicky uses any key it
+    finds (with an Anthropic key it sends screenshots to Claude to find things on the screen),
+    and the app's keys are for the app. A key for Clicky belongs in Clicky's own settings."""
+    env = {name: value for name, value in os.environ.items() if not SECRET_RE.search(name)}
+    return {**env, **settings(port)}
+
+
+def _pid_file() -> Path:
+    return config.DATA_DIR / "clicky.pid"
+
+
+def _kill(pid: int) -> None:
+    """Stop a Clicky this app started, with its child processes (the .venv python is a launcher
+    that starts the real one, so stopping only the first leaves Clicky running)."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False, timeout=15)
+
+
+def _stop_earlier() -> None:
+    """A Clicky left by an earlier run of the app (its window was closed, so nothing stopped it)."""
+    try:
+        pid = int(_pid_file().read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return
+    try:
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=False, timeout=15
+        ).stdout.lower()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    if "python" in out:  # the number can belong to another program by now: only stop a Python
+        _kill(pid)
+    _pid_file().unlink(missing_ok=True)
+
+
 def start(port: int) -> str | None:
     """Start Clicky. Returns None, or a sentence that says why it did not start."""
     global _process
     wrong = problem()
     if wrong:
         return wrong
-    if running():
-        return None
-    path = folder()
-    assert path is not None
-    python = _python(path)
-    assert python is not None
-    try:
-        write_settings(path, settings(port))
-        _process = subprocess.Popen([str(python), "main.py"], cwd=path, env={**os.environ, **settings(port)})
-    except OSError as exc:
-        return f"Clicky did not start: {exc}"
+    with _start_lock:  # two clicks, or autostart and a click, start one Clicky
+        if running():
+            return None
+        path = folder()
+        python = _python(path) if path else None
+        if path is None or python is None:
+            return problem()
+        try:
+            _stop_earlier()
+            write_settings(path, settings(port))
+            _process = subprocess.Popen([str(python), "main.py"], cwd=path, env=child_env(port))
+            config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            _pid_file().write_text(str(_process.pid), encoding="utf-8")
+        except OSError as exc:
+            return f"Clicky did not start: {exc}"
     return None
 
 
 def stop() -> None:
     global _process
-    if running():
-        assert _process is not None
-        _process.terminate()
-    _process = None
+    with _start_lock:
+        if running():
+            assert _process is not None
+            _kill(_process.pid)
+            if _process.poll() is None:
+                _process.terminate()
+        _process = None
+        _pid_file().unlink(missing_ok=True)
 
 
 atexit.register(stop)  # Clicky started by the app closes with the app
@@ -257,5 +308,5 @@ def status() -> dict:
         "running": running(),
         "autostart": config.clicky_autostart(),
         "connected": now - seen["at"] < 300,  # Clicky asked through the app in the last five minutes
-        "tutored": bool(seen["tutored"]),  # at least one question got the lesson added
+        "tutored": now - seen["tutored"] < STUDY_FRESH_SECONDS,  # a recent question got the tutor's rules added
     }

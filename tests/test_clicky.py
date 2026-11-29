@@ -162,3 +162,26 @@ def test_problem_says_what_is_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(clicky.sys, "platform", "darwin")
     assert "Windows program" in clicky.problem()
     assert clicky.start(8765) == clicky.problem()  # it does not try to start
+
+
+def test_clicky_does_not_get_the_apps_keys(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret")
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("LOCAL_MODEL", "tiny")
+    env = clicky.child_env(8765)
+    assert not [name for name in env if "KEY" in name.upper() or "TOKEN" in name.upper()]
+    assert env["OLLAMA_HOST"] == "http://127.0.0.1:8765/clicky" and env["OLLAMA_VISION_MODEL"] == "tiny"
+    assert "PATH" in {name.upper() for name in env}  # the rest of the environment stays
+
+
+def test_bridge_refuses_every_browser_request_and_survives_odd_options(monkeypatch):
+    monkeypatch.setattr(clicky, "forward", lambda path, method, data: (200, "application/json", iter([b"{}"])))
+    client = TestClient(app_module.app)
+    assert (
+        client.get("/clicky/api/tags", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    )  # an <img> or no-cors fetch
+    assert client.get("/clicky/api/tags").status_code == 200
+    clicky.note_study("loops", "")
+    body = chat("FDE Trainer", num_ctx="big", num_predict=None)
+    assert clicky.enrich(body, lookup) is True  # falls back to the app's own window size

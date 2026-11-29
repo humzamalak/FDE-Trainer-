@@ -10,8 +10,10 @@ import { api } from "./api.js";
 import { state } from "./state.js";
 
 const EVERY_MS = 4000;
+const AGAIN_MS = 5 * 60 * 1000; // say it again when nothing changed: the server forgets study older than 15 minutes
 let focusCard = null;
 let lastSent = "";
+let sentAt = 0;
 
 function studyNow() {
   const main = $("#main");
@@ -33,8 +35,9 @@ async function report() {
   if (document.hidden) return;
   const now = studyNow();
   const text = JSON.stringify(now);
-  if (text === lastSent) return;
+  if (text === lastSent && Date.now() - sentAt < AGAIN_MS) return;
   lastSent = text;
+  sentAt = Date.now();
   try {
     await api("/api/clicky/study", { method: "POST", body: JSON.stringify(now) });
   } catch (e) { lastSent = ""; /* try again next time */ }
@@ -77,7 +80,7 @@ export async function clickyCard() {
       el("p", {}, "Clicky sits next to your cursor on the whole screen. It sees what you see, answers aloud and points. When this app is the window in front, it also knows the open lesson and your code, and it follows the tutor's rules (a hint first, no full solution)."),
       el("table", { class: "result-table" }, el("tbody", {},
         el("tr", {}, el("td", {}, "State"), el("td", {}, state)),
-        el("tr", {}, el("td", {}, "Knows your lesson"), el("td", {}, s.tutored ? "Yes: your last question about this app got the lesson and the tutor's rules." : s.connected ? "Connected. Ask it something with this app in front." : "Not yet: Clicky has not asked through this app.")),
+        el("tr", {}, el("td", {}, "Knows your lesson"), el("td", {}, s.tutored ? "Yes: a question in the last 15 minutes got the tutor's rules and what you are studying." : s.connected ? "Connected. Ask it something with this app in front." : "Not yet: Clicky has not asked through this app.")),
         el("tr", {}, el("td", {}, "Starts with the app"), el("td", {}, s.autostart ? "Yes (CLICKY_AUTOSTART=on in .env)" : "No (set CLICKY_AUTOSTART=on in .env)")))),
       s.problem ? "" : el("div", { class: "toolbar" },
         s.running ? el("button", { class: "btn", onclick: () => act("/api/clicky/stop") }, "Stop Clicky")

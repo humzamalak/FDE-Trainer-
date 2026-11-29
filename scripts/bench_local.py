@@ -404,7 +404,7 @@ def main() -> None:
         for model in args.models:
             try:
                 results.append(bench(model, max(1, min(6, args.exercises))))
-            except OSError as exc:
+            except Exception as exc:  # one model that fails must not lose the results of the others
                 print(f"  could not test {model}: {exc}")
 
     if not results:

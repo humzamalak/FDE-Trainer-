@@ -13,7 +13,7 @@ Clicky alone only knows what it sees in the screenshot. Connected to the app, it
 - It knows the lesson you have open, also the parts that are not on the screen.
 - It knows the exercise you last worked on: the task, all of your code and the last result.
 
-This happens when the app's browser tab is the window in front. In any other program Clicky works as normal.
+This happens when the app's browser tab is the window in front (or Clicky's own panel, for a typed question, within 15 minutes of study in the app). In any other program Clicky works as normal.
 
 ## Install
 
@@ -36,7 +36,7 @@ A different folder works too: set `CLICKY_PATH` in the app's `.env`.
 2. A blue triangle follows your cursor. Hold **Ctrl + Win**, ask your question, and release. **Esc** stops a reply.
 3. Ask about what you are doing: "Why does my test fail?", "Where do I click to check my code?", "What does this lesson say about slicing?"
 
-The Settings card shows whether Clicky is connected and whether your last question got the lesson.
+The Settings card shows whether Clicky is connected and whether a question in the last 15 minutes got the tutor's rules.
 
 ## How it works
 
@@ -46,7 +46,9 @@ Clicky asks a local model through Ollama's API. The app gives Clicky its own add
 - For a chat request whose active window is the app, the server adds the rules, your profile, your code and the matching sections of the lesson to Clicky's instructions, sized to fit the model's window. Then it sends the request to Ollama and streams the answer back.
 - Other requests (the list of models, Clicky's pointing helper, questions about other windows) pass through unchanged. Requests to download models are refused.
 
-When the app starts Clicky, it writes five settings to `.env.local` in Clicky's folder (the model, the address, the context size) and keeps the other lines of that file. Clicky started by the app closes when the app closes.
+When the app starts Clicky, it writes five settings to `.env.local` in Clicky's folder (the model, the address, the context size) and keeps the other lines of that file. Clicky started by the app closes when the app closes. If the app's window is closed without stopping the server, Clicky stays open; the next start of the app replaces it.
+
+The app does not give Clicky its API keys. This matters: with an Anthropic key, Clicky sends screenshots to Claude to find things on the screen.
 
 ## Privacy and limits
 

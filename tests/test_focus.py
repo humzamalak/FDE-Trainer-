@@ -203,3 +203,24 @@ def test_local_generation_uses_the_short_prompt_and_checks_the_schema(monkeypatc
     )  # a field list, not the schema as JSON
     assert "Existing exercise 'Sum the list'" in asked[0] and "return sum(nums)" not in asked[0]
     assert "'hint' must be string" in asked[1]  # the retry says what was wrong
+
+
+def test_a_lesson_without_headings_uses_the_whole_budget():
+    text = focus.focus_lesson("plain words " * 1000, "anything", 3000)
+    assert 2900 <= len(text) <= 3010 and text.endswith("[...]")
+
+
+def test_a_small_budget_is_not_spent_on_left_out_notes():
+    raw = (
+        "# T\n\nIntro.\n\n"
+        + "".join(f"## Part {i}\n\n" + "filler " * 80 + "\n\n" for i in range(40))
+        + "## Zebra\n\nThe zebra fact.\n"
+    )
+    text = focus.focus_lesson(raw, "zebra", 1500)
+    assert "The zebra fact." in text and len(text) <= 1600
+    assert text.count("[Not shown here") <= 5
+
+
+def test_trim_history_with_a_tiny_budget_still_shortens():
+    kept = focus.trim_history([{"role": "user", "content": "x" * 5000}], 0)
+    assert len(kept[0]["content"]) < 300
