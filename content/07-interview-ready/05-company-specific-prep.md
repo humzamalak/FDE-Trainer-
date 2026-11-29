@@ -50,6 +50,27 @@ Pick a real FDE job post. Write a one-page company brief: what the company sells
 - Maps each required skill to concrete evidence, and names honest gaps with a plan
 - Says how the interview stages will be confirmed (recruiter) rather than assuming
 - A focused last-week practice plan that matches the loop
+--- model ---
+An example of the shape, for a made-up company. Use a real job post and real facts.
+
+**What they sell, and to whom.** A platform that lets banks and insurers build document workflows with LLMs. Customers are regulated companies with 5,000 or more staff. They sell on security and audit, not on model quality.
+
+**What the FDE does.** From the job post: works at the customer for the first 3 to 6 months, builds the first workflows, integrates with the customer's systems, and reports product gaps to engineering.
+
+**Interview stages.** I expect: recruiter call, coding, a customer case, a system design round, behavioural. I do not know this. I will ask the recruiter in the first call: "Which rounds are there, and what does each one test?"
+
+**Evidence for each skill.**
+
+| They ask for | My evidence | Gap and plan |
+|---|---|---|
+| Python in production | Project 2, with tests and CI | none |
+| Customer-facing work | Three years of user support | no sales experience: say so |
+| LLM systems | Project 1, with evals | no fine-tuning: read their blog post |
+| Regulated environments | Worked with restricted data | no banking: learn the main rules |
+
+**Why this company.** They treat deployment as the product. Their public post about a failed rollout matches my experience.
+
+**Last week.** Day 1 and 2: two coding mocks. Day 3: a customer case mock in a bank scenario. Day 4: a system design mock on audit and permissions. Day 5: deep-dive practice, aloud. Day 6: read their documentation and build a small workflow. Day 7: rest.
 :::
 
 :::cards Company prep

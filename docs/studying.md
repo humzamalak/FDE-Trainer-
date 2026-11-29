@@ -6,12 +6,12 @@
 
 | Time | Activity |
 |---|---|
-| 10 min | One **Drill** (a past exercise from memory) and clear the **Review** queue (due quiz questions and flashcards) |
+| 10–30 min | Open **Today**. Do step 1 (due flashcards and quiz questions) and step 2 (due drills). The daily limit keeps this short |
 | 40 min | New lesson: read, type the examples, do the exercises |
 | 30 min | **Practise this lesson**: 2–3 generated exercises (start with *Same*, move to *Harder*), then **Quiz me** |
 | 10 min | Ask the tutor about anything unclear. Write one line in a learning log |
 
-Once a week, do a longer session (3–4 hours): a written task, a mini project, or a mock interview.
+Once a week, do the **customer practice** on the Today page (10 minutes, from week 2), and a longer session (3–4 hours): a written task, a mini project, or a mock interview.
 
 ### Rules that make you improve faster
 
@@ -20,7 +20,7 @@ Once a week, do a longer session (3–4 hours): a written task, a mini project, 
 3. **Type everything.** Do not copy and paste code. Your hands must learn the syntax.
 4. **Talk out loud while you code** from week 1. Interviews require it.
 5. **Read error messages from the bottom up.** Most of the time they tell you the answer.
-6. **Mark a lesson complete only when you can do its exercises without help.**
+6. **Mark a lesson complete only when you can do its exercises without help.** A pass with the solution open is marked, does not count on the skill map, and comes back the next day in Drill.
 7. **Do the "Do it for real" tasks** on your own machine (tracks 4 and 5). The browser exercises teach the logic; real projects give you interview stories.
 8. **Commit your own projects to GitHub every week.** Your history is part of your portfolio.
 
@@ -53,6 +53,7 @@ At about 10 hours per week. Set your start date and real hours per week on the d
 | 17–19 | 5b. Decomposition | Break down vague problems | 2 Decomposition mocks with lean hire or better |
 | 17–21 | 6. Customer skills | Case round, STAR, hard conversations | 8 STAR stories; 3 customer-case and 2 hard-conversation mocks passed |
 | 21–24 | 7. Interview ready | Deep dive, company prep, job search, loop days | The checklist below |
+| 2–24 | 8. Weekly customer practice (10 min/week) | Questions, summaries, options, saying no, bad news | One each week; your answer compares well with the model answer |
 
 ## When are you interview-ready?
 
@@ -62,7 +63,7 @@ Apply to your top companies when all of these are true:
 - [ ] You have at least two shipped portfolio projects with READMEs, tests, evals and measured results, and a practised deep-dive presentation.
 - [ ] You can design an LLM deployment for a regulated or air-gapped customer in 45 minutes, with numbers.
 - [ ] You have 8 STAR stories and a calm, short answer for difficult CV questions.
-- [ ] Your **interview readiness** score on the Mock interviews page is 80% or more (the last 3 mocks of each loop round passed).
+- [ ] Your **interview readiness** score on the Mock interviews page is 80% or more (the last 3 mocks of each of the 8 types passed).
 - [ ] You ran at least one **full loop day** with no "no hire" round.
 - [ ] Your skill map has no bar below about 60%.
 

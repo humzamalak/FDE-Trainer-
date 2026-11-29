@@ -47,6 +47,16 @@ Write a STAR story for "Tell me about a time you owned a project from start to f
 - Shows ownership beyond the minimum (e.g. infrastructure as code, documentation, stakeholder communication)
 - Result with at least one concrete number or measurable outcome, plus a learning
 - Length within 200–300 words and easy to say aloud in about 2 minutes
+--- model ---
+An example with made-up details, to show the shape. Your story must be your own and true.
+
+**Situation.** At my last company, the support team answered about 300 questions a week about our internal data platform. The answers were in old wiki pages, and each answer took about 15 minutes to find.
+
+**Task.** Nobody owned the problem. I asked my manager for 4 weeks to build a search assistant, and I owned it from the idea to the handover.
+
+**Action.** First I sat with two support engineers for a day and wrote down 50 real questions with the correct answers. That became my test set. I built a retrieval pipeline over the wiki. My first version found the right page for 31 of the 50 questions. I read the failures: most were exact command names, so I added keyword search next to vector search, and that gave 44 of 50. I added sources to each answer, because the engineers told me they would not trust an answer without them. I wrote the deployment as code, wrote a runbook, and trained the team in two sessions. I sent the sponsor a short update each Friday.
+
+**Result.** After 6 weeks, the median time to answer went from 15 minutes to 4, measured on 200 tickets. The team still uses it. I learned to build the test set before the system: it told me what to fix, and it gave the sponsor a number to trust.
 :::
 
 :::written Practise the hard question
@@ -57,6 +67,10 @@ Write your honest answer to: "I see a gap and some short roles on your CV. Can y
 - Explains the gap briefly and positively (career break, then independent projects)
 - Ends forward-looking, linking back to current strengths or the role
 - Under 100 words
+--- model ---
+An example with made-up details. Your answer must be your own and true.
+
+"Yes. I had two roles of under a year. In the first, the team was closed in a reorganisation. I left the second by choice: the role was maintenance only and I wanted to build. I learned to ask harder questions about the work before I join. Then I took eight months out, by choice. For the last five of them I built and shipped three projects, which are on my GitHub. That work showed me that I do my best work close to users, and that is why I am here."
 :::
 
 :::quiz

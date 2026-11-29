@@ -114,6 +114,18 @@ def get_user_report(request):
 - Should: `SELECT *` and no pagination or limit; a missing user parameter raises an unhandled KeyError
 - Nit: the loop can be `list(rows)`; naming; tests missing
 - Tone is respectful, with questions or suggestions rather than orders
+--- model ---
+Thanks for this. Three points must change before we merge; the others are smaller.
+
+- **Blocking: SQL injection.** The f-string puts `user` into the SQL. A value such as `x' OR '1'='1` returns all reports. Please use a parameterised query: `db.execute("SELECT ... WHERE owner = ?", (user,))`.
+- **Blocking: authorisation.** `user` comes from the query string, so a signed-in user can read the reports of any other user. Can we take the owner from the authenticated identity on the request?
+- **Blocking: a secret in the logs.** `print("token", ...)` writes the Authorization header to the logs. Please remove it.
+- **Should fix:** `request.args["user"]` raises a KeyError (a 500) if the parameter is missing. This goes away when we use the identity.
+- **Should fix:** `SELECT *` with no limit. Can we name the columns and add pagination? A user with 50,000 reports makes a very large response.
+- **Nit:** the loop can be `data = list(rows)`.
+- **Tests:** could you add two? One: user A cannot read the reports of user B. Two: a quote character in the input does no harm.
+
+I am happy to pair on the authorisation part if that helps.
 :::
 
 :::quiz

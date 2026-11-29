@@ -110,6 +110,14 @@ A hospital wants an internal assistant that answers staff questions from 50,000 
 - Queries: 2,000 × 5 = 10,000/day; over an 8-hour day ≈ 0.35 qps average, a few qps at peak
 - Cost: tokens per query (context of k chunks + question + answer) × queries × price, with a monthly figure
 - Sanity check and a note on data residency / on-prem option for patient data
+--- model ---
+**Assumptions:** 650 tokens per page; chunks of 500 tokens; embeddings of 1,536 numbers, 4 bytes each; 22 working days per month; an 8-hour day; the peak is 10 times the average; an API price of \$3 per million input tokens and \$15 per million output tokens.
+
+1. **Chunks and storage.** 50,000 × 4 = 200,000 pages. 200,000 × 650 = 130 million tokens. 130M / 500 = 260,000 chunks. Vectors: 260,000 × 1,536 × 4 bytes = 1.6 GB. With text and indexes, about 3 GB. This fits in PostgreSQL with pgvector.
+2. **Queries.** 2,000 × 5 = 10,000 per day. 10,000 / 28,800 seconds = 0.35 per second on average, and about 3 to 4 per second at the peak.
+3. **Cost.** One query: 5 chunks (2,500 tokens) plus question and instructions (300) = 2,800 input tokens, and 300 output tokens. Cost: 2,800 × \$3/M + 300 × \$15/M = about \$0.013. Per month: 10,000 × 22 × \$0.013 = about \$2,900.
+
+**Check:** \$2,900 for 2,000 staff is about \$1.45 per person per month. The load is small. The hard part is not scale; it is data residency. If documents contain patient data, use a UK region or host the model yourself.
 :::
 
 :::quiz

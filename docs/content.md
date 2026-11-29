@@ -30,6 +30,8 @@ Q: The question?
 The prompt for a free-text answer.
 --- rubric ---
 - What a good answer must contain
+--- model ---
+A model answer. The learner sees it after they wrote their own answer. The tests need one for every written task.
 :::
 ````
 
@@ -90,6 +92,25 @@ Front of card two :: Back of card two
 ## Block IDs (do not lose progress)
 
 Progress is saved by block ID, which comes from the title: `:::exercise Two Sum` → `lesson#ex-two-sum`. **If you rename an exercise, its progress is lost** — keep the old ID with `:::exercise New title {#two-sum}`. After adding blocks, run `python scripts/snapshot_ids.py`; the tests fail if an ID disappears.
+
+## Mock interview scenarios
+
+`content/scenarios.json` holds the scenario bank: for each mock type, a list of scenarios.
+
+```json
+{"id": "nhs-referral-backlog", "title": "The referral backlog", "level": 1,
+ "brief": "What the interviewer says to open, and the role it plays.",
+ "hidden": ["A fact the interviewer reveals only when the candidate asks."],
+ "rubric": ["A point the feedback grades as met, partly met or not met."]}
+```
+
+- `level` is 1 (easier) to 3 (harder). Each type needs 3 or more scenarios, and each scenario 4 or more rubric points. The tests check this.
+- The app gives the scenario of a type that you did least recently. Do not change the `id` of a scenario: past mocks refer to it.
+- For a debugging scenario, the program comes after `The program:` in `brief`. Run it first, to be sure that the bugs are real.
+
+## A weekly track
+
+`<!-- weekly: true -->` in `_track.md` makes a track run next to the main tracks: the Today page gives its next lesson once a week, and "Continue" on the dashboard does not select it. Keep its lessons to about 10 minutes.
 
 ## Track and lesson order, skills and plan weeks
 

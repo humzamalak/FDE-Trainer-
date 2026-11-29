@@ -183,10 +183,10 @@ a.btn{text-decoration:none;display:inline-block}
 .voice-status{padding:4px 12px;color:var(--muted)}
 .voice-status:empty{display:none}
 .voice-status.bad{color:var(--bad)}
-#tutorMic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.2s ease-in-out infinite}
+#tutorMic.on,.btn.mic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.2s ease-in-out infinite}
 #tutorSpeak.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @keyframes mic-pulse{50%{opacity:.6}}
-@media (prefers-reduced-motion:reduce){#tutorMic.on{animation:none}}
+@media (prefers-reduced-motion:reduce){#tutorMic.on,.btn.mic.on{animation:none}}
 [hidden]{display:none!important}
 
 /* Settings you change in the app, and the Get started guide (static/js/setup.js) */
@@ -200,3 +200,12 @@ a.btn{text-decoration:none;display:inline-block}
 .start-steps li.done .check{background:var(--good-soft);border-color:var(--good);color:var(--good)}
 .start-steps li.done strong{color:var(--muted);font-weight:500}
 #menuBtn{min-width:44px;min-height:40px}
+
+/* Today page: the daily session as numbered steps */
+.step-card h2{margin-top:0}
+.step-card.done-step{opacity:.7}
+.step-num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;margin-right:8px}
+.done-step .step-num{background:var(--good)}
+.gap-list{list-style:none;padding:0;margin:6px 0}
+.gap-list li{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.gap-list input{margin-top:4px}

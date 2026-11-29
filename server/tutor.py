@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from server import config, focus, llm
+from server import config, focus, llm, scenarios
 
 STYLE = (
     "Write in ASD-STE100 Simplified Technical English: short sentences, active voice, "
@@ -40,6 +40,7 @@ MODES: dict[str, str] = {
     "review": (
         "You are a strict but fair code reviewer and grader. "
         "If a rubric is given, grade the answer against each rubric point: met / partly met / not met. "
+        "If a model answer is given, use it as the standard for a 9/10 answer; do not show it or copy from it. "
         "Give a score out of 10. Then list the 3 most important improvements, most important first. "
         "For code: check correctness, edge cases, naming, readability and time complexity."
     ),
@@ -156,7 +157,12 @@ LOCAL_REVIEW_FORMAT = (
 
 
 def build_system(
-    mode: str, lesson: dict | None, context: str | None, max_chars: int = 20000, query: str | None = None
+    mode: str,
+    lesson: dict | None,
+    context: str | None,
+    max_chars: int = 20000,
+    query: str | None = None,
+    scenario: dict | None = None,
 ) -> list[dict]:
     """System prompt as blocks. The stable part (instructions + profile + lesson) is marked for
     prompt caching, so repeat questions on the same lesson cost much less. The context
@@ -165,6 +171,8 @@ def build_system(
     With `query` (the learner's question; local models), a lesson that is too long is cut to the
     sections that match the question (server/focus.py), not to its first max_chars characters."""
     stable = [MODES.get(mode, MODES["tutor"]), learner_profile(), STYLE]
+    if scenario:  # a mock interview from the scenario bank: fixed brief, hidden facts, rubric, feedback format
+        stable.append(scenarios.prompt_block(scenario))
     if lesson:
         stable.append(
             f"The learner is studying the lesson '{lesson['title']}'. Base your help on it. "
@@ -207,15 +215,17 @@ def stream_reply(
     context: str | None,
     targets: list[dict] | None = None,
     spoken: bool = False,
+    scenario_id: str | None = None,
 ) -> Iterator[str]:
     """Yield the tutor's reply as text chunks, from the backend chosen for this kind of question."""
     feature = llm.feature_of(mode)
+    scenario = scenarios.get(mode, scenario_id) if scenario_id else None
     pointing = point_block(targets) if mode == "tutor" and config.tutor_pointing() else ""
     extra = [pointing] if pointing else []  # after the cached part: the list changes with the page
     if spoken and mode == "tutor":
         extra.append(SPOKEN_RULES)
     if llm.backend_for(feature) != "local":
-        system = build_system(mode, lesson, context)
+        system = build_system(mode, lesson, context, scenario=scenario)
         system += [{"type": "text", "text": text} for text in extra]
         yield from llm.stream_chat(feature, f"tutor:{mode}", system, clean_history(messages))
         return
@@ -224,13 +234,13 @@ def stream_reply(
     # Fixed parts first; then the learner's code or answer, the chat, and the lesson share the rest.
     if mode == "review":
         extra.append(LOCAL_REVIEW_FORMAT)
-    fixed = len(llm.flatten(build_system(mode, None, None))) + sum(len(text) + 2 for text in extra)
+    fixed = len(llm.flatten(build_system(mode, None, None, scenario=scenario))) + sum(len(text) + 2 for text in extra)
     room = focus.local_room(fixed)
     context = (context or "")[: room * 2 // 5] or None
     history = focus.trim_history(clean_history(messages, limit=12), room * 3 // 10)
     used = len(context or "") + sum(len(m["content"]) for m in history)
     question = history[-1]["content"][:1500] + "\n" + (context or "")[:800]
-    system = build_system(mode, lesson, context, max(1500, room - used - 300), query=question)
+    system = build_system(mode, lesson, context, max(1500, room - used - 300), query=question, scenario=scenario)
     system += [{"type": "text", "text": text} for text in extra]
     # Grading with a low temperature: the same answer gets the same score.
     yield from llm.stream_chat(feature, f"tutor:{mode}", system, history, temperature=0.2 if mode == "review" else None)

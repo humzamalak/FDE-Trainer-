@@ -44,6 +44,19 @@ Rewrite this message for the customer's COO, who has 30 seconds. Keep all the fa
 - Gives the options with time and trade-offs in a scannable form, and a clear recommendation (for example do both: start the vendor request now and build incremental sync in 4 days)
 - Keeps the key numbers (10 vs 100 requests per minute, 9 hours vs 1 hour, 4 days, 2–3 weeks)
 - Under about 100 words, no jargon
+--- model ---
+**Decision needed today: stock numbers are not ready when stores open at 7.**
+
+The warehouse system allows 10 requests per minute, not the 100 in its documentation. The nightly sync now takes 9 hours, not 1.
+
+Options:
+
+1. Ask the vendor to raise the limit: 2 to 3 weeks, and not certain.
+2. Change the sync to fetch only changed items: 4 days of our work.
+
+**I recommend both.** We start option 2 now, so stores have numbers at opening by next Friday. We send the vendor request today as a backup.
+
+Do you agree?
 :::
 
 :::written Write a decision record
@@ -53,6 +66,18 @@ Write an ADR (context, decision, consequences) for this decision: your RAG assis
 - Decision stated in one sentence
 - Consequences include positives (one system to secure and back up, SQL filters for permissions, transactions) and negatives (performance limits at very large scale, index tuning, possible later migration), and when to revisit
 - Short and specific
+--- model ---
+**ADR 4: Store vectors in the customer's PostgreSQL with pgvector**
+
+**Context.** The assistant searches about 300,000 chunks from 40,000 documents. The customer already runs PostgreSQL 16, with backups, monitoring and an approved security review. A new database product needs a new security review (about 8 weeks) and a team to run it. The customer's team knows SQL. Access rules are per department.
+
+**Decision.** We store chunks, metadata and vectors in the existing PostgreSQL with the pgvector extension and an HNSW index.
+
+**Consequences.**
+
+- Good: one system to secure, back up and monitor. Permission filters are a normal `WHERE` clause in the same query as the vector search. A document and its vectors change in one transaction.
+- Bad: search speed and index build time get worse at very large scale. We must tune the index and watch memory. Search load shares the database with other work.
+- Revisit when: the number of chunks goes above about 5 million, or the 95th percentile search time goes above 200 ms. A later move is possible: vectors can be built again from the stored text.
 :::
 
 :::quiz

@@ -15,6 +15,7 @@ ruff check . ; ruff format --check . ; mypy
 |---|---|
 | `test_content.py` | Every Python/SQL/JS exercise: solution passes, starter fails; quizzes have answers |
 | `test_progress.py` | Stable IDs (snapshot), migration, SM-2, study time, review queue, mocks, export/import |
+| `test_daily_session.py` | Scheduled flashcards, the daily limit, the Today page, clean passes on the skill map, the scenario bank, verdict and gaps, model answers |
 | `test_api.py` | Endpoints, token and host checks, cache headers |
 | `test_tutor.py` | Prompt caching blocks, history cap, cost and budget |
 | `test_clicky.py` | Clicky bridge: lesson and rules added only for the app's window, fits the window, web pages refused |

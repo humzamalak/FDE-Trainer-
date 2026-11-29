@@ -51,6 +51,12 @@ For the project you will present, write the two hard decisions as you would say 
 - The reasons are specific (numbers, constraints, evidence), not "it is the best practice"
 - Each names the downside of the chosen option honestly
 - Clear "I" ownership
+--- model ---
+An example with made-up details. Use your own project and your own numbers.
+
+**Decision 1: where to store the vectors.** "I had two options: a separate vector database, or pgvector in the PostgreSQL that the project already used. I chose pgvector. My reason: I had 40,000 chunks, and I measured search at 30 milliseconds, so I did not need the speed of a dedicated system. With one database, the permission filter and the search are one query. The cost: above some millions of chunks I would need to move, and I spent a day on index tuning that a managed product does for you."
+
+**Decision 2: refuse or answer when retrieval is weak.** "I could let the model answer every question, or stop when the best match was under a threshold. I chose to stop. On my 60 test questions, 'answer always' gave 7 answers with claims that were not in the sources. With the threshold there was 1. The cost: the assistant now refuses about 5% of questions that it could answer. I decided that a refusal with a contact name does less harm than a confident wrong answer, and I report both numbers in the README."
 :::
 
 :::quiz

@@ -146,6 +146,27 @@ A research team wants an API to request GPU time on the cluster. Write the endpo
 - Correct status codes (201, 400/422, 401, 403, 404, 409 or 429 where relevant)
 - Authentication via SSO/OIDC with the institution identity provider (e.g. Entra ID), and authorisation by role/project
 - Mentions idempotency or audit logging as a bonus
+--- model ---
+**Endpoints**
+
+- `POST /gpu-requests` creates a request. Returns `201` and the new request.
+- `GET /gpu-requests?status=pending&page=1` lists your requests, 50 per page.
+- `GET /gpu-requests/{id}` returns one request.
+- `PATCH /gpu-requests/{id}` changes the status: `approved`, `rejected` or `cancelled`.
+
+**Body for create**
+
+```json
+{"project": "genomics-17", "gpus": 2, "hours": 48, "purpose": "Train model X"}
+```
+
+Rules: `gpus` 1 to 8, `hours` 1 to 168, `project` must exist, `purpose` is required.
+
+**Status codes:** `201` created; `422` a field is wrong; `401` not signed in; `403` not a member of the project, or not an approver; `404` no such request; `409` the request is already decided; `429` too many requests.
+
+**Authentication:** sign in through the university identity provider (OIDC, for example Entra ID). The API checks the token. Project membership and the approver role come from groups in the token.
+
+**Extra:** an `Idempotency-Key` header on `POST`, so a retry does not create two requests. Each status change is written to an audit log with who and when.
 :::
 
 :::quiz

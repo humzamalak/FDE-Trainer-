@@ -16,7 +16,8 @@ fde-trainer/
 │   ├── config.py     All settings (paths, model, budget, prices, per-start API token)
 │   ├── content.py    Reads lesson Markdown; stable block IDs; cache by file modification time
 │   ├── progress.py   Progress document: migration, merge with the browser copy, study time, SM-2
-│   ├── stats.py      Totals per track, streak, due count, review queue
+│   ├── stats.py      Totals per track, streak, due count, review queue, skill map, mock gaps
+│   ├── scenarios.py  Scenario bank for mock interviews: pick, prompt, fixed feedback format, gaps
 │   ├── llm.py        The only place that calls a model: Claude API, local model (Ollama) or Claude Code, per feature
 │   ├── tutor.py      Tutor prompts (with prompt caching), history cap
 │   ├── focus.py      For local models: fits the prompt in the model's window, sends only the lesson sections that match the question
@@ -78,7 +79,7 @@ Saved progress is keyed by block IDs such as `01-python-from-zero/04-loops#ex-su
 
 ## Spaced repetition (SM-2)
 
-`server/progress.py:review()` updates an item's ease, repetitions and interval. Quality comes from the drill: solved in under 10 minutes = 5, inside 20 minutes = 4, over = 3, "I could not solve it" or opening the solution = 1. Intervals: 1 day, 6 days, then the previous interval × ease. Passing an exercise in a lesson for the first time schedules it for tomorrow. Quiz answers are reviews too (correct = 4, wrong = 1), keyed `<quiz block id>/<question>`; flashcards are keyed `card:<block id>/<card>` and rated by the learner (Again 1, Hard 3, Good 4, Easy 5). `progress.is_concept()` separates these "concepts" (shown in Review) from exercises (shown in Drill → Due today).
+`server/progress.py:review()` updates an item's ease, repetitions and interval. Quality comes from the drill: solved in under 10 minutes = 5, inside 20 minutes = 4, over = 3, "I could not solve it" or opening the solution = 1. Intervals: 1 day, 6 days, then the previous interval × ease. Passing an exercise in a lesson for the first time schedules it for tomorrow, with a quality that depends on the help used: none = 4, a hint or tutor help = 3, the solution open = 1 (and the result gets `assisted: true`, which `stats.clean_pass()` keeps off the skill map). When a lesson is completed, `progress.schedule_cards()` schedules every flashcard of it that has no schedule yet. `progress.daily_queue()` cuts the due items to the daily limit (`DAILY_CONCEPTS`, `DAILY_DRILLS`) for the Today page (`/api/today`); items over the limit stay due. Quiz answers are reviews too (correct = 4, wrong = 1), keyed `<quiz block id>/<question>`; flashcards are keyed `card:<block id>/<card>` and rated by the learner (Again 1, Hard 3, Good 4, Easy 5). `progress.is_concept()` separates these "concepts" (shown in Review) from exercises (shown in Drill → Due today).
 
 ## Learning-plan features
 

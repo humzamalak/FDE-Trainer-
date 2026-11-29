@@ -158,6 +158,18 @@ The cache bug above was in production for a week. Write a short incident summary
 - Fix: cache key includes the user; cache was cleared; regression test added
 - Prevention: code review checklist for caches, tests for per-user isolation, considering not caching personal data or using per-user scopes
 - Mentions data protection obligations (for example whether this is a reportable personal data breach) without over-promising
+--- model ---
+**What happened.** From 3 to 10 June, the report page could show one user the report of a different user. The cache stored reports by report type only, not by user.
+
+**Impact.** Up to 140 users opened a report in that week. A user could see names and usage data of another user in the same organisation. We do not know yet how many did. We are checking the access logs and will give you the list by Friday.
+
+**Fix.** The cache key now includes the user ID. We cleared the cache on 10 June at 14:20.
+
+**How we know.** A new automated test signs in as two users and fails if one receives the data of the other. It passes. We also checked 50 live requests by hand.
+
+**Prevention.** Every cache now needs a per-user isolation test before release. Code review has a checklist item for caches. Personal data is not cached unless there is a clear need.
+
+**Data protection.** This can be a reportable personal data breach. Your data protection officer decides that. We will give them the facts they need today.
 :::
 
 :::cards Debugging patterns

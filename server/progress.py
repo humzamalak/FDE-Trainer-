@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 EMPTY_PROGRESS: dict = {
     "lessons": {},  # lesson id -> ISO date completed
-    "exercises": {},  # block id -> {"passed": bool, "code": str}
+    "exercises": {},  # block id -> {"passed": bool, "code": str, "assisted": bool (passed with the solution open)}
     "quizzes": {},  # "<block id>/<question index>" -> bool (last answer correct)
     "written": {},  # block id -> {"answer": str, "feedback": str}
     "last_lesson": None,
@@ -115,6 +115,8 @@ def merge(server: dict, local: dict) -> dict:
         if mine is None:
             merged["exercises"][key] = value
         else:
+            if value.get("passed") and not mine.get("passed") and value.get("assisted"):
+                mine["assisted"] = True  # the pass comes from the browser copy, with its mark
             mine["passed"] = bool(mine.get("passed") or value.get("passed"))
             if not mine.get("code") and value.get("code"):
                 mine["code"] = value["code"]
@@ -245,3 +247,63 @@ def plan_status(progress: dict, tracks: list[dict], today: date) -> dict | None:
 def due_items(progress: dict, today: date) -> list[str]:
     srs = progress.get("srs") or {}
     return sorted((k for k, v in srs.items() if v.get("due", "9999") <= today.isoformat()), key=lambda k: srs[k]["due"])
+
+
+# ---------- the daily session: scheduled cards and the daily cap ----------
+
+DAILY_CONCEPTS = 30  # due flashcards and quiz questions per day
+DAILY_DRILLS = 2  # due coding exercises per day (each can take 20 minutes)
+
+
+def done_date(value: object) -> date | None:
+    """The day a lesson was completed, from its saved value (an ISO date or date-time)."""
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def schedule_cards(progress: dict, card_ids_by_lesson: dict[str, list[str]], today: date) -> bool:
+    """Put every flashcard of a completed lesson into spaced repetition. Before this, a card you
+    did not rate in the lesson never came back. A new card is due the day after the lesson was
+    completed (today, if that day is past). Returns True if something was added."""
+    srs = progress["srs"]
+    added = False
+    for lesson_id, done in (progress.get("lessons") or {}).items():
+        if not done:
+            continue
+        completed = done_date(done)
+        due = completed + timedelta(days=1) if completed else today
+        for key in card_ids_by_lesson.get(lesson_id, []):
+            if key not in srs:
+                srs[key] = {"reps": 0, "interval": 0, "ease": 2.5, "due": max(due, today).isoformat(), "last": ""}
+                added = True
+    return added
+
+
+def reviewed_today(progress: dict, today: date) -> tuple[int, int]:
+    """(concepts, exercises) reviewed today, to count against the daily cap."""
+    done = [k for k, v in (progress.get("srs") or {}).items() if isinstance(v, dict) and v.get("last") == today.isoformat()]
+    concepts = sum(1 for k in done if is_concept(k))
+    return concepts, len(done) - concepts
+
+
+def daily_queue(progress: dict, today: date) -> dict:
+    """Today's review work, most overdue first, cut to the daily cap. `waiting` items stay due:
+    they come tomorrow, so a missed week does not become one very long day."""
+    due = due_items(progress, today)
+    concepts = [k for k in due if is_concept(k)]
+    drills = [k for k in due if not is_concept(k)]
+    done_concepts, done_drills = reviewed_today(progress, today)
+    room_c = max(0, DAILY_CONCEPTS - done_concepts)
+    room_d = max(0, DAILY_DRILLS - done_drills)
+    return {
+        "concepts": concepts[:room_c],
+        "drills": drills[:room_d],
+        "waiting_concepts": max(0, len(concepts) - room_c),
+        "waiting_drills": max(0, len(drills) - room_d),
+        "done_concepts": done_concepts,
+        "done_drills": done_drills,
+        "cap_concepts": DAILY_CONCEPTS,
+        "cap_drills": DAILY_DRILLS,
+    }

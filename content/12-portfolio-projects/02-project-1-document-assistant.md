@@ -163,6 +163,20 @@ Write the "Design decisions" section of the README for your project 1 (or your p
 - Evidence from evals where possible, or a plan for how it will be measured
 - Honest about limits (for example scanned PDFs, tables, stale documents)
 - Concise: a reader understands each decision in 2–4 sentences
+--- model ---
+An example with made-up numbers. Use your own measurements.
+
+**Chunking.** Split on headings, then to 500 tokens with 50 overlap. I also tried fixed 1,000-token chunks: retrieval hit rate on my 30 questions fell from 87% to 73%, because one chunk mixed several topics.
+
+**Embedding model.** A hosted model with 1,024 dimensions. A local model was free but 9 points lower on hit rate. The corpus is public, so sending it to an API is acceptable.
+
+**Vector store.** PostgreSQL with pgvector. For 4,000 chunks a separate vector database adds a system to run and gives no gain. I would look again above about 5 million chunks.
+
+**Prompt.** Answer only from the context, with a source number after each claim. Without that rule, 4 of 30 answers contained a claim that was not in the sources. With it, 1.
+
+**"I do not know".** Under a similarity threshold the model is not called. This stopped all 5 of my out-of-scope test questions. It also refused 1 valid question: I accept that cost.
+
+**Limits.** Tables in PDFs are read badly. Scanned PDFs are skipped. A page that changes is stale until the nightly re-index.
 :::
 
 :::cards Document assistant

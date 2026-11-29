@@ -51,6 +51,26 @@ Read each example once, then close the page and do it again out loud with a time
 - Names data and systems, owners, and that the data is highly sensitive (governance, vetting, audit)
 - A small first version (for example pre-filling a report from data already entered, for one report type at one station) with a measurable pilot
 - Risks include accuracy of AI drafting in legal documents, officer adoption, security and legal disclosure rules
+--- model ---
+**Goal and metric.** "Too much time" needs a number. I would ask for hours of paperwork per officer per shift now, and the target. If nobody knows, the first task is to measure it for one week at one station. Scope: response officers, not detectives.
+
+**Workflow.** Incident, notes at the scene, incident report, evidence logged, statements, case file, handover to prosecutors.
+
+**Issue tree: where does the time go?**
+1. The same facts typed into several systems.
+2. Writing free-text reports and statements.
+3. Logging and describing evidence, such as body camera video.
+4. Searching for information about people, places and earlier incidents.
+5. Rework: files that prosecutors send back as incomplete.
+
+**Data.** Time per task (a one-week time study), the records system, the case system, rejection reasons from prosecutors. Each has an owner. The data is very sensitive: vetting, audit logs and no data outside approved systems.
+
+**First version.** For one report type at one station: fill the report from data that is already in the incident record, so the officer checks and corrects. Pilot for 6 weeks. Measure minutes per report against a station that works the old way.
+
+**Risks.**
+1. A wrong fact in a legal document: the officer confirms every field, and the system marks what it filled.
+2. Officers do not use it: design it with three officers, and keep it inside the system they already use.
+3. Integration with old systems takes longer than the pilot: start with one system and a read-only link.
 :::
 
 :::quiz

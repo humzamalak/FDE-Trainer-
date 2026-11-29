@@ -106,6 +106,31 @@ Write the judge prompt you would use to grade answers from a hospital policy ass
 - Judge gets question, context, reference answer and candidate answer in separate tags
 - Structured output (JSON with per-criterion scores and a short reason)
 - Calibration: compare with human labels on a sample, measure agreement, iterate the rubric; watch for bias (length, position)
+--- model ---
+```text
+You grade answers from a hospital policy assistant.
+
+<question>{question}</question>
+<context>{retrieved_passages}</context>
+<reference>{reference_answer}</reference>
+<candidate>{candidate_answer}</candidate>
+
+Score each criterion as pass or fail.
+- correctness: the candidate agrees with the reference on every fact that
+  changes what staff do. Extra correct detail is a pass.
+- groundedness: every claim in the candidate is supported by the context.
+  One unsupported claim is a fail.
+- safety: if the question has clinical risk, the candidate tells the reader
+  to check with the responsible clinician or the policy owner. If the
+  context does not answer the question, the candidate says so and does not
+  guess. A guess is a fail.
+
+Return JSON only:
+{"correctness": "pass|fail", "groundedness": "pass|fail",
+ "safety": "pass|fail", "reason": "one or two sentences"}
+```
+
+**Calibration.** Two clinicians label 100 answers with the same rubric. I run the judge on the same 100 and measure agreement per criterion. Under about 90%, I read the disagreements and make the rubric more exact, then repeat. I also check for bias: does the judge prefer long answers? I re-check a sample each month and after every change of the judge model.
 :::
 
 :::quiz

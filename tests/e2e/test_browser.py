@@ -387,3 +387,180 @@ def test_ask_by_voice_and_hear_the_reply(page, server):
     page.wait_for_function("window.__said.length >= 2")
     said = " ".join(page.evaluate("window.__said"))
     assert said == "A loop repeats code. It costs $0. The code is in the chat. Use for."
+
+
+# ---------- the daily session and honest scores ----------
+
+
+def _edit_progress(server, change):
+    """Change data/progress.json as if time had passed (the server reads the file on every request)."""
+    path = server["data"] / "progress.json"
+    progress = json.loads(path.read_text())
+    change(progress)
+    path.write_text(json.dumps(progress))
+
+
+def _wait_progress(server, ready):
+    """The progress file, once ready(progress) is true. The page shows a result first and saves
+    after it, in one or two requests, so a test must not read the file at once."""
+    path = server["data"] / "progress.json"
+    for _ in range(100):
+        progress = json.loads(path.read_text()) if path.exists() else {}
+        try:
+            if ready(progress):
+                return progress
+        except KeyError:
+            pass
+        time.sleep(0.1)
+    raise AssertionError("progress.json did not reach the expected state")
+
+
+def test_pass_with_the_solution_open_is_marked_and_comes_back(page, server):
+    page.goto(server["url"] + "/#/lesson/01-python-from-zero/04-loops")
+    card = page.locator(".block-card").filter(has_text="Count the vowels")
+    card.wait_for()
+    card.get_by_role("button", name="Show solution").click()
+    page.evaluate("""() => {
+      const card = [...document.querySelectorAll('.block-card')].find(c => c.textContent.includes('Count the vowels'));
+      const solution = [...card.querySelectorAll('pre code')].pop().textContent;
+      card.querySelector('.CodeMirror').CodeMirror.setValue(solution);
+    }""")
+    card.get_by_role("button", name="Check").click()
+    card.locator(".pass-banner.ok", has_text="with the solution open").wait_for(timeout=60000)
+    assert "passed with the solution open" in card.locator(".state").inner_text()
+    key = "01-python-from-zero/04-loops#ex-count-the-vowels"
+    progress = _wait_progress(server, lambda p: key in p["srs"])
+    assert progress["exercises"][key] == {"passed": True, "code": progress["exercises"][key]["code"], "assisted": True}
+    assert progress["srs"][key]["quality"] == 1 and progress["srs"][key]["interval"] == 1  # back tomorrow, as not solved
+
+
+def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
+    lesson = "10-decomposition/01-the-decomposition-method"
+    quiz_key = f"{lesson}#q-1/0"
+
+    def change(progress):
+        progress["lessons"][lesson] = "2026-01-01T09:00:00"  # completed long ago: its cards are due
+        progress["srs"][quiz_key] = {"reps": 1, "interval": 1, "ease": 2.5, "due": "2026-01-02", "last": "2026-01-01"}
+
+    _edit_progress(server, change)
+    page.goto(server["url"] + "/#/today")
+    page.locator(".step-card").first.wait_for()
+    assert page.locator(".step-card").count() == 4  # review, drill, lesson, weekly customer practice
+    assert page.locator(".step-card").nth(3).get_by_role("link", name="Open the practice").count() == 1
+
+    # A quiz question: the options stay hidden until you say you have an answer.
+    quiz = page.locator(".quiz-q").first
+    assert quiz.locator(".btn.opt").first.is_hidden()
+    quiz.get_by_role("button", name="I have my answer").click()
+    assert quiz.locator(".btn.opt").first.is_visible()
+    quiz.locator(".btn.opt").first.click()
+    quiz.locator(".explain", has_text="orrect").wait_for()
+
+    # A flashcard of the completed lesson, which the learner never rated in the lesson.
+    today = time.strftime("%Y-%m-%d")
+
+    def reviewed_today():
+        srs = json.loads((server["data"] / "progress.json").read_text())["srs"]
+        return [k for k, v in srs.items() if k.startswith(f"card:{lesson}") and v.get("last") == today]
+
+    before = len(reviewed_today())
+    cards = page.locator(".flashcard")
+    assert cards.count() >= 3
+    cards.first.get_by_role("button", name="Show answer").click()
+    cards.first.get_by_role("button", name="Good").click()
+    cards.first.get_by_text("Scheduled for review.").wait_for()
+    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] == today and len(reviewed_today()) == before + 1)
+    assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] == today
+
+
+def test_written_task_compares_with_a_model_answer_without_the_ai(page, server):
+    page.goto(server["url"] + "/#/lesson/14-weekly-customer-practice/01-what-problem-are-we-solving")
+    card = page.locator(".block-card").filter(has_text="The first five questions")
+    card.wait_for()
+    model = card.locator("details", has_text="Model answer")
+    assert model.is_hidden()
+    card.get_by_role("button", name="Compare with the model answer").click()
+    card.locator(".feedback", has_text="Write your own answer first").wait_for()
+    assert model.is_hidden()  # no model answer before your own answer
+    card.locator("textarea").fill("1. What happens today that made you want an app? " * 3)
+    card.get_by_role("button", name="Compare with the model answer").click()
+    model.locator("text=Not one question is about the app").wait_for()
+    card.get_by_role("button", name="7/10").click()
+    card.locator(".feedback", has_text="Score: 7/10").wait_for()
+    written_key = "14-weekly-customer-practice/01-what-problem-are-we-solving#wr-the-first-five-questions"
+    saved = _wait_progress(server, lambda p: p["written"][written_key])["written"][written_key]
+    assert saved["feedback"].startswith("Score: 7/10")
+
+
+def test_mock_page_counts_all_eight_types_and_waits_for_start(page, server):
+    page.goto(server["url"] + "/#/mock")
+    page.locator(".mode-card").first.wait_for()
+    readiness = page.locator(".card", has_text="INTERVIEW READINESS")
+    readiness.wait_for()  # the card arrives after the list of past mocks loads
+    assert readiness.locator("li").count() == 8
+    assert readiness.locator("li", has_text="System design").count() == 1
+    page.goto(server["url"] + "/#/mock/customer-case")
+    page.get_by_role("button", name="Get feedback").wait_for()
+    assert page.get_by_role("button", name="Get feedback").is_disabled()  # no feedback before the round starts
+
+
+def test_mock_uses_a_bank_scenario_stops_and_saves_the_gaps(browser, server):
+    """A whole mock with a fake interviewer: the page asks for a scenario, sends its id with every
+    turn, locks the answer box when feedback is asked for, and the server saves verdict and gaps."""
+    feedback = "Discovery: partly met.\nGAP: Ask for the success metric first.\nGAP: Summarise what you heard.\nVerdict: lean no"
+    sent: list[dict] = []
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = context.new_page()
+    errors: list[str] = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+
+    def curriculum(route):
+        body = route.fetch().json()
+        route.fulfill(json={**body, "tutor_ready": True})  # as if an AI backend were set up
+
+    def tutor(route):
+        sent.append(route.request.post_data_json)
+        last = sent[-1]["messages"][-1]["content"]
+        route.fulfill(
+            body=feedback if last.startswith("FEEDBACK") else "We have a backlog of 9,000 referral letters.",
+            content_type="text/plain",
+        )
+
+    pg.route("**/api/curriculum", curriculum)
+    pg.route("**/api/tutor", tutor)
+    pg.goto(server["url"] + "/#/mock/customer-case")
+    pg.get_by_role("button", name="Start", exact=True).click()
+    pg.get_by_text("Scenario from the bank, level 1 of 3").wait_for()
+    pg.locator(".msg.assistant", has_text="9,000 referral letters").wait_for()
+    pg.get_by_label("Your answer").fill("What outcome do you want?")
+    pg.get_by_role("button", name="Send", exact=True).click()
+    pg.wait_for_function("document.querySelectorAll('.msg.assistant').length === 2")
+    pg.get_by_role("button", name="Get feedback").click()
+    pg.locator(".msg.assistant", has_text="Verdict: lean no").wait_for()
+    assert pg.get_by_label("Your answer").is_disabled() and pg.get_by_role("button", name="Send", exact=True).is_disabled()
+    assert {s["scenario_id"] for s in sent} == {"nhs-referral-backlog"} and len(sent) == 3
+    assert not errors
+    context.close()
+
+    for _ in range(50):  # the page saves the mock after the reply
+        mocks = json.loads((server["data"] / "mocks.json").read_text()) if (server["data"] / "mocks.json").exists() else {}
+        mock = next((m for m in mocks.values() if m.get("verdict")), None)
+        if mock:
+            break
+        time.sleep(0.1)
+    assert mock and mock["verdict"] == "lean no" and mock["scenario_id"] == "nhs-referral-backlog"
+    assert mock["gaps"] == ["Ask for the success metric first.", "Summarise what you heard."]
+
+
+def test_solution_mark_stays_after_a_second_check_in_the_lesson(page, server):
+    """After a reload the editor still holds the copied solution: a second Check must not clear the mark."""
+    key = "01-python-from-zero/04-loops#ex-count-the-vowels"
+    start = json.loads((server["data"] / "progress.json").read_text())
+    assert start["exercises"][key].get("assisted") is True
+    page.goto(server["url"] + "/#/lesson/01-python-from-zero/04-loops")
+    card = page.locator(".block-card").filter(has_text="Count the vowels")
+    card.wait_for()
+    card.get_by_role("button", name="Check").click()
+    card.locator(".pass-banner.ok", has_text="with the solution open").wait_for(timeout=60000)
+    saved = _wait_progress(server, lambda p: p["rev"] > start["rev"])  # the second Check was saved
+    assert saved["exercises"][key].get("assisted") is True
