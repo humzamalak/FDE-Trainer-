@@ -5,11 +5,15 @@ import { el } from "./dom.js";
 
 const MODES = { python: "python", exercise: "python", js: "javascript", sql: "text/x-sql" };
 
-export function makeEditor(parent, value, { kind = "python", onRun = null } = {}) {
+const NAMES = { python: "Python", exercise: "Python", js: "JavaScript", sql: "SQL" };
+
+export function makeEditor(parent, value, { kind = "python", onRun = null, label = null } = {}) {
   const editor = CodeMirror(parent, {
     value, mode: MODES[kind] || "python", lineNumbers: true, indentUnit: 4, tabSize: 4,
     viewportMargin: Infinity,
   });
+  // Screen readers name the editor; without this it is an unlabelled text box.
+  editor.getInputField().setAttribute("aria-label", label || `${NAMES[kind] || "Code"} editor`);
   const leave = () => {
     const card = parent.closest(".block-card, .try-card, .inner, main") || document.body;
     const next = card.querySelector(".toolbar button, .toolbar a");

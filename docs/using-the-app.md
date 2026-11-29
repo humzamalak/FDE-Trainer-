@@ -15,7 +15,7 @@
 | **AI tutor** | A chat panel that knows the lesson you are on. Ask questions, get hints, get your code explained or reviewed |
 | **Practise this lesson** | At the end of every lesson: unlimited AI-written exercises (easier / same / harder, each tested before you see it), a 5-question quiz, flashcards, and "explain it back" grading. Non-coding lessons get fresh scenarios instead |
 | **Playground** | A free Python editor to try ideas |
-| **Timed drill** | A random exercise (from lessons you studied, one track, or everything — works from day one), with an empty editor and a 20-minute timer |
+| **Timed drill** | A random exercise (from lessons you studied, one track, or everything — works from day one), with an empty editor and a 20-minute timer that starts when you begin to type |
 | **Review queue** | Everything that is due, with no daily limit: quiz questions and flashcards (spaced repetition), exercises to finish, low written scores, and gaps from mock interviews |
 | **Placement test** | About 25 questions across all skills. It fills the skill map and tells you which track to start with |
 | **Skill map and study plan** | On the dashboard: a score per skill, and where you should be in the 24-week plan at your hours per week |
@@ -25,6 +25,14 @@
 | **Progress tracking** | Completed lessons, passed exercises, quiz answers and graded written tasks are saved twice: in `data/progress.json` and in your browser's local storage. Tutor chats are saved in `data/chats.json` |
 
 The maths track covers everything an FDE interview uses: Big-O and logarithms, binary and powers of two, counting, probability, statistics for AI evaluations (precision, recall, confidence intervals), vectors and cosine similarity for embeddings, and back-of-envelope estimation. No calculus is needed.
+
+## Moving around
+
+- The top bar underlines the page you are on, and the browser tab shows its name.
+- **Keyboard shortcuts** (press **?** or the ⌨ button for the list): **g** then **t** Today, **h** Dashboard, **d** Drill, **r** Review, **p** Playground, **m** Mock interviews, **j** Job search, **s** Settings; **[** and **]** previous and next lesson; **/** asks the tutor. In an editor, **Ctrl+Enter** runs the code and **Esc** leaves the editor. Shortcuts do nothing while you type in a box or an editor.
+- **Light or dark**: the theme button next to **Ask tutor** changes between the computer's setting, light and dark. This browser keeps your choice.
+- **Drafts**: code and written answers you typed but did not Check or submit stay in this browser. Leave the lesson and come back: your text is still there.
+- **A running mock** asks before you leave the page, because leaving ends the round without feedback.
 
 ## A tour of the app
 

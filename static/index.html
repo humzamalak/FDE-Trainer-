@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="fde-token" content="__API_TOKEN__">
 <title>FDE Trainer</title>
+<script>try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="/static/vendor/highlight/github-dark.min.css">
@@ -25,7 +26,9 @@
     <a href="#/jobs">Job search</a>
     <a href="#/settings">Settings</a>
   </nav>
-  <button id="tutorToggle" class="btn primary">Ask tutor</button>
+  <button id="shortcutsBtn" class="btn small icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</button>
+  <button id="themeToggle" class="btn small icon-btn" type="button" title="Theme" aria-label="Theme">◐</button>
+  <button id="tutorToggle" class="btn primary" title="Ask the tutor (/)">Ask tutor</button>
 </header>
 
 <div class="layout">

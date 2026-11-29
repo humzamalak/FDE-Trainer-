@@ -2,6 +2,7 @@
 
 import { $, el } from "./dom.js";
 import { lessonDone, state } from "./state.js";
+import { markCurrent } from "./nav.js";
 
 export function renderSidebar() {
   const side = $("#sidebar");
@@ -26,6 +27,7 @@ export function renderSidebar() {
     el("span", {}, track.title), el("span", { class: "muted" }, `${done}/${track.lessons.length}`));
     side.append(el("div", { class: "track" }, title, list));
   }
+  markCurrent();
 }
 
 export function wireMenu() {

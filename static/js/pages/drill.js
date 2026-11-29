@@ -43,6 +43,12 @@ export async function renderDrill(initialScope = null) {
   const wanted = initialScope || (dueIds.length ? "due" : saved);
   scope.value = options.includes(wanted) ? wanted : (studied.length ? "studied" : `track:${state.curriculum[1]?.id || state.curriculum[0].id}`);
   const area = el("div");
+  if (!studied.length && !dueIds.length && !initialScope) {
+    inner.append(el("div", { class: "card" },
+      el("p", { style: "margin-top:0" }, "Drill brings back exercises from lessons you studied, so you solve them from memory. You have not studied a lesson yet."),
+      el("div", { class: "toolbar" }, el("a", { class: "btn primary", href: "#/today" }, "Go to Today"),
+        el("span", { class: "muted small" }, "Or choose a track below to try its exercises now."))));
+  }
   scope.onchange = () => { try { storage?.setItem("drillScope", scope.value); } catch (e) { /* ignore */ } drawDrill(scope.value, area, dueIds); };
   inner.append(el("div", { class: "toolbar" }, el("label", { class: "muted small" }, "Exercises from: "), scope), area);
   await drawDrill(scope.value, area, dueIds);
@@ -89,14 +95,23 @@ async function drawDrill(scopeValue, area, dueIds) {
   const pick = scopeValue === "due" ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
   lastDrillId = pick.block.id;
 
-  const startedAt = Date.now();
-  const timer = el("span", { class: "timer", role: "timer" }, "20:00");
+  // The clock starts when you start: your first change in the editor, or Run / Check.
+  let startedAt = null;
+  const timer = el("span", { class: "timer", role: "timer", title: "Starts when you begin to type" }, "20:00");
+  const timerNote = el("span", { class: "muted small" }, "starts when you type");
   let finished = false;
-  const tick = setInterval(() => {
-    if (!document.body.contains(timer) || finished) return clearInterval(tick);
-    const left = LIMIT - Math.floor((Date.now() - startedAt) / 1000);
-    timer.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Time up";
-  }, 1000);
+  let tick = 0;
+  const startClock = () => {
+    if (startedAt || finished) return;
+    startedAt = Date.now();
+    timerNote.remove();
+    tick = setInterval(() => {
+      if (!document.body.contains(timer) || finished) return clearInterval(tick);
+      const left = LIMIT - Math.floor((Date.now() - startedAt) / 1000);
+      timer.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Time up";
+    }, 1000);
+  };
+  const elapsed = () => (startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0);
   const result = el("div", { role: "status" });
   const next = el("button", { class: "btn primary", style: "display:none", onclick: () => renderDrill(scopeValue) }, "Next exercise");
 
@@ -117,15 +132,17 @@ async function drawDrill(scopeValue, area, dueIds) {
     onShowSolution: () => finish(1, "You opened the solution, so this counts as not solved. It comes back tomorrow.", false),
     onCheck: (r) => {
       if (!r.ok) return;
-      const secs = Math.floor((Date.now() - startedAt) / 1000);
+      const secs = elapsed();
       const quality = qualityFor(secs);
       const label = quality === 5 ? "easy" : quality === 4 ? "good" : "hard (over the limit)";
       finish(quality, `Solved in ${Math.floor(secs / 60)} min ${secs % 60} s — ${label}.`, quality >= 4);
     },
   });
+  widget.editor.on("change", startClock);
+  widget.querySelectorAll(".toolbar button").forEach((b) => b.addEventListener("click", startClock));
   area.append(
     el("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0" },
-      timer,
+      timer, timerNote,
       el("span", { class: "muted small", style: "flex:1" }, `${plural(pool.length, "exercise")} in this choice · From: `, el("a", { href: `#/lesson/${pick.lesson.id}` }, pick.lesson.title)),
       giveUp,
       el("button", { class: "btn", onclick: () => drawDrill(scopeValue, area, dueIds) }, "Skip")),

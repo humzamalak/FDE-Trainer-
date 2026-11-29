@@ -124,7 +124,7 @@ function planCard(plan) {
   if (!plan) {
     const start = el("input", { type: "date", "aria-label": "Plan start date", value: new Date().toISOString().slice(0, 10) });
     const hours = el("input", { type: "number", min: "3", max: "40", step: "1", "aria-label": "Hours per week", value: String(DEFAULT_WEEKLY_HOURS), style: "width:5em" });
-    return el("div", { class: "card" }, el("h2", {}, "Your study plan"),
+    return el("div", { class: "card", id: "planCard" }, el("h2", {}, "Your study plan"),
       el("p", { class: "small" }, "The tracks are planned for 24 weeks at about 10 hours per week. Set your start date and your real hours per week. The dashboard then shows where you should be and whether you are ahead or behind."),
       el("div", { class: "toolbar" }, el("label", {}, "Start ", start), el("label", {}, "Hours per week ", hours),
         el("button", { class: "btn primary", onclick: async () => {
@@ -161,5 +161,5 @@ function skillCard(skills, placement) {
   return el("div", { class: "card" }, el("h2", {}, "Skill map"),
     el("p", { class: "muted small" }, "Each bar is how well you did (exercises passed without the solution open, quizzes, written grades, your last 3 mock interviews) times how much of the skill you have covered. The weakest bar is usually the best place to spend the next hour."),
     ...rows,
-    el("div", { class: "toolbar" }, el("a", { class: "btn", href: "#/placement" }, placement ? `Retake placement test (last: ${placement.date})` : "Take the placement test (15 min)")));
+    el("div", { class: "toolbar" }, el("a", { class: "btn", href: "#/placement" }, placement ? `Retake placement test (last: ${placement.date})` : "Take the placement test (about 10 min)")));
 }
