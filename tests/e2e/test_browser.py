@@ -481,6 +481,7 @@ def test_mock_page_counts_all_eight_types_and_waits_for_start(page, server):
     page.goto(server["url"] + "/#/mock")
     page.locator(".mode-card").first.wait_for()
     readiness = page.locator(".card", has_text="INTERVIEW READINESS")
+    readiness.wait_for()  # the card arrives after the list of past mocks loads
     assert readiness.locator("li").count() == 8
     assert readiness.locator("li", has_text="System design").count() == 1
     page.goto(server["url"] + "/#/mock/customer-case")
