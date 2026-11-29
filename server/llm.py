@@ -93,12 +93,42 @@ def flatten(system: list[dict] | str) -> str:
     return "\n\n".join(str(block.get("text", "")) for block in system)
 
 
+def schema_problems(data: object, schema: dict, where: str = "reply") -> list[str]:
+    """Check a JSON reply against the part of JSON Schema the app uses (object, array, string,
+    number, integer, boolean, enum, required, additionalProperties). [] means it matches.
+    A backend should enforce the schema itself; this catches the times it does not."""
+    kind = schema.get("type")
+    types: dict[str, type | tuple[type, ...]] = {
+        "object": dict, "array": list, "string": str, "number": (int, float), "integer": int, "boolean": bool,
+    }  # fmt: skip
+    if kind in types and (not isinstance(data, types[kind]) or (kind in ("number", "integer") and isinstance(data, bool))):
+        return [f"{where} must be {kind}"]
+    if "enum" in schema and data not in schema["enum"]:
+        return [f"{where} must be one of {schema['enum']}"]
+    problems: list[str] = []
+    if isinstance(data, dict):
+        properties = schema.get("properties") or {}
+        problems += [f"{where} has no '{key}'" for key in schema.get("required") or [] if key not in data]
+        if schema.get("additionalProperties") is False:
+            problems += [f"{where} has an unknown field '{key}'" for key in data if key not in properties]
+        for key, value in data.items():
+            if key in properties:
+                problems += schema_problems(value, properties[key], f"'{key}'")
+    elif isinstance(data, list) and isinstance(schema.get("items"), dict):
+        for i, item in enumerate(data):
+            problems += schema_problems(item, schema["items"], f"{where}[{i}]")
+    return problems
+
+
 # ---------- streaming chat ----------
 
 
-def stream_chat(feature: str, label: str, system: list[dict], messages: list[dict]) -> Iterator[str]:
+def stream_chat(
+    feature: str, label: str, system: list[dict], messages: list[dict], temperature: float | None = None
+) -> Iterator[str]:
     """Yield the reply as text chunks. Errors come back as text that starts with a bold
-    '**... error:**' marker, which the page recognises (static/js/api.js, FAILED_REPLY)."""
+    '**... error:**' marker, which the page recognises (static/js/api.js, FAILED_REPLY).
+    `temperature` is for the local model only (the Claude API rejects it on current models)."""
     backend = backend_for(feature)
     problem = backend_problem(backend)
     if problem:
@@ -106,7 +136,7 @@ def stream_chat(feature: str, label: str, system: list[dict], messages: list[dic
         yield f"**{title}** {problem}"
         return
     if backend == "local":
-        yield from _local_stream(label, flatten(system), messages)
+        yield from _local_stream(label, flatten(system), messages, temperature)
     elif backend == "claude-code":
         yield from _claude_code_stream(label, flatten(system), messages)
     else:
@@ -171,7 +201,7 @@ def local_capabilities(model: str) -> list[str]:
     return _capabilities[model]
 
 
-def _local_body(system: str, messages: list[dict], stream: bool) -> dict:
+def _local_body(system: str, messages: list[dict], stream: bool, temperature: float | None = None) -> dict:
     model = config.local_model()
     body: dict = {
         "model": model,
@@ -179,6 +209,8 @@ def _local_body(system: str, messages: list[dict], stream: bool) -> dict:
         "stream": stream,
         "options": {"num_ctx": config.local_context(), "num_predict": config.local_max_tokens()},
     }
+    if temperature is not None:
+        body["options"]["temperature"] = temperature
     if "thinking" in local_capabilities(model):
         body["think"] = config.local_think()  # off by default: much faster, and good enough for tutoring
     return body
@@ -197,8 +229,8 @@ def _local_error(exc: Exception) -> str:
     )
 
 
-def _local_stream(label: str, system: str, messages: list[dict]) -> Iterator[str]:
-    request = _ollama("/api/chat", _local_body(system, messages, stream=True))
+def _local_stream(label: str, system: str, messages: list[dict], temperature: float | None = None) -> Iterator[str]:
+    request = _ollama("/api/chat", _local_body(system, messages, stream=True, temperature=temperature))
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
             for line in response:
@@ -219,16 +251,28 @@ def _local_stream(label: str, system: str, messages: list[dict]) -> Iterator[str
         yield "\n\n" + _local_error(exc)
 
 
+class BadReply(RuntimeError):
+    """The model answered, but not with usable JSON. Asking again can help."""
+
+
 def local_json(system: str, user: str, schema: dict) -> dict:
-    """One reply that must match a JSON schema (Ollama enforces it). Raises RuntimeError."""
+    """One reply that must match a JSON schema (Ollama enforces it). Raises RuntimeError when
+    Ollama cannot be reached, and BadReply when the reply is not a JSON object."""
     body = _local_body(system, [{"role": "user", "content": user}], stream=False)
     body["format"] = schema
     try:
         with urllib.request.urlopen(_ollama("/api/chat", body), timeout=300) as response:
             reply = json.loads(response.read())
-        return json.loads((reply.get("message") or {}).get("content") or "")
     except (OSError, ValueError) as exc:
         raise RuntimeError(_local_error(exc).replace("**", "")) from exc
+    text = str((reply.get("message") or {}).get("content") or "").strip()
+    try:
+        data, _ = json.JSONDecoder().raw_decode(text)  # a small model sometimes writes more text after the object
+    except ValueError as exc:
+        raise BadReply("the reply was not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise BadReply("the reply was not a JSON object")
+    return data
 
 
 # ---------- Claude Code (subscription) ----------

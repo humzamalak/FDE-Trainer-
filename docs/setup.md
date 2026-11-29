@@ -163,6 +163,8 @@ LOCAL_MODEL=qwen3.5:9b
    It measures speed, how much of the model is on the GPU, whether generated exercises really work, whether it follows the pointing format, and whether it grades prepared answers sensibly. `--write` saves the winner as `LOCAL_MODEL` in `.env`. The benchmark needs [Node.js](https://nodejs.org) to check exercises in the bundled Python sandbox.
 4. Set `AI_BACKEND=local` (or one feature) in `.env` and restart the app.
 
+A local model sees much less text at once than Claude (`LOCAL_CONTEXT`, 8192 tokens by default). The app makes each question fit: it sends the sections of the lesson that match your question, your code, and the newest part of the chat. So in a very long chat the local tutor forgets the oldest messages first. With more memory (for example a Mac with 36 GB or more), a larger `LOCAL_CONTEXT` lets it see more.
+
 On an Apple Silicon Mac, see [the Mac section](#an-apple-silicon-mac-with-a-local-model-for-example-an-m4-pro): the script picks the `-mlx` builds and the right size for your memory.
 
 ### Claude subscription (Claude Code)

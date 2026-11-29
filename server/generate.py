@@ -12,7 +12,7 @@ from __future__ import annotations
 import ast
 import json
 
-from server import config, llm, usage
+from server import config, focus, llm, usage
 from server.tutor import learner_profile
 
 EXERCISE_TOOL = {
@@ -73,15 +73,26 @@ def validate_exercise(data: dict) -> list[str]:
 
 
 def build_request(
-    lesson: dict | None, level: str, avoid: list[str], feedback: str | None, as_tool: bool = True, lesson_chars: int = 15000
+    lesson: dict | None,
+    level: str,
+    avoid: list[str],
+    feedback: str | None,
+    as_tool: bool = True,
+    lesson_chars: int = 15000,
+    compact: bool = False,
 ) -> dict:
     """as_tool: the Claude API returns the exercise through a tool call. The other backends
-    return JSON that must match the same schema, so they get the schema in the prompt."""
-    how = (
-        "Return it by calling the create_exercise tool."
-        if as_tool
-        else "Return it as one JSON object that matches this schema:\n" + json.dumps(EXERCISE_TOOL["input_schema"])
-    )
+    return JSON that must match the same schema, so they get the schema in the prompt.
+    compact (local models): the fields as a short list (Ollama already enforces the schema itself),
+    and the lesson without tests, solutions, quizzes and cards."""
+    schema: dict = EXERCISE_TOOL["input_schema"]  # type: ignore[assignment]
+    if as_tool:
+        how = "Return it by calling the create_exercise tool."
+    elif compact:
+        fields = "\n".join(f"- {name}: {spec['description']}" for name, spec in schema["properties"].items())
+        how = "Return it as one JSON object with these fields:\n" + fields
+    else:
+        how = "Return it as one JSON object that matches this schema:\n" + json.dumps(schema)
     parts = [
         "Write ONE new Python practice exercise for the lesson below. " + how,
         LEVELS.get(level, LEVELS["same"]),
@@ -96,7 +107,8 @@ def build_request(
     system = "You write practice exercises for a learning app.\n" + learner_profile()
     content = "\n".join(parts)
     if lesson:
-        content += f'\n\n<lesson title="{lesson["title"]}">\n{lesson["raw"][:lesson_chars]}\n</lesson>'
+        text = focus.for_generation(lesson["raw"], lesson_chars) if compact else lesson["raw"][:lesson_chars]
+        content += f'\n\n<lesson title="{lesson["title"]}">\n{text}\n</lesson>'
     return {
         "model": config.model(),
         "max_tokens": 16000,  # thinking counts toward this; you pay only for tokens used
@@ -141,8 +153,10 @@ def generate_exercise(
         client = anthropic.Anthropic()
 
     local = backend == "local"
-    lesson_chars = max(2000, config.local_context() * 2) if local else 15000
-    make = lambda fb: build_request(lesson, level, avoid or [], fb, as_tool=backend == "api", lesson_chars=lesson_chars)  # noqa: E731
+    lesson_chars = focus.local_room(2500) if local else 15000  # 2500: the instructions and the field list
+    make = lambda fb: build_request(  # noqa: E731
+        lesson, level, avoid or [], fb, as_tool=backend == "api", lesson_chars=lesson_chars, compact=local
+    )
     request = make(feedback)
     last_problems: list[str] = []
     for attempt in range(3 if local else 2):  # automatic retries if the static checks fail
@@ -157,6 +171,9 @@ def generate_exercise(
                 schema: dict = EXERCISE_TOOL["input_schema"]  # type: ignore[assignment]
                 data = ask(request["system"], request["messages"][0]["content"], schema)
                 usage.record({}, f"generate ({'local' if local else 'subscription'})")
+        except llm.BadReply as exc:  # the model wrote something unusable: ask again
+            last_problems = [str(exc)]
+            continue
         except RuntimeError as exc:  # a clear message from the local model or Claude Code
             return {"error": str(exc)}
         except Exception as exc:  # network, auth, rate limit
@@ -164,7 +181,8 @@ def generate_exercise(
         if data is None:
             last_problems = ["the model did not return an exercise"]
             continue
-        last_problems = validate_exercise(data)
+        last_problems = [] if backend == "api" else llm.schema_problems(data, EXERCISE_TOOL["input_schema"])  # type: ignore[arg-type]
+        last_problems = last_problems or validate_exercise(data)
         if not last_problems:
             return {"exercise": {k: data.get(k, "") for k in ("title", "prompt", "starter", "tests", "solution", "hint")}}
         request = make("; ".join(last_problems))

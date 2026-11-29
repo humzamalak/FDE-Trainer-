@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from server import config, llm
+from server import config, focus, llm
 
 STYLE = (
     "Write in ASD-STE100 Simplified Technical English: short sentences, active voice, "
@@ -148,16 +148,27 @@ def point_block(targets: list[dict] | None) -> str:
     return f"{POINT_RULES}\n<targets>\n" + "\n".join(lines[:MAX_TARGETS]) + "\n</targets>"
 
 
-def build_system(mode: str, lesson: dict | None, context: str | None, max_chars: int = 20000) -> list[dict]:
+# A small model drifts from the format more easily, so the grading format is spelled out for it.
+LOCAL_REVIEW_FORMAT = (
+    "Format: the first line is exactly 'Score: N/10' (N is a whole number). Then one line per rubric point. "
+    "Then the improvements. Be strict: an answer that misses most rubric points scores 3 or less."
+)
+
+
+def build_system(
+    mode: str, lesson: dict | None, context: str | None, max_chars: int = 20000, query: str | None = None
+) -> list[dict]:
     """System prompt as blocks. The stable part (instructions + profile + lesson) is marked for
     prompt caching, so repeat questions on the same lesson cost much less. The context
     (current code or answer) changes each time, so it comes after the cache breakpoint.
-    max_chars limits the lesson and the context: a local model sees far less text at once."""
+    max_chars limits the lesson and the context: a local model sees far less text at once.
+    With `query` (the learner's question; local models), a lesson that is too long is cut to the
+    sections that match the question (server/focus.py), not to its first max_chars characters."""
     stable = [MODES.get(mode, MODES["tutor"]), learner_profile(), STYLE]
     if lesson:
         stable.append(
             f"The learner is studying the lesson '{lesson['title']}'. Base your help on it. "
-            f"Lesson content:\n<lesson>\n{lesson['raw'][:max_chars]}\n</lesson>"
+            f"Lesson content:\n<lesson>\n{focus.focus_lesson(lesson['raw'], query, max_chars) if query is not None else lesson['raw'][:max_chars]}\n</lesson>"
         )
     blocks: list[dict] = [{"type": "text", "text": "\n\n".join(stable), "cache_control": {"type": "ephemeral"}}]
     if context:
@@ -199,14 +210,27 @@ def stream_reply(
 ) -> Iterator[str]:
     """Yield the tutor's reply as text chunks, from the backend chosen for this kind of question."""
     feature = llm.feature_of(mode)
-    local = llm.backend_for(feature) == "local"
-    # About 4 characters per token: leave room in a local model's window for the chat and the reply.
-    max_chars = max(2000, config.local_context() * 4 // 3) if local else 20000
-    history = clean_history(messages, limit=12 if local else config.MAX_HISTORY_MESSAGES)
-    system = build_system(mode, lesson, context, max_chars)
     pointing = point_block(targets) if mode == "tutor" and config.tutor_pointing() else ""
-    if pointing:  # after the cached part: the list changes with the page
-        system.append({"type": "text", "text": pointing})
+    extra = [pointing] if pointing else []  # after the cached part: the list changes with the page
     if spoken and mode == "tutor":
-        system.append({"type": "text", "text": SPOKEN_RULES})
-    yield from llm.stream_chat(feature, f"tutor:{mode}", system, history)
+        extra.append(SPOKEN_RULES)
+    if llm.backend_for(feature) != "local":
+        system = build_system(mode, lesson, context)
+        system += [{"type": "text", "text": text} for text in extra]
+        yield from llm.stream_chat(feature, f"tutor:{mode}", system, clean_history(messages))
+        return
+
+    # A local model: everything must fit in its window, or text is cut off without a warning.
+    # Fixed parts first; then the learner's code or answer, the chat, and the lesson share the rest.
+    if mode == "review":
+        extra.append(LOCAL_REVIEW_FORMAT)
+    fixed = len(llm.flatten(build_system(mode, None, None))) + sum(len(text) + 2 for text in extra)
+    room = focus.local_room(fixed)
+    context = (context or "")[: room * 2 // 5] or None
+    history = focus.trim_history(clean_history(messages, limit=12), room * 3 // 10)
+    used = len(context or "") + sum(len(m["content"]) for m in history)
+    question = history[-1]["content"][:1500] + "\n" + (context or "")[:800]
+    system = build_system(mode, lesson, context, max(1500, room - used - 300), query=question)
+    system += [{"type": "text", "text": text} for text in extra]
+    # Grading with a low temperature: the same answer gets the same score.
+    yield from llm.stream_chat(feature, f"tutor:{mode}", system, history, temperature=0.2 if mode == "review" else None)

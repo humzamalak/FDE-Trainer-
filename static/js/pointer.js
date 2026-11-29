@@ -14,6 +14,7 @@ import { renderMarkdown } from "./markdown.js";
 
 const TAG = /\[POINT:([A-Za-z0-9-]{1,40})(?::([^\]\n]{0,80}))?\]/g;
 const HALF_TAG = /\[(?:P(?:O(?:I(?:N(?:T(?::[^\]\n]{0,125})?)?)?)?)?)?$/; // a tag that is still arriving
+const MAX_POINTS = 2; // the tutor is told "at most twice"
 const MAX_HEADINGS = 16, MAX_CARDS = 12, MAX_LINES = 30;
 const SHOW_MS = 7000;
 
@@ -86,7 +87,8 @@ export function renderWithPoints(text, box) {
   const parts = (text || "").split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g);
   const md = parts.map((part, i) => {
     if (i % 2 === 1) return part;
-    return part.replace(TAG, (_, id, label) => `@@POINT${points.push({ id, label: (label || "").trim() || "here" }) - 1}@@`);
+    // At most MAX_POINTS buttons in one reply: a small model sometimes points at everything.
+    return part.replace(TAG, (_, id, label) => (points.length >= MAX_POINTS ? "" : `@@POINT${points.push({ id, label: (label || "").trim() || "here" }) - 1}@@`));
   }).join("").replace(HALF_TAG, "");
   renderMarkdown(md, box);
   if (!points.length) return;
