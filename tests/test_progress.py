@@ -56,11 +56,12 @@ def test_progress_file_is_migrated_on_read(tmp_path, monkeypatch):
 def test_sm2_schedule():
     s1 = P.review(None, 4, TODAY)
     assert s1["interval"] == 1 and s1["due"] == "2026-11-27"
-    s2 = P.review(s1, 4, TODAY)
+    assert P.review(s1, 5, TODAY) == s1  # answered again the same day: the schedule does not move
+    s2 = P.review(s1, 4, date(2026, 11, 27))
     assert s2["interval"] == 6
-    s3 = P.review(s2, 5, TODAY)
+    s3 = P.review(s2, 5, date(2026, 12, 3))
     assert s3["interval"] == round(6 * s2["ease"])
-    failed = P.review(s3, 1, TODAY)
+    failed = P.review(s3, 1, date(2026, 12, 3))  # a failure the same day still counts
     assert failed["reps"] == 0 and failed["interval"] == 1 and failed["ease"] >= 1.3
     assert P.due_items({"srs": {"x": s1, "y": {**s1, "due": "2026-11-26"}}}, TODAY) == ["y"]
 

@@ -94,7 +94,7 @@ def percentile(values, p):
 :::
 
 :::exercise Savings from prompt caching
-A request has a stable prefix (system prompt and documents) of `prefix` tokens and a changing part of `rest` tokens. Without caching, all input costs `price` per million. With caching, the first request writes the cache at `write_mult × price` for the prefix, and later requests read it at `read_mult × price`. Write `cached_cost(n, prefix, rest, price, write_mult=1.25, read_mult=0.1)` and `plain_cost(n, prefix, rest, price)` for `n` requests (assume the cache stays warm), each in pounds rounded to 4 decimal places.
+A request has a stable prefix (system prompt and documents) of `prefix` tokens and a changing part of `rest` tokens. Without caching, all input costs `price` per million. With caching, the first request writes the cache at `write_mult × price` for the prefix, and later requests read it at `read_mult × price`. Write `cached_cost(n, prefix, rest, price, write_mult=1.25, read_mult=0.1)` and `plain_cost(n, prefix, rest, price)` for `n` requests (assume the cache stays warm), each in dollars rounded to 4 decimal places (the tests use example prices).
 --- starter ---
 def plain_cost(n, prefix, rest, price):
     return 0
@@ -132,7 +132,7 @@ Q: Which work suits a batch API?
 :::
 
 :::cards Latency and cost
-Latency formula :: Time to first token + output tokens ÷ tokens per second + your own steps.
+Latency formula :: Time to first token + output tokens (thinking included) ÷ tokens per second + your own steps.
 Biggest latency driver :: Usually the number of output tokens.
 p95 :: The value 95% of requests are faster than. Report p50 and p95.
 Prompt caching :: Reuse an identical prompt prefix; cached reads cost a fraction of normal input.

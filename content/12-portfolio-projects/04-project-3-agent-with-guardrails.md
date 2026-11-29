@@ -62,7 +62,7 @@ The minimum version is about **20–25 hours**. Commit after each milestone.
 *Done when:* you can call every handler directly from a test, and `reset()` puts the fake data back.
 
 **M2. The loop (4 h).** Start from the code below. Log every step as one JSON line: step number, tool name and input, result, tokens.
-*Done when:* "Check request R-12 and tell me if it fits the quota" runs end to end and the log shows each tool call.
+*Done when:* "Check request R-12 and tell me if it fits the quota" runs end to end and the log shows each tool call. This needs the `get_request` tool you add in M1 (the starter below only shows two tools).
 *Pitfall:* sending tool results one by one. When the model asks for several tools in one reply, answer them all in **one** user message.
 
 **M3. Human approval (2 h).** Before any write tool runs, show the tool name and input and ask `Approve? [y/N]`. A "no" goes back to the model as a tool error, so it can explain or try something else.
@@ -151,7 +151,7 @@ def run(task, handlers, ask_human, log=print):
     return "Stopped: the step limit was reached."
 ```
 
-Current models choose tools themselves: do not force a tool with `tool_choice` (lesson 4.1). To test this loop without API calls, pass the model call in as a parameter, as in the practice exercise.
+Current models choose tools themselves: do not force a tool with `tool_choice` (lesson 4.3). To test this loop without API calls, pass the model call in as a parameter, as in the practice exercise.
 
 ## Starter files: eval tasks (M4–M5)
 

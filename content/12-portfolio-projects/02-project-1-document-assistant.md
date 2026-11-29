@@ -26,6 +26,7 @@ doc-assistant/
 ├── requirements.txt          anthropic, fastapi, uvicorn, numpy, an embedding library, pytest
 ├── .env.example              ANTHROPIC_API_KEY=   (commit this; never commit .env)
 ├── .gitignore                .env, .venv/, index/, results/
+├── conftest.py               empty: makes pytest import from the project root
 ├── docs/                     the public documents (or a script that downloads them)
 ├── app/
 │   ├── ingest.py             M1–M2: load, chunk, embed, save the index
@@ -53,7 +54,7 @@ doc-assistant/
 
 The minimum version is about **20–25 hours**: 2–3 weekends. Commit at the end of every milestone, so your history shows steady work.
 
-**M1. Load and chunk (3 h).** Read every file into `{"source": filename, "title": ..., "text": ...}`. Split the text into chunks of about 300–500 words with about 50 words of overlap, and keep `source` and `title` on every chunk.
+**M1. Load and chunk (3 h).** Read every file into `{"source": filename, "title": ..., "text": ...}`. Split the text into chunks of about 300–500 words with about 50 words of overlap, and keep `source` and `title` on every chunk. The starter tests expect a function `chunk(text, max_words, overlap)` in `app/ingest.py` that returns a list of strings and stops after the chunk that reaches the last word.
 *Done when:* `python -m app.ingest` prints the number of chunks and one full example chunk.
 *Pitfall:* HTML full of menus and footers. Strip them first, or the menu text lands in every chunk.
 
@@ -72,8 +73,8 @@ The minimum version is about **20–25 hours**: 2–3 weekends. Commit at the en
 *Done when:* `python -m evals.run_eval` prints a table with the three scores, and you have written the first score in the README.
 *Pitfall:* changing the eval questions between runs. Keep them fixed; otherwise scores cannot be compared.
 
-**M6. Web page, tests, CI (5 h).** A FastAPI endpoint `POST /ask` that returns `{"answer": ..., "sources": [...]}`, and one HTML page with a text box. Add the starter tests below, and a GitHub Actions workflow that runs `pytest` on every push (lesson 5c.2).
-*Done when:* someone can clone the repo, follow the README, and ask a question in under 5 minutes.
+**M6. Web page, tests, CI (5 h).** A FastAPI endpoint `POST /ask` that returns `{"answer": ..., "sources": [...]}`, and one HTML page with a text box. Add the starter tests below, and a GitHub Actions workflow that runs `python -m pytest` on every push (lesson 5c.2).
+*Done when:* `python -m pytest` passes, and someone can clone the repo, follow the README, and ask a question in under 5 minutes.
 
 ## Starter code: the answer step (M3)
 

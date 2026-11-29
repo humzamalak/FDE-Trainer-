@@ -11,12 +11,12 @@ Do each problem in **15 minutes**, talking aloud. Method:
 :::sql Daily active users
 Return `day` and `active_users` (number of **distinct** users who logged in that day), in day order.
 --- schema ---
-CREATE TABLE logins (user TEXT, at TEXT);
+CREATE TABLE logins (user_id TEXT, at TEXT);
 INSERT INTO logins VALUES ('ana','2026-11-01 09:00'),('ana','2026-11-01 13:00'),('bo','2026-11-01 10:00'),('ana','2026-11-02 08:00'),('cy','2026-11-02 09:00'),('cy','2026-11-02 18:00'),('bo','2026-11-03 07:00');
 --- starter ---
 SELECT DATE(at) AS day, COUNT(*) AS active_users FROM logins GROUP BY DATE(at) ORDER BY day;
 --- solution ---
-SELECT DATE(at) AS day, COUNT(DISTINCT user) AS active_users
+SELECT DATE(at) AS day, COUNT(DISTINCT user_id) AS active_users
 FROM logins GROUP BY DATE(at) ORDER BY day;
 :::
 
@@ -49,25 +49,25 @@ WHERE s.spent >= 0.8 * b.monthly_usd;
 :::
 
 :::sql Users who used GPUs on two days in a row
-Return the distinct `user` who ran GPU jobs on two consecutive days. Hint: `LAG(day)` per user, then compare with `DATE(day, '-1 day')`.
+Return the distinct `user_id` who ran GPU jobs on two consecutive days. Hint: `LAG(day)` per user, then compare with `DATE(day, '-1 day')`.
 --- schema ---
-CREATE TABLE gpu_days (user TEXT, day TEXT);
+CREATE TABLE gpu_days (user_id TEXT, day TEXT);
 INSERT INTO gpu_days VALUES ('ana','2026-11-01'),('ana','2026-11-02'),('bo','2026-11-01'),('bo','2026-11-03'),('cy','2026-11-05'),('cy','2026-11-06'),('cy','2026-11-07'),('di','2026-11-02');
 --- starter ---
-SELECT DISTINCT user FROM gpu_days;
+SELECT DISTINCT user_id FROM gpu_days;
 --- solution ---
 WITH ordered AS (
-  SELECT user, day, LAG(day) OVER (PARTITION BY user ORDER BY day) AS prev
-  FROM (SELECT DISTINCT user, day FROM gpu_days)
+  SELECT user_id, day, LAG(day) OVER (PARTITION BY user_id ORDER BY day) AS prev
+  FROM (SELECT DISTINCT user_id, day FROM gpu_days)
 )
-SELECT DISTINCT user FROM ordered WHERE prev = DATE(day, '-1 day');
+SELECT DISTINCT user_id FROM ordered WHERE prev = DATE(day, '-1 day');
 :::
 
 :::cards SQL interview method
 What are the 4 steps for a SQL interview problem? :: Read the tables, write the answer shape, build it in steps with CTEs, check edge cases.
 Which edge cases do you check in a SQL answer? :: NULLs, ties, empty groups, duplicates after joins.
-Count daily active users when a user logs in many times a day. :: `COUNT(DISTINCT user)` grouped by `DATE(at)`.
+Count daily active users when a user logs in many times a day. :: `COUNT(DISTINCT user_id)` grouped by `DATE(at)`.
 Get the row with the second highest total. :: Aggregate in a CTE, then `ORDER BY total DESC LIMIT 1 OFFSET 1`.
-Compare each row with the previous row for the same user. :: `LAG(col) OVER (PARTITION BY user ORDER BY day)`.
+Compare each row with the previous row for the same user. :: `LAG(col) OVER (PARTITION BY user_id ORDER BY day)`.
 How do you avoid integer division when you compute a percentage? :: Multiply by `100.0` (a decimal), e.g. `spent * 100.0 / budget`.
 :::

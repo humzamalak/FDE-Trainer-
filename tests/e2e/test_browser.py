@@ -265,3 +265,19 @@ def test_tutor_reply_stays_visible(page, server):
     reply.get_by_text("No API key found").wait_for()  # no key in tests: the server answers at once
     page.wait_for_timeout(500)  # let any queued animation frame run
     assert "No API key found" in reply.inner_text()
+
+
+def test_run_after_a_stuck_run_still_finishes(page, server):
+    """Two runs at once: the infinite loop hits its limit, and the run behind it still finishes."""
+    page.goto(server["url"] + "/#/playground")
+    page.wait_for_selector(".CodeMirror")
+    stuck, after = page.evaluate(r"""async () => {
+      const { runner } = await import('/static/js/runner.js');
+      const results = await Promise.all([
+        runner.python('while True:\n    pass', '', { timeoutMs: 3000 }),
+        runner.python('print(6 * 7)', '', { timeoutMs: 60000 }),
+      ]);
+      return results.map((r) => [r.ok, r.error || '', r.stdout || '']);
+    }""")
+    assert "Time limit" in stuck[1]
+    assert after[2].strip() == "42"

@@ -20,6 +20,7 @@ EMPTY_PROGRESS: dict = {
     "plan": {},  # {"start": ISO date, "hours_per_week": number}
     "placement": {},  # {"date": ISO date, "skills": {skill: percent}, "start_track": id}
     "applications": [],  # job search tracker rows (see the job-search lesson)
+    "rev": 0,  # +1 on every save; a browser copy with a lower rev is stale (see merge_is_safe)
 }
 ACTIVITY_SECTIONS = {"lessons", "exercises", "quizzes", "written", "checklists"}
 LEGACY_RE = re.compile(r"#(exercise|quiz|written)-\d+")
@@ -30,16 +31,34 @@ def empty() -> dict:
 
 
 def normalise(data: dict) -> dict:
-    """Fill in sections that older progress files do not have."""
+    """Fill in sections that older progress files do not have, and drop values of the wrong
+    type (a damaged import must not break every page)."""
     result = empty()
-    data = copy.deepcopy(data or {})
+    data = copy.deepcopy(data if isinstance(data, dict) else {})
     for key, value in data.items():
-        if key == "time" and isinstance(value, dict):
-            result["time"]["days"].update(value.get("days") or {})
-            result["time"]["lessons"].update(value.get("lessons") or {})
+        if key == "time":
+            if isinstance(value, dict):
+                for part in ("days", "lessons"):
+                    if isinstance(value.get(part), dict):
+                        result["time"][part].update(value[part])
+        elif key == "last_lesson":
+            result[key] = value if isinstance(value, str) else None
+        elif key == "rev":
+            result[key] = value if isinstance(value, int) and value >= 0 else 0
+        elif key in EMPTY_PROGRESS:
+            if isinstance(value, type(EMPTY_PROGRESS[key])):
+                result[key] = value
         else:
-            result[key] = value
+            result[key] = value  # unknown keys from newer versions are kept
     return result
+
+
+def merge_is_safe(server: dict, local: dict) -> bool:
+    """A browser copy older than the server file would bring back things the learner removed
+    since (a reset, an un-ticked item, a deleted application). Merge only a copy that is not
+    older; a lost or new server file (rev 0) always takes the browser copy."""
+    server_rev = server.get("rev", 0) or 0
+    return server_rev == 0 or (local.get("rev", 0) or 0) >= server_rev
 
 
 # ---------- migration from position-based block IDs ----------
@@ -155,6 +174,8 @@ def review(state: dict | None, quality: int, today: date) -> dict:
     """
     quality = max(0, min(5, int(quality)))
     state = dict(state or {"reps": 0, "interval": 0, "ease": 2.5})
+    if quality >= 3 and state.get("last") == today.isoformat() and int(state.get("reps", 0)) > 0:
+        return state  # already reviewed successfully today: keep the schedule
     ease = float(state.get("ease", 2.5))
     reps = int(state.get("reps", 0))
     interval = int(state.get("interval", 0))

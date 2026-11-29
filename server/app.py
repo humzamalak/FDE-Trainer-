@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+import secrets
 import threading
 from datetime import date
 from pathlib import Path
@@ -117,12 +118,17 @@ def write_json(path: Path, data: object) -> None:
     tmp.replace(path)  # atomic write: a crash never leaves half a file
 
 
+def save_progress(data: dict) -> None:
+    data["rev"] = int(data.get("rev") or 0) + 1
+    write_json(PROGRESS_FILE, data)
+
+
 def read_progress() -> dict:
     """Load progress, fill in new sections, and migrate old block IDs (saved back once)."""
     data = progress_mod.normalise(read_json(PROGRESS_FILE, {}))
     data, changed = progress_mod.migrate(data, CONTENT.legacy_map())
     if changed:
-        write_json(PROGRESS_FILE, data)
+        save_progress(data)
     return data
 
 
@@ -165,7 +171,7 @@ def update_progress(update: ProgressUpdate) -> dict:
             else:
                 data[update.section][update.key] = update.value
                 _count_activity(data)
-        write_json(PROGRESS_FILE, data)
+        save_progress(data)
         return data
 
 
@@ -178,8 +184,11 @@ def merge_local_progress(body: ProgressMerge) -> dict:
     """The browser sends its localStorage copy on start-up; the result is saved and returned."""
     with _lock:
         local, _ = progress_mod.migrate(progress_mod.normalise(body.progress), CONTENT.legacy_map())
-        merged = progress_mod.merge(read_progress(), local)
-        write_json(PROGRESS_FILE, merged)
+        server = read_progress()
+        if not progress_mod.merge_is_safe(server, local):
+            return server  # the browser copy is older than the file: it has nothing newer to add
+        merged = progress_mod.merge(server, local)
+        save_progress(merged)
         return merged
 
 
@@ -197,14 +206,20 @@ def srs_review(body: SrsReview) -> dict:
         data = read_progress()
         data["srs"][body.item_id] = progress_mod.review(data["srs"].get(body.item_id), body.quality, date.today())
         _count_activity(data)
-        write_json(PROGRESS_FILE, data)
+        save_progress(data)
         return data
+
+
+def live_srs(data: dict) -> dict:
+    """Progress with srs limited to items that still exist. Not saved: the file keeps everything."""
+    known = CONTENT.srs_ids() | {e["id"] for items in read_generated().values() for e in items}
+    return {**data, "srs": {k: v for k, v in data["srs"].items() if k in known}}
 
 
 @app.get("/api/srs/due")
 def srs_due() -> dict:
     with _lock:
-        data = read_progress()
+        data = live_srs(read_progress())
     return {"items": progress_mod.due_items(data, date.today())}
 
 
@@ -217,7 +232,7 @@ class TimeReport(BaseModel):
 def report_time(body: TimeReport) -> dict:
     with _lock:
         data = progress_mod.add_time(read_progress(), body.lesson_id, body.seconds, date.today())
-        write_json(PROGRESS_FILE, data)
+        save_progress(data)
     return {"today": data["time"]["days"].get(date.today().isoformat(), 0)}
 
 
@@ -229,7 +244,7 @@ def stats() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-    return compute_stats(data, CONTENT, date.today())
+    return compute_stats(live_srs(data), CONTENT, date.today())
 
 
 @app.get("/api/placement")
@@ -264,7 +279,7 @@ def review() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-    return review_items(data, CONTENT, date.today())
+    return review_items(live_srs(data), CONTENT, date.today())
 
 
 # ---------- saved tutor chats (data/chats.json) ----------
@@ -344,7 +359,10 @@ def save_generated(body: SaveGenerated) -> dict:
     with _lock:
         data = read_generated()
         items = data.setdefault(body.lesson_id, [])
-        n = max([int(e["id"].rsplit("-", 1)[1]) for e in items] or [0]) + 1
+        used = {e["id"] for e in items}
+        n = secrets.token_hex(4)  # random, so a deleted exercise's ID (and its progress) is never reused
+        while f"{body.lesson_id}#gen-{n}" in used:
+            n = secrets.token_hex(4)
         item = {
             "id": f"{body.lesson_id}#gen-{n}",
             "kind": "exercise",
@@ -373,21 +391,31 @@ def delete_generated(id: str) -> dict:
         for lesson_id, items in data.items():
             data[lesson_id] = [e for e in items if e["id"] != id]
         write_json(GENERATED_FILE, data)
+        progress = read_progress()
+        removed_schedule = progress["srs"].pop(id, None)
+        removed_result = progress["exercises"].pop(id, None)
+        if removed_schedule is not None or removed_result is not None:
+            save_progress(progress)  # its review schedule and result go with it
     return {"deleted": id}
 
 
 # ---------- mock interview history (data/mocks.json) ----------
 
 VERDICT_RE = re.compile(r"\b(strong hire|lean hire|lean no hire|lean no|no hire|hire)\b", re.I)
+VERDICT_YES_NO_RE = re.compile(r"\bverdict\s*[:\-]\s*\**\s*(yes|no)\b", re.I)
 
 
 def verdict_of(messages: list[dict]) -> str | None:
     """The last hiring verdict the interviewer gave, if any."""
     for m in reversed(messages):
         if m.get("role") == "assistant":
-            found = VERDICT_RE.findall(str(m.get("content", "")))
+            text = str(m.get("content", ""))
+            found = VERDICT_RE.findall(text)
             if found:
-                return found[0].lower()
+                return found[-1].lower()  # the final verdict, not a "to reach a hire..." earlier on
+            short = VERDICT_YES_NO_RE.findall(text)
+            if short:
+                return "hire" if short[-1].lower() == "yes" else "no hire"
     return None
 
 
@@ -464,7 +492,7 @@ def import_all(body: ImportBody) -> dict:
     added = {"chats": 0, "generated": 0, "mocks": 0}
     with _lock:
         local, _ = progress_mod.migrate(progress_mod.normalise(data.get("progress") or {}), CONTENT.legacy_map())
-        write_json(PROGRESS_FILE, progress_mod.merge(read_progress(), local))
+        save_progress(progress_mod.merge(read_progress(), local))
         chats = read_json(CHATS_FILE, {})
         for key, messages in (data.get("chats") or {}).items():
             if key not in chats and isinstance(messages, list):
@@ -481,7 +509,12 @@ def import_all(body: ImportBody) -> dict:
         write_json(GENERATED_FILE, generated)
         mocks = read_json(MOCKS_FILE, {})
         for key, mock in (data.get("mocks") or {}).items():
-            if key not in mocks and isinstance(mock, dict):
+            if (
+                key not in mocks
+                and isinstance(mock, dict)
+                and isinstance(mock.get("started"), str)
+                and isinstance(mock.get("messages"), list)
+            ):
                 mocks[key] = mock
                 added["mocks"] += 1
         write_json(MOCKS_FILE, mocks)
@@ -493,10 +526,12 @@ def import_all(body: ImportBody) -> dict:
 def reset_progress() -> dict:
     """Start again: progress only. A copy of the old file is kept as progress.backup.json."""
     with _lock:
+        old_rev = read_progress().get("rev", 0) if PROGRESS_FILE.exists() else 0
         if PROGRESS_FILE.exists():
             PROGRESS_FILE.replace(PROGRESS_FILE.with_suffix(".backup.json"))
         data = progress_mod.empty()
-        write_json(PROGRESS_FILE, data)
+        data["rev"] = old_rev  # save_progress adds 1: every browser copy from before the reset is now stale
+        save_progress(data)
     return data
 
 

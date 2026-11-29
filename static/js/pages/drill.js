@@ -27,7 +27,9 @@ export async function renderDrill(initialScope = null) {
     el("p", { class: "muted" }, "Solve an exercise from memory in 20 minutes, talking aloud. \"Due today\" uses spaced repetition: exercises come back after 1 day, then 6 days, then longer each time you solve them, and sooner when you cannot."));
   main.append(inner);
 
-  const { items: dueIds } = await api("/api/srs/due");
+  // Drill shows exercises only; due quiz questions and flashcards are in Review.
+  const { items: allDue } = await api("/api/srs/due");
+  const dueIds = allDue.filter((id) => !id.startsWith("card:") && !(id.split("#")[1] || "").includes("/"));
   const studied = studiedLessons();
   const scope = el("select", { class: "select", "aria-label": "Where the exercises come from" });
   if (dueIds.length) scope.append(el("option", { value: "due" }, `Due today (${dueIds.length})`));

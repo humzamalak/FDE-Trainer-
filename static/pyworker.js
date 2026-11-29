@@ -95,7 +95,7 @@ const ready = (async () => {
   pyodide.setStdin({ stdin: () => null });
   pyodide.runPython(HARNESS);
   postMessage({ type: "ready" });
-})();
+})().catch((err) => postMessage({ type: "load-error", message: String(err && err.message || err) }));
 
 onmessage = async (event) => {
   await ready;

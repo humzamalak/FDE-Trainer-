@@ -71,14 +71,20 @@ def test_generate_retries_once_then_gives_up():
 def test_generated_store_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, "DATA_DIR", tmp_path)
     monkeypatch.setattr(app_module, "GENERATED_FILE", tmp_path / "generated.json")
+    monkeypatch.setattr(app_module, "PROGRESS_FILE", tmp_path / "progress.json")
     client = TestClient(app_module.app, headers={"X-FDE-Token": config.API_TOKEN})
+    post = lambda: client.post("/api/generated", json={"lesson_id": "01-x/02-y", "exercise": GOOD, "verified": True}).json()  # noqa: E731
     assert client.post("/api/generated", json={"lesson_id": "01-x/02-y", "exercise": GOOD}).status_code == 400  # not verified
-    saved = client.post("/api/generated", json={"lesson_id": "01-x/02-y", "exercise": GOOD, "verified": True}).json()
-    assert saved["id"] == "01-x/02-y#gen-1" and saved["generated"] is True
-    second = client.post("/api/generated", json={"lesson_id": "01-x/02-y", "exercise": GOOD, "verified": True}).json()
-    assert second["id"] == "01-x/02-y#gen-2"
+    saved = post()
+    assert saved["id"].startswith("01-x/02-y#gen-") and saved["generated"] is True
+    second = post()
+    assert second["id"] != saved["id"]
     assert len(client.get("/api/generated", params={"lesson_id": "01-x/02-y"}).json()["items"]) == 2
     assert len(client.get("/api/generated").json()["items"]) == 2
-    client.delete("/api/generated", params={"id": saved["id"]})
-    assert [e["id"] for e in client.get("/api/generated").json()["items"]] == ["01-x/02-y#gen-2"]
+    client.post("/api/srs", json={"item_id": second["id"], "quality": 4})  # it has a review schedule
+    client.delete("/api/generated", params={"id": second["id"]})
+    assert [e["id"] for e in client.get("/api/generated").json()["items"]] == [saved["id"]]
+    assert second["id"] not in client.get("/api/progress").json()["srs"]  # the schedule went with it
+    third = post()
+    assert third["id"] != second["id"]  # a deleted ID is never reused
     assert client.post("/api/generated", json={"lesson_id": "a", "exercise": {"title": "x"}, "verified": True}).status_code == 400

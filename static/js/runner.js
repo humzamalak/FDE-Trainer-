@@ -3,14 +3,25 @@
 
 import { el } from "./dom.js";
 
+const LOAD_LIMIT_MS = 120000; // Python (Pyodide) can take a while to start on a slow machine
+const failed = (error) => ({ ok: false, error, tests: [], stdout: "" });
+
 class WorkerRunner {
-  constructor(script, name) { this.script = script; this.name = name; this.worker = null; this.ready = null; this.pending = new Map(); this.extenders = new Map(); this.nextId = 1; this.onStatus = null; }
+  constructor(script, name) {
+    this.script = script; this.name = name; this.worker = null; this.ready = null;
+    this.pending = new Map(); this.extenders = new Map(); this.nextId = 1; this.onStatus = null;
+    this.queue = Promise.resolve(); // one run at a time: each run's time limit starts when it starts
+  }
 
   start() {
-    this.worker = new Worker(this.script);
-    this.ready = new Promise((resolve) => {
-      this.worker.onmessage = (e) => {
-        if (e.data.type === "ready") return resolve();
+    const worker = new Worker(this.script);
+    this.worker = worker;
+    this.ready = new Promise((resolve, reject) => {
+      const loadTimer = setTimeout(() => reject(new Error("timed out")), LOAD_LIMIT_MS);
+      worker.onerror = (e) => { clearTimeout(loadTimer); reject(new Error(e.message || "the worker crashed")); };
+      worker.onmessage = (e) => {
+        if (e.data.type === "ready") { clearTimeout(loadTimer); return resolve(); }
+        if (e.data.type === "load-error") { clearTimeout(loadTimer); return reject(new Error(e.data.message)); }
         if (e.data.type === "loading-packages" || e.data.type === "packages-loaded") {
           const extend = this.extenders.get(e.data.id);
           if (extend) extend(e.data.type === "loading-packages" ? 90000 : null);
@@ -23,23 +34,40 @@ class WorkerRunner {
     });
   }
 
+  stop(worker) {
+    if (this.worker !== worker) return; // already replaced: never kill a newer worker
+    worker.terminate(); this.worker = null; this.ready = null;
+  }
+
   get loaded() { return !!this.worker; }
 
-  async send(message, timeoutMs = 8000) {
+  send(message, timeoutMs = 8000) {
+    const run = this.queue.then(() => this.runOne(message, timeoutMs));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  async runOne(message, timeoutMs) {
     if (!this.worker) this.start();
-    await this.ready;
+    const worker = this.worker;
+    try {
+      await this.ready;
+    } catch (err) {
+      this.stop(worker); // the next run tries again with a fresh worker
+      return failed(`${this.name} could not start (${err.message}). Reload the page; if it keeps happening, see docs/troubleshooting.md.`);
+    }
     const id = this.nextId++;
     return new Promise((resolve) => {
       const expire = () => {
         this.pending.delete(id); this.extenders.delete(id);
-        this.worker.terminate(); this.worker = null;   // kill the stuck code, start fresh next time
-        resolve({ ok: false, error: `Time limit (${timeoutMs / 1000}s) reached. Do you have an infinite loop?`, tests: [], stdout: "" });
+        this.stop(worker); // kill the stuck code, start fresh next time
+        resolve(failed(`Time limit (${timeoutMs / 1000}s) reached. Do you have an infinite loop?`));
       };
       let timer = setTimeout(expire, timeoutMs);
       // Package loading gets a longer limit; the normal limit starts again after it.
       this.extenders.set(id, (ms) => { clearTimeout(timer); timer = setTimeout(expire, ms || timeoutMs); });
       this.pending.set(id, (r) => { clearTimeout(timer); this.extenders.delete(id); resolve(r); });
-      this.worker.postMessage({ id, ...message });
+      worker.postMessage({ id, ...message });
     });
   }
 }

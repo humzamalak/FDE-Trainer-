@@ -27,7 +27,7 @@ print(type(instance_count))  # <class 'int'>
 ```python
 total = instance_count * hourly_cost  # 0.576
 7 / 2  # 3.5   normal division always gives a float
-7 // 2  # 3     floor division: whole part only
+7 // 2  # 3     floor division: rounds down (-7 // 2 is -4)
 7 % 2  # 1     modulo: the remainder
 2**10  # 1024  power
 ```
@@ -138,7 +138,7 @@ Q: What is `7 // 2`?
 - [ ] 3.5
 - [x] 3
 - [ ] 1
-> // is floor division: it keeps only the whole part.
+> // is floor division: it rounds down to a whole number.
 Q: What does `x = 5` do?
 - [ ] Checks if x equals 5
 - [x] Makes the name x point to the value 5
@@ -153,6 +153,6 @@ Test if `n` is even :: `n % 2 == 0`
 Turn the text `"42"` into a number :: `int("42")`. Input from files and APIs is usually text, so convert first.
 `=` vs `==` :: `=` assigns a value to a name. `==` compares two values.
 How should you name variables in Python? :: `snake_case` names that say what the value is, e.g. `monthly_cost_gbp`.
-What does a function give back if it has no `return`? :: `None`.
+What does `assert` do when its check is false? :: It stops with an error (`AssertionError`). When the check is true, it does nothing.
 Get the first and the last item of a list `costs` :: `costs[0]` and `costs[-1]`.
 :::

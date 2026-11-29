@@ -111,7 +111,7 @@ def trim(history, max_tokens):
 :::
 
 :::exercise Estimate the cost of a call
-Write `call_cost(usage, prices)`. `usage` is `{"input_tokens": int, "output_tokens": int, "cache_read_tokens": int}` (the last may be missing). `prices` is per million tokens: `{"input": float, "output": float, "cache_read": float}`. Cached tokens are charged at the cache price **instead of** the input price, and `input_tokens` does not include them. Return the cost rounded to 6 decimals.
+Write `call_cost(usage, prices)`. `usage` is `{"input_tokens": int, "output_tokens": int, "cache_read_tokens": int}` (the last may be missing). `prices` is per million tokens: `{"input": float, "output": float, "cache_read": float}` (the tests use example prices). Cached tokens are charged at the cache price **instead of** the input price, and `input_tokens` does not include them. Return the cost rounded to 6 decimals.
 --- starter ---
 def call_cost(usage, prices):
     pass

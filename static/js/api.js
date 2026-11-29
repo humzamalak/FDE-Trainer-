@@ -85,12 +85,22 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let full = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    full += decoder.decode(value, { stream: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      full += decoder.decode(value, { stream: true });
+      onText(full);
+    }
+  } catch (e) {
+    full += "\n\n**Connection lost.** The reply stopped. Check that the app is still running, then try again.";
     onText(full);
   }
   document.dispatchEvent(new CustomEvent("usage-changed"));
   return full;
 }
+
+// Error messages from the app or server (see server/tutor.py), not a real answer: a failed
+// grading must not replace a saved grade.
+const FAILED_REPLY = /^\*\*(No API key found|Monthly budget reached|Cannot reach the app server|Error \d+)|\*\*(API error|The API key was rejected|Connection lost)[.:]?\*\*/;
+export const replyFailed = (text) => FAILED_REPLY.test(text || "");

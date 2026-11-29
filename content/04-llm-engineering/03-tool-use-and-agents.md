@@ -18,7 +18,7 @@ tools = [
     }
 ]
 
-resp = client.messages.create(model=MODEL, max_tokens=1000, tools=tools, messages=messages)
+resp = client.messages.create(model=MODEL, max_tokens=4000, tools=tools, messages=messages)  # thinking counts toward max_tokens
 if resp.stop_reason == "tool_use":
     # 1. Append the assistant reply ONCE, with all its blocks.
     messages.append({"role": "assistant", "content": resp.content})
@@ -33,6 +33,8 @@ if resp.stop_reason == "tool_use":
 ```
 
 The model can ask for **several tools in one reply** (parallel tool use). Answer all of them together in one user message. If a tool fails, still send a `tool_result` for it, with `"is_error": True` and the error text.
+
+- `tool_choice` controls whether the model must use a tool. Current Claude models reject forcing one (`{"type": "any"}` or `{"type": "tool", ...}`), so leave it on `auto` and name the tool in the prompt instead. For schema-valid input, set `strict: true` on the tool.
 
 **Tool descriptions are prompts.** Write them well: what the tool does, when to use it, what each parameter means.
 
@@ -178,7 +180,7 @@ Who runs a tool when the model 'calls' it? :: Your application code. The model o
 How do you answer parallel tool calls? :: Append the assistant turn once, then send all `tool_result` blocks in ONE user message.
 What do you send back when a tool fails? :: A `tool_result` for that call with `is_error: true` and the error text.
 Workflow vs agent :: Workflow: your code fixes the steps, predictable and testable. Agent: the model chooses the steps, flexible but harder to control.
-Three limits every agent loop needs :: A maximum number of steps, a cost limit, and logging of every step.
+Three things every agent loop needs :: A maximum number of steps, a cost limit, and logging of every step.
 What should you build first for a customer AI problem? :: The simplest thing that works: often one well-prompted call or a fixed workflow, not an agent.
 Four safety rules for tools :: Read-only first, human approval for changes, validate inputs as untrusted, least-privilege credentials.
 :::

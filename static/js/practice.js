@@ -1,7 +1,7 @@
 // Live examples in lessons, and the "Practise this lesson" panel at the end of every lesson.
 
 import { el, perFrame } from "./dom.js";
-import { api, authFetch, saveProgress, streamTutor } from "./api.js";
+import { api, authFetch, replyFailed, saveProgress, streamTutor } from "./api.js";
 import { makeEditor, refreshEditors } from "./editor.js";
 import { renderMarkdown } from "./markdown.js";
 import { loadingText, runner, showResult } from "./runner.js";
@@ -167,14 +167,21 @@ export function practicePanel(lesson) {
     feedback.classList.add("show");
     feedback.textContent = "Checking…";
     const draw = perFrame((t) => renderMarkdown(t, feedback));
-    const text = await streamTutor({
-      mode: "review", lessonId: lesson.id,
-      context: "Task: the learner explains the lesson in their own words (Feynman technique).",
-      messages: [{ role: "user", content: `Grade my explanation of this lesson. Start with a line "Score: N/10" for accuracy, completeness of the key points, and clarity. List what I got wrong or missed. Then give a model explanation in 4 sentences.\n\nMy explanation:\n${answer.value}` }],
-    }, draw);
-    draw.flush();
-    submit.disabled = false;
-    saveProgress("written", key, { answer: answer.value, feedback: text });
+    try {
+      const text = await streamTutor({
+        mode: "review", lessonId: lesson.id,
+        context: "Task: the learner explains the lesson in their own words (Feynman technique).",
+        messages: [{ role: "user", content: `Grade my explanation of this lesson. Start with a line "Score: N/10" for accuracy, completeness of the key points, and clarity. List what I got wrong or missed. Then give a model explanation in 4 sentences.\n\nMy explanation:\n${answer.value}` }],
+      }, draw);
+      draw.flush();
+      if (replyFailed(text)) {
+        if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
+      } else {
+        saveProgress("written", key, { answer: answer.value, feedback: text });
+      }
+    } finally {
+      submit.disabled = false;
+    }
   };
   panel.append(el("div", { class: "card" },
     el("strong", {}, "3. Explain it back"),

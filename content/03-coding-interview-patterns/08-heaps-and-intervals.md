@@ -21,6 +21,8 @@ Uses: top-k, k-th largest, merge k sorted lists, schedulers (which job runs next
 
 "Top k of n items" with a heap of size k: $O(n \log k)$, better than sorting $O(n \log n)$ when k is small.
 
+`heapq.merge(*lists)` merges lists that are already sorted into one sorted sequence. It works lazily (one item at a time) using a heap.
+
 ## Sorting with a key
 
 Python's sort is stable and $O(n \log n)$. Sort by several keys with a tuple: `sorted(jobs, key=lambda j: (-j.priority, j.submitted))`.

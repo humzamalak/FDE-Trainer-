@@ -2,7 +2,7 @@
 // checklists (project milestones) and flashcards.
 
 import { el, perFrame } from "./dom.js";
-import { reviewItem, saveProgress, streamTutor } from "./api.js";
+import { replyFailed, reviewItem, saveProgress, streamTutor } from "./api.js";
 import { makeEditor } from "./editor.js";
 import { inlineMd, renderMarkdown } from "./markdown.js";
 import { loadingText, runner, showResult } from "./runner.js";
@@ -54,7 +54,8 @@ export function exerciseWidget(block, opts = {}) {
     banner.textContent = result.ok ? "All checks pass. Well done." : "Not yet. Read the first ✗ line, fix it, and try again.";
     const before = state.progress.exercises[block.id];
     if (result.ok) status.textContent = "✓ passed";
-    await saveProgress("exercises", block.id, { passed: result.ok || !!before?.passed, code: editor.getValue() });
+    const code = opts.fresh ? before?.code || "" : editor.getValue(); // a drill attempt keeps the lesson's saved code
+    await saveProgress("exercises", block.id, { passed: result.ok || !!before?.passed, code });
     // First pass outside a drill: schedule it for spaced repetition (due tomorrow).
     if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, 4);
     if (opts.onCheck) opts.onCheck(result);
@@ -132,15 +133,22 @@ export function writtenWidget(block) {
     feedback.classList.add("show");
     feedback.textContent = "Grading…";
     const draw = perFrame((t) => renderMarkdown(t, feedback));
-    const text = await streamTutor({
-      mode: "review",
-      lessonId: state.lesson?.id,
-      context: `Task: ${block.title}\n${block.prompt}\n\nRubric:\n${block.rubric || "Use your judgement."}`,
-      messages: [{ role: "user", content: `Grade my answer. Start with a line "Score: N/10".\n\n${answer.value}` }],
-    }, draw);
-    draw.flush();
-    submit.disabled = false;
-    saveProgress("written", block.id, { answer: answer.value, feedback: text });
+    try {
+      const text = await streamTutor({
+        mode: "review",
+        lessonId: state.lesson?.id,
+        context: `Task: ${block.title}\n${block.prompt}\n\nRubric:\n${block.rubric || "Use your judgement."}`,
+        messages: [{ role: "user", content: `Grade my answer. Start with a line "Score: N/10".\n\n${answer.value}` }],
+      }, draw);
+      draw.flush();
+      if (replyFailed(text)) {
+        if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
+      } else {
+        saveProgress("written", block.id, { answer: answer.value, feedback: text });
+      }
+    } finally {
+      submit.disabled = false;
+    }
   };
   return el("div", { class: "block-card" },
     el("div", { class: "block-head" }, el("span", { class: "tag" }, "Written task"), block.title),

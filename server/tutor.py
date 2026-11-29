@@ -178,8 +178,17 @@ def stream_reply(mode: str, messages: list[dict], lesson: dict | None, context: 
             system=build_system(mode, lesson, context),  # type: ignore[arg-type]
             messages=clean_history(messages),  # type: ignore[arg-type]
         ) as stream:
-            yield from stream.text_stream
-            usage.record(stream.get_final_message().usage, f"tutor:{mode}")
+            try:
+                yield from stream.text_stream
+            finally:  # also when the browser disconnects or the stream fails: the tokens are billed
+                snapshot = stream._current_snapshot_or_none()
+                if snapshot is not None:
+                    usage.record(snapshot.usage, f"tutor:{mode}")
+            stop = stream.get_final_message().stop_reason
+            if stop == "refusal":
+                yield "\n\n*The model declined to answer this. Try asking in a different way.*"
+            elif stop == "max_tokens":
+                yield "\n\n*The reply was cut off at the length limit (`TUTOR_MAX_TOKENS` in `.env`).*"
     except anthropic.AuthenticationError:
         yield "\n\n**The API key was rejected.** Check `ANTHROPIC_API_KEY` in your `.env` file."
     except anthropic.APIError as exc:  # network, rate limit, bad model name, ...

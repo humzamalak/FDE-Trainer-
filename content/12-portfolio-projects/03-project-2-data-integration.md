@@ -4,7 +4,7 @@
 **The user:** an operations team that copies data between two systems by hand every week.
 **The product:** a small service that pulls records from one API (or CSV export), cleans and validates them, loads them into a database, and exposes a clean API and a daily report. It must survive bad data and a flaky upstream API.
 
-Lessons this uses: 1.9 (files), 1.13 (HTTP, retries, idempotency), 1.15 (messy data), 1.17 (pandas), 8 (SQL), 5c (Docker, CI).
+Lessons this uses: 1.9 (files), 1.13 (HTTP, retries, idempotency), 1.15 (messy data), 1.17 (pandas), 3b (SQL), 5c (Docker, CI).
 
 Use a free public API with real messy data (for example a public transport, weather, or open-government data API), or generate fake data with deliberate problems: missing fields, duplicates, bad dates, different encodings.
 
@@ -27,6 +27,7 @@ data-sync/
 ├── .env.example              API_URL=, DATABASE_URL=sqlite:///sync.db
 ├── .gitignore                .env, .venv/, raw/, *.db, rejected.csv
 ├── Dockerfile
+├── conftest.py               empty: makes pytest import from the project root
 ├── sync/
 │   ├── fetch.py              M1: one page, retries, save to raw/
 │   ├── clean.py              M2: validation rules, good rows and rejected rows
@@ -71,8 +72,8 @@ The minimum version is about **20–25 hours**. Commit after each milestone.
 **M5. Daily report (3 h).** One SQL query with `GROUP BY` and a window function, for example the count per day with the change from the day before (`LAG`, lesson 3b.4). Save it as CSV or a small HTML page.
 *Done when:* the README shows a real report from your data.
 
-**M6. Tests, Docker, CI (5 h).** Save one real API response to `tests/fixtures/` and make the fetch function replaceable, so tests run the whole pipeline with **no network**. Add a Dockerfile (lesson 5c.2) and CI.
-*Done when:* `pytest` passes offline, and `docker run` starts the API.
+**M6. Tests, Docker, CI (5 h).** Save one real API response to `tests/fixtures/` and make the fetch function replaceable, so tests run the whole pipeline with **no network**. Add a Dockerfile (lesson 5c.2) and CI that runs `python -m pytest`.
+*Done when:* `python -m pytest` passes offline, and `docker run` starts the API.
 
 ## Starter code: fetch with retries (M1)
 
@@ -87,7 +88,7 @@ RETRY = {429, 500, 502, 503, 504}
 def fetch_page(url, params, attempts=3):
     for attempt in range(1, attempts + 1):
         try:
-            response = httpx.get(url, params=params, timeout=10)
+            response = httpx.get(url, params=params, timeout=10, follow_redirects=True)
         except httpx.TransportError:
             response = None  # network problem: try again
         if response is not None and response.status_code not in RETRY:
@@ -125,7 +126,7 @@ ON CONFLICT (source_id) DO UPDATE SET
 SELECT * FROM records ORDER BY source_id;
 ```
 
-`ON CONFLICT ... DO UPDATE` works in SQLite and Postgres. In Python, write the `VALUES` part with named parameters (`VALUES (:source_id, :name, :updated_at, :value)`) and pass the rows as dicts to `executemany`; never build SQL with f-strings (SQL injection).
+`ON CONFLICT ... DO UPDATE` works in SQLite and Postgres. In Python, write the `VALUES` part with named parameters and pass the rows as dicts to `executemany`; never build SQL with f-strings (SQL injection). The `:source_id` style (`VALUES (:source_id, :name, :updated_at, :value)`) is for Python's `sqlite3`; psycopg (Postgres) uses `%(source_id)s` instead.
 
 ## Starter test: idempotency (M6)
 
@@ -153,7 +154,7 @@ def test_running_twice_changes_nothing(tmp_path):
     assert first and dump(db) == first
 ```
 
-Passing `fetch` in as a parameter is what makes this test possible (lesson 1.12): production code passes the real `fetch_page`, tests pass a fake.
+Passing `fetch` in as a parameter is what makes this test possible (lesson 1.12): production code passes `lambda: fetch_page(API_URL, params)`, tests pass a fake.
 
 ## Acceptance criteria
 
@@ -178,7 +179,7 @@ How do you test without the network? :: Use recorded API responses in the tests.
 :::
 
 :::exercise Clean and validate the rows
-This is your M2 cleaning step. Write `clean(rows)`, where each row is a dict from the source system. Return a tuple `(good, rejected)`.
+This is your M2 cleaning step. Write `clean(rows)`, where each row is a dict from the source system. The rows come from a CSV export, so every value is text (`str`) or missing. Return a tuple `(good, rejected)`.
 
 Rules, checked in this order for each row (row numbers start at 1):
 1. `source_id` missing or empty → reject with reason `"missing source_id"`.

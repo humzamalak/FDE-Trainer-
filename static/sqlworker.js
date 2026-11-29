@@ -3,7 +3,7 @@ importScripts("/static/vendor/sqljs/sql-wasm.js");
 const ready = initSqlJs({ locateFile: (f) => `/static/vendor/sqljs/${f}` }).then((SQL) => {
   self.SQL = SQL;
   postMessage({ type: "ready" });
-});
+}).catch((err) => postMessage({ type: "load-error", message: String(err && err.message || err) }));
 
 function runAll(db, sql) {
   const results = db.exec(sql);           // every statement; we show the last result set

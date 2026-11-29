@@ -296,6 +296,18 @@ class Content:
     def all_blocks(self) -> list[dict]:
         return [{"lesson": lid, **b} for lid in self.lessons for b in self.lesson_data(lid)["blocks"]]
 
+    def srs_ids(self) -> set[str]:
+        """Every ID spaced repetition can schedule: exercises, quiz questions and flashcards."""
+        ids: set[str] = set()
+        for b in self.all_blocks():
+            if b["kind"] in ("exercise", "sql", "js"):
+                ids.add(b["id"])
+            elif b["kind"] == "quiz":
+                ids.update(f"{b['id']}/{i}" for i in range(len(b.get("questions") or [])))
+            elif b["kind"] == "cards":
+                ids.update(f"card:{b['id']}/{i}" for i in range(len(b.get("cards") or [])))
+        return ids
+
     def legacy_map(self) -> dict[str, str]:
         """Old position-based block ID -> stable ID."""
         return {b["legacy_id"]: b["id"] for b in self.all_blocks() if b.get("legacy_id")}

@@ -101,6 +101,7 @@ def generate_exercise(
     lesson: dict | None, level: str = "same", avoid: list[str] | None = None, feedback: str | None = None, client=None
 ) -> dict:
     """Return {"exercise": {...}} or {"error": "..."}."""
+    real_client = client is None  # tests pass a fake client and have no budget
     if client is None:
         if not config.api_key_present():
             return {"error": "No API key. Add ANTHROPIC_API_KEY to .env and restart the app."}
@@ -112,7 +113,10 @@ def generate_exercise(
         client = anthropic.Anthropic()
     request = build_request(lesson, level, avoid or [], feedback)
     last_problems: list[str] = []
-    for _ in range(2):  # one automatic retry if the static checks fail
+    for attempt in range(2):  # one automatic retry if the static checks fail
+        over = usage.budget_message() if real_client and attempt else None
+        if over:  # checked again before the retry: it must not pass the monthly limit
+            return {"error": over.replace("**", "").replace("\\$", "$")}
         try:
             response = client.messages.create(**request)
         except Exception as exc:  # network, auth, rate limit
