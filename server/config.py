@@ -58,3 +58,33 @@ def prices() -> dict[str, float]:
 
 def api_key_present() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
+
+
+# ---------- local model (Ollama) and Claude Code: see server/llm.py ----------
+
+
+def local_url() -> str:
+    return os.environ.get("LOCAL_BASE_URL") or "http://127.0.0.1:11434"
+
+
+def local_model() -> str:
+    return (os.environ.get("LOCAL_MODEL") or "").strip()
+
+
+def local_context() -> int:
+    """Tokens the local model can see at once. More needs more video memory."""
+    return int(_float("LOCAL_CONTEXT", 8192))
+
+
+def local_max_tokens() -> int:
+    return int(_float("LOCAL_MAX_TOKENS", 1500))
+
+
+def local_think() -> bool:
+    """Let a thinking-capable local model think before it answers (slower, sometimes better)."""
+    return (os.environ.get("LOCAL_THINK") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def claude_code_model() -> str:
+    """Empty = whatever Claude Code uses by default."""
+    return (os.environ.get("CLAUDE_CODE_MODEL") or "").strip()

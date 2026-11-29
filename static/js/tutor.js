@@ -34,7 +34,7 @@ export function renderTutor() {
   log.innerHTML = "";
   $("#tutorLesson").textContent = state.lesson ? state.lesson.title : "General questions";
   if (!state.tutorReady) {
-    log.append(el("div", { class: "notice" }, "Tutor not set up: add ANTHROPIC_API_KEY to the .env file and restart the app."));
+    log.append(el("div", { class: "notice" }, `Tutor not set up. ${state.tutorHelp}`));
   }
   const messages = chat(state.chatKey);
   if (!messages.length) {
@@ -77,7 +77,9 @@ export async function refreshUsage() {
   try {
     const u = await api("/api/usage");
     const budget = u.budget > 0 ? ` of $${u.budget.toFixed(2)}` : "";
-    target.textContent = `This month: $${u.cost.toFixed(2)}${budget} · last reply $${(u.last_call_cost || 0).toFixed(4)}`;
+    const tutor = u.ai?.features?.tutor;
+    const who = !tutor || tutor.backend === "api" ? "" : `Tutor: ${tutor.name}${tutor.backend === "local" ? ` (${u.ai.local_model})` : ""} · `;
+    target.textContent = `${who}This month: $${u.cost.toFixed(2)}${budget} · last reply $${(u.last_call_cost || 0).toFixed(4)}`;
     target.classList.toggle("over", !!u.over_budget);
   } catch (e) { target.textContent = ""; }
 }

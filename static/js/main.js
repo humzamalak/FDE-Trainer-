@@ -61,6 +61,8 @@ async function init(attempt = 0) {
     const [cur, progress] = await Promise.all([api("/api/curriculum"), api("/api/progress")]);
     state.curriculum = cur.tracks;
     state.tutorReady = cur.tutor_ready;
+    state.tutorHelp = cur.tutor_help || "";
+    state.ai = cur.ai || null;
     state.progress = progress;
     const local = readLocalProgress();
     if (local) {

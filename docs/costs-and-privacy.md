@@ -3,7 +3,7 @@
 ## Cost of the AI tutor
 
 - Lessons, exercises, quizzes and the Playground are **free** (they run in your browser).
-- The tutor, written-task grading and mock interviews call the Claude API. You pay per token.
+- The AI features run on the backend you choose ([Setup](setup.md#choose-where-the-ai-runs)). A **local model** and the **Claude subscription** cost nothing per call and show as \$0. The rest of this section is about the **Claude API**, where you pay per token.
 - Each tutor call includes the current lesson text, so a normal question costs roughly a penny or a few pence. A full mock interview costs more, because the whole conversation is sent on each turn.
 - Check prices on the Anthropic website. **Set a monthly spend limit in the Anthropic Console.**
 - **Budget:** `MONTHLY_BUDGET_USD` in `.env` (default 10). When the estimate reaches it, AI calls stop until you raise it. See the spend in **Settings** and at the top of the tutor panel.
@@ -18,4 +18,5 @@
 - AI-written exercise code runs only in the browser sandbox, never in your computer's Python.
 - `.env` (your API key), `data/` (your progress and answers) and `learner_profile.md` are in `.gitignore`. **Never commit your API key.** If you leak it, delete it in the Anthropic Console at once.
 - Exercise code runs in your browser's sandbox, not on the server.
-- Tutor messages, your code and your written answers are sent to the Claude API when you use an AI feature. Nothing else leaves your computer: the page loads no external scripts or fonts. Do not paste confidential work data into it.
+- With the `api` or `claude-code` backend, tutor messages, your code and your written answers are sent to Anthropic when you use an AI feature. With the `local` backend they go only to Ollama on your own computer. Nothing else leaves your computer: the page loads no external scripts or fonts. Do not paste confidential work data into a cloud backend.
+- The `claude-code` backend starts Claude Code with all tools off and in an empty folder, and without your API key in its environment.

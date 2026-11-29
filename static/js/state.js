@@ -3,6 +3,8 @@
 export const state = {
   curriculum: [],
   tutorReady: false,
+  tutorHelp: "",     // what to do when the tutor's AI backend is not set up
+  ai: null,          // which backend each AI feature uses (see server/llm.py)
   progress: { lessons: {}, exercises: {}, quizzes: {}, written: {}, last_lesson: null, activity: {}, srs: {}, time: { days: {}, lessons: {} } },
   lesson: null,      // the open lesson
   chats: {},         // tutor chat history per context key

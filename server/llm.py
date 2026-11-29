@@ -1,0 +1,346 @@
+"""One place that talks to a model. Every AI feature goes through here.
+
+Three backends, chosen per feature in .env (see docs/setup.md):
+
+- "api":         the Claude API with ANTHROPIC_API_KEY (pay per use).
+- "local":       a model on this computer, served by Ollama (free, private).
+- "claude-code": the Claude Code program installed on this computer, signed in with a Claude
+                 subscription. It is started as a helper process with all tools switched off.
+                 For your own use on your own machine.
+
+Features: "tutor" (questions, hints, explanations), "grading" (written answers), "mock"
+(mock interviews) and "generate" (new exercises).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+
+from server import config, usage
+
+BACKENDS = ("api", "local", "claude-code")
+FEATURES = ("tutor", "grading", "mock", "generate")
+BACKEND_NAMES = {"api": "Claude API", "local": "local model", "claude-code": "Claude subscription"}
+
+
+def feature_of(mode: str) -> str:
+    """Tutor modes map to features: 'review' grades, 'tutor' tutors, the rest are mock interviews."""
+    return {"tutor": "tutor", "review": "grading"}.get(mode, "mock")
+
+
+def backend_for(feature: str) -> str:
+    """AI_BACKEND_<FEATURE> wins, then AI_BACKEND, then 'api'."""
+    for name in (f"AI_BACKEND_{feature.upper()}", "AI_BACKEND"):
+        value = (os.environ.get(name) or "").strip().lower()
+        if value in BACKENDS:
+            return value
+    return "api"
+
+
+# ---------- readiness (what the page shows before you ask anything) ----------
+
+
+def claude_code_path() -> str | None:
+    return shutil.which(os.environ.get("CLAUDE_CODE_PATH") or "claude")
+
+
+def backend_problem(backend: str) -> str | None:
+    """None if the backend is set up; otherwise one sentence that says what to do."""
+    if backend == "api":
+        return None if config.api_key_present() else "Add ANTHROPIC_API_KEY to the .env file and restart the app."
+    if backend == "local":
+        return (
+            None if config.local_model() else "Set LOCAL_MODEL in the .env file (for example LOCAL_MODEL=qwen3.5:9b) and restart."
+        )
+    if backend == "claude-code":
+        return None if claude_code_path() else "Install Claude Code and sign in (run `claude`, then /login)."
+    return f"Unknown backend '{backend}'."
+
+
+def status() -> dict:
+    """For the Settings page and the 'tutor is off' notices."""
+    features = {}
+    for feature in FEATURES:
+        backend = backend_for(feature)
+        features[feature] = {"backend": backend, "name": BACKEND_NAMES[backend], "problem": backend_problem(backend)}
+    return {
+        "features": features,
+        "local_model": config.local_model(),
+        "local_url": config.local_url(),
+        "api_model": config.model(),
+        "claude_code": bool(claude_code_path()),
+    }
+
+
+def ready(feature: str = "tutor") -> bool:
+    return backend_problem(backend_for(feature)) is None
+
+
+# ---------- prompts ----------
+
+
+def flatten(system: list[dict] | str) -> str:
+    """The API takes the system prompt as blocks (for prompt caching); other backends take text."""
+    if isinstance(system, str):
+        return system
+    return "\n\n".join(str(block.get("text", "")) for block in system)
+
+
+# ---------- streaming chat ----------
+
+
+def stream_chat(feature: str, label: str, system: list[dict], messages: list[dict]) -> Iterator[str]:
+    """Yield the reply as text chunks. Errors come back as text that starts with a bold
+    '**... error:**' marker, which the page recognises (static/js/api.js, FAILED_REPLY)."""
+    backend = backend_for(feature)
+    problem = backend_problem(backend)
+    if problem:
+        title = "No API key found." if backend == "api" else f"The {BACKEND_NAMES[backend]} is not set up."
+        yield f"**{title}** {problem}"
+        return
+    if backend == "local":
+        yield from _local_stream(label, flatten(system), messages)
+    elif backend == "claude-code":
+        yield from _claude_code_stream(label, flatten(system), messages)
+    else:
+        yield from _api_stream(label, system, messages)
+
+
+def _api_stream(label: str, system: list[dict], messages: list[dict]) -> Iterator[str]:
+    over = usage.budget_message()
+    if over:
+        yield over
+        return
+
+    import anthropic  # imported here so the app still starts without the package configured
+
+    client = anthropic.Anthropic()
+    try:
+        with client.messages.stream(
+            model=config.model(),
+            max_tokens=config.max_tokens(),
+            system=system,  # type: ignore[arg-type]
+            messages=messages,  # type: ignore[arg-type]
+        ) as stream:
+            try:
+                yield from stream.text_stream
+            finally:  # also when the browser disconnects or the stream fails: the tokens are billed
+                snapshot = stream._current_snapshot_or_none()
+                if snapshot is not None:
+                    usage.record(snapshot.usage, label)
+            stop = stream.get_final_message().stop_reason
+            if stop == "refusal":
+                yield "\n\n*The model declined to answer this. Try asking in a different way.*"
+            elif stop == "max_tokens":
+                yield "\n\n*The reply was cut off at the length limit (`TUTOR_MAX_TOKENS` in `.env`).*"
+    except anthropic.AuthenticationError:
+        yield "\n\n**The API key was rejected.** Check `ANTHROPIC_API_KEY` in your `.env` file."
+    except anthropic.APIError as exc:  # network, rate limit, bad model name, ...
+        yield f"\n\n**API error:** {exc}"
+
+
+# ---------- local model (Ollama) ----------
+
+_capabilities: dict[str, list[str]] = {}
+
+
+def _ollama(path: str, body: dict) -> urllib.request.Request:
+    return urllib.request.Request(
+        config.local_url().rstrip("/") + path,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+
+def local_capabilities(model: str) -> list[str]:
+    """What the model can do ('thinking', 'vision', 'tools', ...), asked once per model."""
+    if model not in _capabilities:
+        try:
+            with urllib.request.urlopen(_ollama("/api/show", {"model": model}), timeout=5) as response:
+                _capabilities[model] = list(json.loads(response.read()).get("capabilities") or [])
+        except (OSError, ValueError):
+            return []  # not cached: Ollama may just not be running yet
+    return _capabilities[model]
+
+
+def _local_body(system: str, messages: list[dict], stream: bool) -> dict:
+    model = config.local_model()
+    body: dict = {
+        "model": model,
+        "messages": [{"role": "system", "content": system}, *messages],
+        "stream": stream,
+        "options": {"num_ctx": config.local_context(), "num_predict": config.local_max_tokens()},
+    }
+    if "thinking" in local_capabilities(model):
+        body["think"] = config.local_think()  # off by default: much faster, and good enough for tutoring
+    return body
+
+
+def _local_error(exc: Exception) -> str:
+    model = config.local_model()
+    if isinstance(exc, urllib.error.HTTPError):
+        detail = exc.read().decode("utf-8", "replace")[:300]
+        if exc.code == 404:
+            return f"**Local model error:** the model `{model}` is not downloaded. Run `ollama pull {model}` in a terminal."
+        return f"**Local model error:** Ollama answered {exc.code}: {detail}"
+    return (
+        f"**Local model error:** cannot reach Ollama at {config.local_url()} ({exc}). "
+        "Start Ollama (it has an icon in the system tray), then try again."
+    )
+
+
+def _local_stream(label: str, system: str, messages: list[dict]) -> Iterator[str]:
+    request = _ollama("/api/chat", _local_body(system, messages, stream=True))
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            for line in response:
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if chunk.get("error"):
+                    yield f"\n\n**Local model error:** {chunk['error']}"
+                    return
+                text = (chunk.get("message") or {}).get("content") or ""
+                if text:
+                    yield text
+                if chunk.get("done"):
+                    if chunk.get("done_reason") == "length":
+                        yield "\n\n*The reply was cut off at the length limit (`LOCAL_MAX_TOKENS` in `.env`).*"
+                    usage.record({}, f"{label} (local)")
+    except (OSError, ValueError) as exc:
+        yield "\n\n" + _local_error(exc)
+
+
+def local_json(system: str, user: str, schema: dict) -> dict:
+    """One reply that must match a JSON schema (Ollama enforces it). Raises RuntimeError."""
+    body = _local_body(system, [{"role": "user", "content": user}], stream=False)
+    body["format"] = schema
+    try:
+        with urllib.request.urlopen(_ollama("/api/chat", body), timeout=300) as response:
+            reply = json.loads(response.read())
+        return json.loads((reply.get("message") or {}).get("content") or "")
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(_local_error(exc).replace("**", "")) from exc
+
+
+# ---------- Claude Code (subscription) ----------
+
+CLAUDE_CODE_HINT = " If your login has expired: open a terminal, run `claude`, type /login, then try again."
+
+
+def _claude_code_command(system: str, extra: list[str]) -> tuple[list[str], dict[str, str]]:
+    command = [
+        claude_code_path() or "claude",
+        "-p",
+        "--system-prompt", system,
+        "--tools", "",  # no file, shell or web tools: it can only write text
+        "--strict-mcp-config",  # no connectors either
+        "--max-turns", "1",
+        "--no-session-persistence",
+        *extra,
+    ]  # fmt: skip
+    if config.claude_code_model():
+        command += ["--model", config.claude_code_model()]
+    # With an API key in the environment, Claude Code would bill the key, not the subscription.
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    return command, env
+
+
+def _transcript(messages: list[dict], material: str = "") -> str:
+    """Claude Code takes one prompt, so the conversation is written out as a transcript."""
+    parts = [material] if material else []
+    if len(messages) > 1:
+        parts.append("The conversation so far:")
+        parts += [f"<{m['role']}>\n{m['content']}\n</{m['role']}>" for m in messages[:-1]]
+        parts.append("Reply to the learner's next message:")
+    parts.append(str(messages[-1]["content"]))
+    return "\n\n".join(parts)
+
+
+def split_system(system: str, limit: int = 6000) -> tuple[str, str]:
+    """Windows limits the length of a command line, so only the short instructions go in
+    --system-prompt; long material (the lesson, the learner's code) goes in with the prompt."""
+    if len(system) <= limit:
+        return system, ""
+    head, _, rest = system.partition("\n\n")
+    while rest and len(head) < 1500:
+        more, _, rest = rest.partition("\n\n")
+        if len(head) + len(more) > limit:
+            rest = more + "\n\n" + rest
+            break
+        head += "\n\n" + more
+    return head, "Material for this conversation:\n" + rest
+
+
+def _claude_code_stream(label: str, system: str, messages: list[dict]) -> Iterator[str]:
+    instructions, material = split_system(system)
+    command, env = _claude_code_command(
+        instructions, ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    )
+    got_text = False
+    with tempfile.TemporaryDirectory(prefix="fde-claude-") as empty_folder:
+        try:
+            process = subprocess.Popen(
+                command, cwd=empty_folder, env=env, text=True, encoding="utf-8", errors="replace",
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )  # fmt: skip
+        except OSError as exc:
+            yield f"**Claude Code error:** could not start it ({exc})."
+            return
+        try:
+            assert process.stdin and process.stdout
+            process.stdin.write(_transcript(messages, material))
+            process.stdin.close()
+            for line in process.stdout:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if event.get("type") == "stream_event":
+                    delta = (event.get("event") or {}).get("delta") or {}
+                    if delta.get("type") == "text_delta" and delta.get("text"):
+                        got_text = True
+                        yield delta["text"]
+                elif event.get("type") == "result":
+                    result = str(event.get("result") or "")
+                    if event.get("is_error"):
+                        yield f"\n\n**Claude Code error:** {result}.{CLAUDE_CODE_HINT}"
+                    elif not got_text and result:
+                        yield result
+                    usage.record({}, f"{label} (subscription)")
+        finally:
+            if process.poll() is None:  # the browser went away: stop the helper
+                process.kill()
+            process.wait(timeout=10)
+
+
+def claude_code_json(system: str, user: str, schema: dict) -> dict:
+    """One reply that must match a JSON schema. Raises RuntimeError."""
+    instructions, material = split_system(system)
+    command, env = _claude_code_command(instructions, ["--output-format", "json", "--json-schema", json.dumps(schema)])
+    with tempfile.TemporaryDirectory(prefix="fde-claude-") as empty_folder:
+        try:
+            done = subprocess.run(
+                command, cwd=empty_folder, env=env, text=True, encoding="utf-8", errors="replace",
+                input=_transcript([{"role": "user", "content": user}], material), capture_output=True, timeout=300,
+            )  # fmt: skip
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f"Claude Code error: {exc}") from exc
+    try:
+        reply = json.loads(done.stdout)
+    except ValueError as exc:
+        raise RuntimeError("Claude Code error: it did not return JSON." + CLAUDE_CODE_HINT) from exc
+    if reply.get("is_error"):
+        raise RuntimeError(f"Claude Code error: {reply.get('result')}.{CLAUDE_CODE_HINT}")
+    data = reply.get("structured_output")
+    if not isinstance(data, dict):
+        raise RuntimeError("Claude Code error: the reply had no structured output.")
+    return data

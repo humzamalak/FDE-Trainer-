@@ -102,5 +102,5 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
 
 // Error messages from the app or server (see server/tutor.py), not a real answer: a failed
 // grading must not replace a saved grade.
-const FAILED_REPLY = /^\*\*(No API key found|Monthly budget reached|Cannot reach the app server|Error \d+)|\*\*(API error|The API key was rejected|Connection lost)[.:]?\*\*/;
+const FAILED_REPLY = /^\*\*(No API key found|The [a-zA-Z ]+ is not set up|Monthly budget reached|Cannot reach the app server|Error \d+)|\*\*(API error|Local model error|Claude Code error|The API key was rejected|Connection lost)[.:]?\*\*/;
 export const replyFailed = (text) => FAILED_REPLY.test(text || "");

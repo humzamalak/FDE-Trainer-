@@ -1,10 +1,10 @@
-"""The AI tutor. It sends your question plus the current lesson to the Claude API."""
+"""The AI tutor: its prompts, and the reply for one question. The model call is in server/llm.py."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-from server import config, usage
+from server import config, llm
 
 STYLE = (
     "Write in ASD-STE100 Simplified Technical English: short sentences, active voice, "
@@ -114,22 +114,23 @@ MODES: dict[str, str] = {
 }
 
 
-def build_system(mode: str, lesson: dict | None, context: str | None) -> list[dict]:
+def build_system(mode: str, lesson: dict | None, context: str | None, max_chars: int = 20000) -> list[dict]:
     """System prompt as blocks. The stable part (instructions + profile + lesson) is marked for
     prompt caching, so repeat questions on the same lesson cost much less. The context
-    (current code or answer) changes each time, so it comes after the cache breakpoint."""
+    (current code or answer) changes each time, so it comes after the cache breakpoint.
+    max_chars limits the lesson and the context: a local model sees far less text at once."""
     stable = [MODES.get(mode, MODES["tutor"]), learner_profile(), STYLE]
     if lesson:
         stable.append(
             f"The learner is studying the lesson '{lesson['title']}'. Base your help on it. "
-            f"Lesson content:\n<lesson>\n{lesson['raw'][:20000]}\n</lesson>"
+            f"Lesson content:\n<lesson>\n{lesson['raw'][:max_chars]}\n</lesson>"
         )
     blocks: list[dict] = [{"type": "text", "text": "\n\n".join(stable), "cache_control": {"type": "ephemeral"}}]
     if context:
         blocks.append(
             {
                 "type": "text",
-                "text": f"Extra context from the app (the learner's current code, exercise or answer):\n<context>\n{context[:20000]}\n</context>",
+                "text": f"Extra context from the app (the learner's current code, exercise or answer):\n<context>\n{context[:max_chars]}\n</context>",
             }
         )
     return blocks
@@ -155,41 +156,10 @@ def clean_history(messages: list[dict], limit: int = config.MAX_HISTORY_MESSAGES
 
 
 def stream_reply(mode: str, messages: list[dict], lesson: dict | None, context: str | None) -> Iterator[str]:
-    """Yield the tutor's reply as text chunks."""
-    if not config.api_key_present():
-        yield (
-            "**No API key found.**\n\n1. Copy `.env.example` to `.env`.\n"
-            "2. Put your key after `ANTHROPIC_API_KEY=`. Get a key at https://console.anthropic.com/.\n"
-            "3. Restart the app."
-        )
-        return
-    over = usage.budget_message()
-    if over:
-        yield over
-        return
-
-    import anthropic  # imported here so the app still starts without the package configured
-
-    client = anthropic.Anthropic()
-    try:
-        with client.messages.stream(
-            model=config.model(),
-            max_tokens=config.max_tokens(),
-            system=build_system(mode, lesson, context),  # type: ignore[arg-type]
-            messages=clean_history(messages),  # type: ignore[arg-type]
-        ) as stream:
-            try:
-                yield from stream.text_stream
-            finally:  # also when the browser disconnects or the stream fails: the tokens are billed
-                snapshot = stream._current_snapshot_or_none()
-                if snapshot is not None:
-                    usage.record(snapshot.usage, f"tutor:{mode}")
-            stop = stream.get_final_message().stop_reason
-            if stop == "refusal":
-                yield "\n\n*The model declined to answer this. Try asking in a different way.*"
-            elif stop == "max_tokens":
-                yield "\n\n*The reply was cut off at the length limit (`TUTOR_MAX_TOKENS` in `.env`).*"
-    except anthropic.AuthenticationError:
-        yield "\n\n**The API key was rejected.** Check `ANTHROPIC_API_KEY` in your `.env` file."
-    except anthropic.APIError as exc:  # network, rate limit, bad model name, ...
-        yield f"\n\n**API error:** {exc}"
+    """Yield the tutor's reply as text chunks, from the backend chosen for this kind of question."""
+    feature = llm.feature_of(mode)
+    local = llm.backend_for(feature) == "local"
+    # About 4 characters per token: leave room in a local model's window for the chat and the reply.
+    max_chars = max(2000, config.local_context() * 4 // 3) if local else 20000
+    history = clean_history(messages, limit=12 if local else config.MAX_HISTORY_MESSAGES)
+    yield from llm.stream_chat(feature, f"tutor:{mode}", build_system(mode, lesson, context, max_chars), history)

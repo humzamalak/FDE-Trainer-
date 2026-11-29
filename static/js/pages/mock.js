@@ -49,7 +49,7 @@ export async function renderMockMenu() {
   const inner = el("div", { class: "inner" }, el("h1", {}, "Mock interviews"),
     el("p", { class: "muted" }, "Do these from track 7 onwards. Do each type at least 3 times. Read the feedback and fix the top gap before the next mock. When each type passes, run a full loop day."),
     el("div", { class: "toolbar" }, el("a", { class: "btn primary", href: "#/loop" }, "Full loop day (about 3.5 hours)")));
-  if (!state.tutorReady) inner.append(el("div", { class: "notice" }, "Mock interviews need the AI tutor. Add ANTHROPIC_API_KEY to .env and restart."));
+  if (!state.tutorReady) inner.append(el("div", { class: "notice" }, `Mock interviews need the AI tutor. ${state.tutorHelp}`));
   const grid = el("div", { class: "grid" });
   MOCKS.forEach((m) => grid.append(el("a", { class: "card mode-card", href: `#/mock/${m.mode}` },
     el("strong", {}, m.title), el("div", { class: "muted small" }, `${m.minutes} minutes`), el("p", { class: "small" }, m.desc))));

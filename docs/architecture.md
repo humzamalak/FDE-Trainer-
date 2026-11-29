@@ -17,8 +17,9 @@ fde-trainer/
 │   ├── content.py    Reads lesson Markdown; stable block IDs; cache by file modification time
 │   ├── progress.py   Progress document: migration, merge with the browser copy, study time, SM-2
 │   ├── stats.py      Totals per track, streak, due count, review queue
-│   ├── tutor.py      Tutor prompt (with prompt caching), history cap, streaming
-│   ├── generate.py   Writes new exercises with a forced tool call, static checks
+│   ├── llm.py        The only place that calls a model: Claude API, local model (Ollama) or Claude Code, per feature
+│   ├── tutor.py      Tutor prompts (with prompt caching), history cap
+│   ├── generate.py   Writes new exercises (tool call or JSON schema), static checks, retries
 │   └── usage.py      API cost per month and the monthly budget
 ├── static/
 │   ├── index.html    The page (the server inserts the API token)

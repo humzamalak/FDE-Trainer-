@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import config, usage
+from server import config, llm, usage
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -75,7 +75,7 @@ def health() -> dict:
 
 @app.get("/api/usage")
 def get_usage() -> dict:
-    return usage.this_month()
+    return {**usage.this_month(), "ai": llm.status()}
 
 
 # ---------- content ----------
@@ -84,7 +84,15 @@ def get_usage() -> dict:
 @app.get("/api/curriculum")
 def curriculum() -> dict:
     CONTENT.reload()  # pick up edits to the Markdown files without a restart
-    return {"tracks": CONTENT.curriculum(), "tutor_ready": config.api_key_present(), "modes": list(MODES)}
+    ai = llm.status()
+    problem = ai["features"]["tutor"]["problem"]
+    return {
+        "tracks": CONTENT.curriculum(),
+        "tutor_ready": problem is None,
+        "tutor_help": problem or "",
+        "ai": ai,
+        "modes": list(MODES),
+    }
 
 
 @app.get("/api/lesson/{lesson_id:path}")

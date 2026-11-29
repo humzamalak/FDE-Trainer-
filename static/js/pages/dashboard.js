@@ -36,7 +36,7 @@ export async function renderDashboard() {
   inner.append(
     el("h1", {}, "Zero to interview-ready"),
     el("p", { class: "muted" }, "Work through the tracks in order. Each lesson has live examples and exercises that run in your browser. Use the tutor when you are stuck. Do the mock interviews when you finish track 7."),
-    !state.tutorReady ? el("div", { class: "notice" }, "The AI tutor is off. Add your ANTHROPIC_API_KEY to the .env file, then restart the app.") : "",
+    !state.tutorReady ? el("div", { class: "notice" }, `The AI tutor is off. ${state.tutorHelp}`) : "",
     el("div", { class: "card" },
       el("div", { class: "grid" },
         tile("LESSONS DONE", `${done} / ${lessons.length}`, el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })), target ? `#/lesson/${target.id}` : null),

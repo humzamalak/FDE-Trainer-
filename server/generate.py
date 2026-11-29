@@ -10,8 +10,9 @@ the exercise, so a broken exercise is never shown to the learner.
 from __future__ import annotations
 
 import ast
+import json
 
-from server import config, usage
+from server import config, llm, usage
 from server.tutor import learner_profile
 
 EXERCISE_TOOL = {
@@ -71,9 +72,18 @@ def validate_exercise(data: dict) -> list[str]:
     return problems
 
 
-def build_request(lesson: dict | None, level: str, avoid: list[str], feedback: str | None) -> dict:
+def build_request(
+    lesson: dict | None, level: str, avoid: list[str], feedback: str | None, as_tool: bool = True, lesson_chars: int = 15000
+) -> dict:
+    """as_tool: the Claude API returns the exercise through a tool call. The other backends
+    return JSON that must match the same schema, so they get the schema in the prompt."""
+    how = (
+        "Return it by calling the create_exercise tool."
+        if as_tool
+        else "Return it as one JSON object that matches this schema:\n" + json.dumps(EXERCISE_TOOL["input_schema"])
+    )
     parts = [
-        "Write ONE new Python practice exercise for the lesson below. Return it by calling the create_exercise tool.",
+        "Write ONE new Python practice exercise for the lesson below. " + how,
         LEVELS.get(level, LEVELS["same"]),
         "Use only the Python standard library (pandas and numpy also work, but use them only when the lesson is about pandas). The code runs in the browser (Pyodide): no network, no files, no input().",
         "Use a realistic context from cloud, HPC, data or AI engineering where it fits.",
@@ -86,7 +96,7 @@ def build_request(lesson: dict | None, level: str, avoid: list[str], feedback: s
     system = "You write practice exercises for a learning app.\n" + learner_profile()
     content = "\n".join(parts)
     if lesson:
-        content += f'\n\n<lesson title="{lesson["title"]}">\n{lesson["raw"][:15000]}\n</lesson>'
+        content += f'\n\n<lesson title="{lesson["title"]}">\n{lesson["raw"][:lesson_chars]}\n</lesson>'
     return {
         "model": config.model(),
         "max_tokens": 16000,  # thinking counts toward this; you pay only for tokens used
@@ -97,39 +107,65 @@ def build_request(lesson: dict | None, level: str, avoid: list[str], feedback: s
     }
 
 
+def _plain(message: str) -> str:
+    """Error text for a status line (no Markdown)."""
+    return message.replace("**", "").replace("\\$", "$")
+
+
+def _from_api(client, request: dict) -> dict | None:
+    """The exercise from one Claude API call, or None if the model did not call the tool."""
+    response = client.messages.create(**request)
+    if getattr(response, "usage", None) is not None:
+        usage.record(response.usage, "generate")
+    block = next((b for b in response.content if getattr(b, "type", "") == "tool_use"), None)
+    return dict(block.input) if block is not None else None
+
+
 def generate_exercise(
     lesson: dict | None, level: str = "same", avoid: list[str] | None = None, feedback: str | None = None, client=None
 ) -> dict:
-    """Return {"exercise": {...}} or {"error": "..."}."""
-    real_client = client is None  # tests pass a fake client and have no budget
+    """Return {"exercise": {...}} or {"error": "..."}. Uses the backend set for "generate"
+    (server/llm.py); tests pass a fake API client."""
+    backend = "api" if client is not None else llm.backend_for("generate")
+    real_api = backend == "api" and client is None  # tests have no budget
     if client is None:
-        if not config.api_key_present():
-            return {"error": "No API key. Add ANTHROPIC_API_KEY to .env and restart the app."}
+        problem = llm.backend_problem(backend)
+        if problem:
+            return {"error": problem}
+    if real_api:
         over = usage.budget_message()
         if over:
-            return {"error": over.replace("**", "").replace("\\$", "$")}
+            return {"error": _plain(over)}
         import anthropic
 
         client = anthropic.Anthropic()
-    request = build_request(lesson, level, avoid or [], feedback)
+
+    local = backend == "local"
+    lesson_chars = max(2000, config.local_context() * 2) if local else 15000
+    make = lambda fb: build_request(lesson, level, avoid or [], fb, as_tool=backend == "api", lesson_chars=lesson_chars)  # noqa: E731
+    request = make(feedback)
     last_problems: list[str] = []
-    for attempt in range(2):  # one automatic retry if the static checks fail
-        over = usage.budget_message() if real_client and attempt else None
+    for attempt in range(3 if local else 2):  # automatic retries if the static checks fail
+        over = usage.budget_message() if real_api and attempt else None
         if over:  # checked again before the retry: it must not pass the monthly limit
-            return {"error": over.replace("**", "").replace("\\$", "$")}
+            return {"error": _plain(over)}
         try:
-            response = client.messages.create(**request)
+            if backend == "api":
+                data = _from_api(client, request)
+            else:
+                ask = llm.local_json if local else llm.claude_code_json
+                schema: dict = EXERCISE_TOOL["input_schema"]  # type: ignore[assignment]
+                data = ask(request["system"], request["messages"][0]["content"], schema)
+                usage.record({}, f"generate ({'local' if local else 'subscription'})")
+        except RuntimeError as exc:  # a clear message from the local model or Claude Code
+            return {"error": str(exc)}
         except Exception as exc:  # network, auth, rate limit
             return {"error": f"API error: {exc}"}
-        if getattr(response, "usage", None) is not None:
-            usage.record(response.usage, "generate")
-        block = next((b for b in response.content if getattr(b, "type", "") == "tool_use"), None)
-        if block is None:
+        if data is None:
             last_problems = ["the model did not return an exercise"]
             continue
-        data = dict(block.input)
         last_problems = validate_exercise(data)
         if not last_problems:
             return {"exercise": {k: data.get(k, "") for k in ("title", "prompt", "starter", "tests", "solution", "hint")}}
-        request = build_request(lesson, level, avoid or [], "; ".join(last_problems))
+        request = make("; ".join(last_problems))
     return {"error": "Could not generate a valid exercise: " + "; ".join(last_problems)}

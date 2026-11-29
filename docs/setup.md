@@ -6,7 +6,7 @@
 - **Python 3.11 or newer.**
 - **Git** (to clone the repo).
 - **Internet only for the AI features.** Lessons, live examples, exercises, quizzes, drills and the Playground work offline: Pyodide, CodeMirror, KaTeX, marked, DOMPurify and highlight.js are bundled in `static/vendor/`.
-- **An Anthropic API key** for the AI tutor and mock interviews. The lessons, exercises and quizzes work without a key. The tutor, written-task grading and mock interviews do not.
+- **For the AI features, one of:** a local model through [Ollama](https://ollama.com) (free, runs on your own graphics card or Apple Silicon Mac), an Anthropic API key, or Claude Code with a Claude subscription. The lessons, exercises and quizzes work without any of them. See [Choose where the AI runs](#choose-where-the-ai-runs).
 
 ## Install and run on Windows (step by step)
 
@@ -117,11 +117,60 @@ python -m uvicorn server.app:app --host 127.0.0.1 --port 8765
 
 For development, add `--reload` so the server restarts when you change Python files. Lesson Markdown files reload without a restart.
 
+## Choose where the AI runs
+
+The tutor, grading, mock interviews and new exercises can each run on a different **backend**. Set them in `.env`, then restart the app. **Settings → Which AI answers** shows what is in use.
+
+| Backend | `AI_BACKEND=` | Cost | Needs |
+|---|---|---|---|
+| Claude API | `api` (default) | Pay per use, with a monthly limit | `ANTHROPIC_API_KEY` |
+| Local model | `local` | Free; nothing leaves your computer | Ollama and a downloaded model |
+| Claude subscription | `claude-code` | Included in your Claude plan | Claude Code installed and signed in |
+
+`AI_BACKEND` sets all four features. To move one feature, set `AI_BACKEND_TUTOR`, `AI_BACKEND_GRADING`, `AI_BACKEND_MOCK` or `AI_BACKEND_GENERATE`. A good mix when you have both a graphics card and a key: everyday tutoring and new exercises on the local model, and the work that gives you a score (grading, mock interviews) on Claude.
+
+```ini
+AI_BACKEND=local
+AI_BACKEND_GRADING=api
+AI_BACKEND_MOCK=api
+LOCAL_MODEL=qwen3.5:9b
+```
+
+### Local model (Ollama)
+
+1. Install [Ollama](https://ollama.com) and start it.
+2. Download one or more models, for example `ollama pull qwen3.5:9b`. A model must fit in your graphics memory: with 10 GB, choose a download of about 8 GB or less.
+3. Let the app choose the best one **for your computer**:
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\bench_local.py qwen3.5:9b gemma4:12b lfm2.5:8b --write
+   ```
+   It measures speed, how much of the model is on the GPU, whether generated exercises really work, whether it follows the pointing format, and whether it grades prepared answers sensibly. `--write` saves the winner as `LOCAL_MODEL` in `.env`. The benchmark needs [Node.js](https://nodejs.org) to check exercises in the bundled Python sandbox.
+4. Set `AI_BACKEND=local` (or one feature) in `.env` and restart the app.
+
+On an Apple Silicon Mac, use the `-mlx` version of a model when there is one (for example `gemma4:12b-mlx`), and choose by memory: about 8 GB of model for a 24 GB Mac, about 18 GB for a 48 GB Mac.
+
+### Claude subscription (Claude Code)
+
+1. Install [Claude Code](https://claude.com/claude-code), run `claude` in a terminal and sign in with `/login`.
+2. Set `AI_BACKEND=claude-code` (or one feature) in `.env` and restart the app.
+
+The app starts Claude Code as a helper for each question, with **all its tools switched off** and in an empty temporary folder, so it can only write text. Your `ANTHROPIC_API_KEY` is not passed to it, so the call uses the subscription and not the key. If a reply says the login expired, run `claude` and `/login` again.
+
+This backend is for **your own use on your own computer**. Anthropic does not allow developers to offer claude.ai login in their own products without approval, so do not ship an app to other people with this as its default: use `local` or `api`.
+
 ### Settings in `.env`
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the tutor |
+| `AI_BACKEND` | `api` | Where the AI features run: `api`, `local` or `claude-code` |
+| `AI_BACKEND_TUTOR`, `_GRADING`, `_MOCK`, `_GENERATE` | (empty) | A different backend for one feature |
+| `LOCAL_MODEL` | (empty) | The Ollama model for the `local` backend, for example `qwen3.5:9b` |
+| `LOCAL_BASE_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
+| `LOCAL_CONTEXT` | `8192` | Tokens the local model sees at once. More needs more graphics memory |
+| `LOCAL_MAX_TOKENS` | `1500` | Maximum length of one local reply |
+| `LOCAL_THINK` | `off` | `on` lets a thinking-capable local model think first (slower) |
+| `CLAUDE_CODE_MODEL` | (empty) | Model for the `claude-code` backend. Empty = Claude Code's default |
+| `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the `api` backend |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | The model the tutor uses. A smaller model is cheaper; a larger model gives better feedback |
 | `TUTOR_MAX_TOKENS` | `8000` | Maximum length of one tutor reply, thinking included (you pay only for tokens used) |
 | `MONTHLY_BUDGET_USD` | `10` | AI features stop when this month's estimated spend reaches it. `0` = no limit |

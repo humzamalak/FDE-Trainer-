@@ -23,6 +23,14 @@ export async function renderSettings() {
       u.budget > 0 ? el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, (u.cost / u.budget) * 100)}%` })) : "",
       el("p", { class: "muted small" }, `${u.calls} API calls in ${u.month}. These are estimates from token counts and the prices in .env. Change MONTHLY_BUDGET_USD in .env to change the limit.`),
       rows.length ? el("table", { class: "result-table" }, el("tbody", {}, rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, `$${v.toFixed(4)}`))))) : "");
+    const LABELS = { tutor: "Tutor, hints and explanations", grading: "Grading written answers", mock: "Mock interviews", generate: "New exercises" };
+    const detail = (f) => (f.backend === "local" ? u.ai.local_model || "no model set" : f.backend === "api" ? u.ai.api_model : "your Claude Code login");
+    inner.append(el("div", { class: "card" }, el("h2", {}, "Which AI answers"),
+      el("table", { class: "result-table" },
+        el("thead", {}, el("tr", {}, ["Feature", "Runs on", "Model", "Status"].map((h) => el("th", {}, h)))),
+        el("tbody", {}, Object.entries(u.ai.features).map(([key, f]) => el("tr", {},
+          el("td", {}, LABELS[key] || key), el("td", {}, f.name), el("td", {}, detail(f)), el("td", {}, f.problem || "Ready"))))),
+      el("p", { class: "muted small" }, "Change these in the .env file (AI_BACKEND, or AI_BACKEND_TUTOR / _GRADING / _MOCK / _GENERATE), then restart the app. Local models and the Claude subscription cost nothing per call, so they show as $0.")));
   } catch (e) { usageCard.append(el("p", { class: "muted" }, e.message)); }
 
   // Export / import
