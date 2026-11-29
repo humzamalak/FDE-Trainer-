@@ -176,3 +176,14 @@ a.btn{text-decoration:none;display:inline-block}
 .point-chip:hover{background:var(--accent);color:#fff}
 .point-chip.gone{opacity:.55;border-style:dashed;cursor:default}
 @media (prefers-reduced-motion:reduce){.buddy{transition:opacity .25s}.point-ring{animation:none}}
+
+/* voice: microphone button and status line in the tutor */
+.chat-buttons{display:flex;flex-direction:column;gap:6px}
+.voice-status{padding:4px 12px;color:var(--muted)}
+.voice-status:empty{display:none}
+.voice-status.bad{color:var(--bad)}
+#tutorMic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.2s ease-in-out infinite}
+#tutorSpeak.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@keyframes mic-pulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){#tutorMic.on{animation:none}}
+[hidden]{display:none!important}

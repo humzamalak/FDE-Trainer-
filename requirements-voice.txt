@@ -1,0 +1,4 @@
+# Optional: the microphone button (speech to text on your own computer, with whisper.cpp).
+# Install with: pip install -r requirements-voice.txt
+# The speech model (about 150 MB) is downloaded once, the first time you use the microphone.
+pywhispercpp==1.5.1

@@ -90,6 +90,16 @@ def tutor_pointing() -> bool:
     return (os.environ.get("TUTOR_POINTING") or "on").strip().lower() not in ("0", "false", "no", "off")
 
 
+def voice_input() -> bool:
+    """The microphone button (VOICE_INPUT=off hides it)."""
+    return (os.environ.get("VOICE_INPUT") or "on").strip().lower() not in ("0", "false", "no", "off")
+
+
+def whisper_model() -> str:
+    """The speech-to-text model: tiny.en (fastest), base.en, small.en (most accurate of the three)."""
+    return (os.environ.get("WHISPER_MODEL") or "base.en").strip()
+
+
 def claude_code_model() -> str:
     """Empty = whatever Claude Code uses by default."""
     return (os.environ.get("CLAUDE_CODE_MODEL") or "").strip()

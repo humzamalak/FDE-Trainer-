@@ -15,12 +15,13 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import config, llm, usage
+from server import config, llm, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -552,15 +553,44 @@ class TutorRequest(BaseModel):
     lesson_id: str | None = None
     context: str | None = None
     targets: list[dict] | None = None  # parts of the page the tutor may point at
+    spoken: bool = False  # the question came by microphone: answer for the ear
 
 
 @app.post("/api/tutor")
 def tutor(req: TutorRequest) -> StreamingResponse:
     lesson_data = CONTENT.lesson(req.lesson_id) if req.lesson_id else None
     return StreamingResponse(
-        stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets),
+        stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets, req.spoken),
         media_type="text/plain; charset=utf-8",
     )
+
+
+# ---------- voice: speech to text on this computer (server/voice.py) ----------
+
+
+@app.get("/api/voice")
+def voice_status() -> dict:
+    return voice.status()
+
+
+@app.post("/api/voice/transcribe")
+async def voice_transcribe(request: Request) -> dict:
+    """Body: a WAV recording (16 kHz, one channel, 16-bit). Returns the words."""
+    problem = voice.status()["problem"]
+    if problem:
+        raise HTTPException(503, problem)
+    if int(request.headers.get("content-length") or 0) > voice.MAX_BYTES:
+        raise HTTPException(413, f"The recording is longer than {voice.MAX_SECONDS} seconds.")
+    data = await request.body()
+    if len(data) > voice.MAX_BYTES:
+        raise HTTPException(413, f"The recording is longer than {voice.MAX_SECONDS} seconds.")
+    try:
+        text = await run_in_threadpool(voice.transcribe, data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # the model could not be loaded or downloaded
+        raise HTTPException(503, f"Speech to text failed: {str(exc)[:200]}") from exc
+    return {"text": text}
 
 
 # ---------- static frontend ----------

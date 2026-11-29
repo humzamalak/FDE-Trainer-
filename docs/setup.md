@@ -158,6 +158,19 @@ The app starts Claude Code as a helper for each question, with **all its tools s
 
 This backend is for **your own use on your own computer**. Anthropic does not allow developers to offer claude.ai login in their own products without approval, so do not ship an app to other people with this as its default: use `local` or `api`.
 
+## Voice (optional)
+
+You can ask the tutor by microphone and hear its replies. Both run on your own computer.
+
+- **Hear replies:** click 🔊 in the tutor. Nothing to install: the browser reads with a voice that is installed on your computer (on Windows: Settings → Time & language → Speech, to add voices). Voices that send text to the internet are never used.
+- **Ask by microphone:** install the speech-to-text package once, then restart the app:
+  ```powershell
+  .\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
+  ```
+  On macOS or Linux: `.venv/bin/pip install -r requirements-voice.txt`. A 🎤 button appears in the tutor. Click it, speak, click it again. The first time, the app downloads the speech model (about 150 MB). After that it works without internet. It runs on the processor, so it does not take graphics memory from a local model.
+
+A question you ask by microphone gets a short answer that is read aloud. **Settings → Voice** shows what is ready.
+
 ### Settings in `.env`
 
 | Setting | Default | Meaning |
@@ -172,6 +185,8 @@ This backend is for **your own use on your own computer**. Anthropic does not al
 | `CLAUDE_CODE_MODEL` | (empty) | Model for the `claude-code` backend. Empty = Claude Code's default |
 | `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the `api` backend |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | The model the tutor uses. A smaller model is cheaper; a larger model gives better feedback |
+| `VOICE_INPUT` | `on` | `off` hides the microphone button |
+| `WHISPER_MODEL` | `base.en` | Speech-to-text model: `tiny.en` (fastest), `base.en`, `small.en` (most accurate, about 470 MB) |
 | `TUTOR_POINTING` | `on` | `off` stops the tutor pointing at parts of the page |
 | `TUTOR_MAX_TOKENS` | `8000` | Maximum length of one tutor reply, thinking included (you pay only for tokens used) |
 | `MONTHLY_BUDGET_USD` | `10` | AI features stop when this month's estimated spend reaches it. `0` = no limit |

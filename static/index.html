@@ -34,14 +34,19 @@
     <div class="tutor-head">
       <strong>AI tutor</strong>
       <span id="tutorLesson" class="muted small"></span>
+      <button id="tutorSpeak" class="btn small" type="button" aria-pressed="false" aria-label="Read replies aloud" hidden>🔊</button>
       <button id="tutorClear" class="btn small">Clear</button>
       <button id="tutorClose" class="btn small" aria-label="Close tutor">✕</button>
     </div>
     <div id="tutorUsage" class="usage small"></div>
     <div id="tutorLog" class="chat-log" aria-live="polite"></div>
+    <div id="voiceStatus" class="voice-status small" role="status"></div>
     <form id="tutorForm" class="chat-form">
       <textarea id="tutorInput" rows="3" aria-label="Question for the tutor" placeholder="Ask a question about this lesson. Enter to send, Shift+Enter for a new line."></textarea>
-      <button class="btn primary" type="submit">Send</button>
+      <div class="chat-buttons">
+        <button class="btn primary" type="submit">Send</button>
+        <button id="tutorMic" class="btn" type="button" aria-pressed="false" aria-label="Ask by voice" title="Ask by voice" hidden>🎤</button>
+      </div>
     </form>
   </aside>
 </div>

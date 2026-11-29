@@ -319,3 +319,63 @@ def test_tutor_points_at_the_page(page, server):
     assert card.locator(".CodeMirror-code > div.point-ring").count() == 1
     chips.nth(1).click()  # a part that is not on the page
     assert "gone" in chips.nth(1).get_attribute("class")
+
+
+FAKE_VOICE_AND_MIC = """
+window.__said = [];
+Object.defineProperty(window, "speechSynthesis", { value: {
+  getVoices: () => [{ name: "Test voice", lang: "en-GB", localService: true }, { name: "Cloud voice", lang: "en-GB", localService: false }],
+  speak: (u) => window.__said.push(u.text), cancel: () => {}, addEventListener: () => {},
+} });
+window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+navigator.mediaDevices.getUserMedia = async () => {
+  const ctx = new AudioContext();
+  const tone = ctx.createOscillator();
+  const out = ctx.createMediaStreamDestination();
+  tone.connect(out); tone.start();
+  return out.stream;
+};
+"""
+
+
+def test_ask_by_voice_and_hear_the_reply(page, server):
+    """Microphone -> 16 kHz WAV -> the words become a question marked as spoken -> the reply is read aloud as plain words."""
+    seen: dict = {}
+
+    def fake(route):
+        url = route.request.url
+        if url.endswith("/api/voice"):
+            return route.fulfill(json={"ready": True, "problem": None, "model": "base.en", "downloaded": True})
+        if url.endswith("/api/voice/transcribe"):
+            seen["wav"] = route.request.post_data_buffer
+            return route.fulfill(json={"text": "What is a loop?"})
+        seen["tutor"] = route.request.post_data_json
+        return route.fulfill(
+            status=200,
+            content_type="text/plain; charset=utf-8",
+            body="A **loop** repeats code [POINT:heading-1:here]. It costs \\$0.\n\n```python\nfor x in y: pass\n```\nUse `for`.",
+        )
+
+    page.route("**/api/voice**", fake)
+    page.route("**/api/tutor", fake)
+    page.add_init_script(FAKE_VOICE_AND_MIC)
+    page.reload()
+    page.wait_for_selector(".track-card")
+    page.get_by_role("button", name="Ask tutor").click()
+    mic = page.locator("#tutorMic")
+    mic.wait_for()
+    assert "Test voice" in page.evaluate("import('/static/js/voice.js').then((m) => m.voiceName())")  # never the cloud voice
+    mic.click()
+    page.get_by_text("Listening").wait_for()
+    page.wait_for_timeout(700)
+    mic.click()
+    page.locator("#tutorLog .msg.user", has_text="What is a loop?").wait_for()
+
+    data = seen["wav"]
+    assert data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+    assert int.from_bytes(data[24:28], "little") == 16000 and int.from_bytes(data[22:24], "little") == 1
+    assert len(data) > 44 + 16000 * 2 * 0.3  # more than 0.3 seconds of sound
+    assert seen["tutor"]["spoken"] is True
+    page.wait_for_function("window.__said.length >= 2")
+    said = " ".join(page.evaluate("window.__said"))
+    assert said == "A loop repeats code. It costs $0. The code is in the chat. Use for."

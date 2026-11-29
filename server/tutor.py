@@ -124,6 +124,12 @@ POINT_RULES = (
     "mention it, with an id from the list. Point at least once when a listed part is relevant, and at most twice. "
     "Never invent an id. Example: 'Look at the loop [POINT:code-line-2:the loop]. What does it skip?'"
 )
+# A question asked by microphone is answered aloud, so the reply is written for the ear.
+SPOKEN_RULES = (
+    "The learner asked this by voice and will hear your answer read aloud. Answer in at most four short sentences. "
+    "Do not use code blocks, tables, lists or maths notation: say code in plain words. "
+    "If more detail is needed, offer it in one sentence."
+)
 POINT_ID_RE = re.compile(r"[A-Za-z0-9-]{1,40}")
 MAX_TARGETS = 45
 
@@ -184,7 +190,12 @@ def clean_history(messages: list[dict], limit: int = config.MAX_HISTORY_MESSAGES
 
 
 def stream_reply(
-    mode: str, messages: list[dict], lesson: dict | None, context: str | None, targets: list[dict] | None = None
+    mode: str,
+    messages: list[dict],
+    lesson: dict | None,
+    context: str | None,
+    targets: list[dict] | None = None,
+    spoken: bool = False,
 ) -> Iterator[str]:
     """Yield the tutor's reply as text chunks, from the backend chosen for this kind of question."""
     feature = llm.feature_of(mode)
@@ -196,4 +207,6 @@ def stream_reply(
     pointing = point_block(targets) if mode == "tutor" and config.tutor_pointing() else ""
     if pointing:  # after the cached part: the list changes with the page
         system.append({"type": "text", "text": pointing})
+    if spoken and mode == "tutor":
+        system.append({"type": "text", "text": SPOKEN_RULES})
     yield from llm.stream_chat(feature, f"tutor:{mode}", system, history)

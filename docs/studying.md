@@ -30,6 +30,7 @@ Once a week, do a longer session (3–4 hours): a written task, a mini project, 
 - Ask it to **quiz you**. Active recall beats re-reading.
 - Paste your **written answers** and ask "What would a strict interviewer criticise?"
 - If you do not understand an explanation, say "Explain it again, simpler, with an example from infrastructure."
+- **Talk to it.** Click 🎤, ask your question out loud, and listen to the short answer. Explaining your thinking out loud is what an interview asks of you, so practise it here.
 - **Let it point.** When the tutor talks about a line of your code, a failed check or a section of the lesson, a cursor moves there and the reply shows a small ➜ button. Click the button to see the place again. Click in an exercise first, so the tutor knows which code is yours.
 
 ## The 24-week plan

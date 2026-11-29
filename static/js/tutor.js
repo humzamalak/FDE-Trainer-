@@ -1,9 +1,10 @@
 // The tutor drawer. Each lesson (and page) has its own chat, saved in data/chats.json.
 
 import { $, el, perFrame } from "./dom.js";
-import { api, authFetch, streamTutor } from "./api.js";
+import { api, authFetch, replyFailed, streamTutor } from "./api.js";
 import { pageTargets, pointAtFirst, renderWithPoints } from "./pointer.js";
 import { state } from "./state.js";
+import { readAloud, speak, stopSpeaking, wireVoice } from "./voice.js";
 
 const chat = (key) => (state.chats[key] ||= []);
 
@@ -49,8 +50,10 @@ export function renderTutor() {
   log.scrollTop = log.scrollHeight;
 }
 
-export async function askTutor(text, { context = null, mode = "tutor" } = {}) {
+// spoken: the question came by microphone, so the answer is short and is read aloud.
+export async function askTutor(text, { context = null, mode = "tutor", spoken = false } = {}) {
   openTutor();
+  stopSpeaking();
   const key = state.chatKey;
   const messages = chat(key);
   messages.push({ role: "user", content: text });
@@ -65,12 +68,13 @@ export async function askTutor(text, { context = null, mode = "tutor" } = {}) {
   });
   // In tutor mode the page lists what the tutor may point at (see pointer.js).
   const targets = mode === "tutor" ? pageTargets() : null;
-  await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets }, (t) => {
+  await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets, spoken }, (t) => {
     reply.content = t;
     draw(t);
   });
   draw.flush();
   if (state.chatKey === key && box.isConnected) pointAtFirst(box);
+  if ((spoken || readAloud()) && state.chatKey === key && !replyFailed(reply.content)) speak(reply.content);
   persistChat(key);
 }
 
@@ -89,8 +93,9 @@ export async function refreshUsage() {
 
 export function wireTutor() {
   $("#tutorToggle").onclick = () => ($("#tutor").classList.contains("hidden") ? openTutor() : $("#tutor").classList.add("hidden"));
-  $("#tutorClose").onclick = () => $("#tutor").classList.add("hidden");
-  $("#tutorClear").onclick = () => { state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };
+  $("#tutorClose").onclick = () => { stopSpeaking(); $("#tutor").classList.add("hidden"); };
+  $("#tutorClear").onclick = () => { stopSpeaking(); state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };
+  wireVoice((words) => askTutor(words, { spoken: true }));
   $("#tutorForm").onsubmit = (e) => {
     e.preventDefault();
     const text = $("#tutorInput").value.trim();

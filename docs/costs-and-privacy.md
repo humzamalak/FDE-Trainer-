@@ -19,4 +19,5 @@
 - `.env` (your API key), `data/` (your progress and answers) and `learner_profile.md` are in `.gitignore`. **Never commit your API key.** If you leak it, delete it in the Anthropic Console at once.
 - Exercise code runs in your browser's sandbox, not on the server.
 - With the `api` or `claude-code` backend, tutor messages, your code and your written answers are sent to Anthropic when you use an AI feature. With the `local` backend they go only to Ollama on your own computer. Nothing else leaves your computer: the page loads no external scripts or fonts. Do not paste confidential work data into a cloud backend.
+- Voice stays on your computer: the recording goes only to the app's own server, which writes down the words with a local speech model, and replies are read by a voice installed on the computer. The one download is the speech model (about 150 MB, from Hugging Face), the first time you use the microphone. The words you spoke then go to the tutor like a typed question.
 - The `claude-code` backend starts Claude Code with all tools off and in an empty folder, and without your API key in its environment.

@@ -4,6 +4,7 @@ import { $, el } from "../dom.js";
 import { api, readLocalProgress, setProgress } from "../api.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
+import { voiceCard } from "../voice.js";
 
 export async function renderSettings() {
   state.lesson = null; renderSidebar();
@@ -32,6 +33,8 @@ export async function renderSettings() {
           el("td", {}, LABELS[key] || key), el("td", {}, f.name), el("td", {}, detail(f)), el("td", {}, f.problem || "Ready"))))),
       el("p", { class: "muted small" }, "Change these in the .env file (AI_BACKEND, or AI_BACKEND_TUTOR / _GRADING / _MOCK / _GENERATE), then restart the app. Local models and the Claude subscription cost nothing per call, so they show as $0.")));
   } catch (e) { usageCard.append(el("p", { class: "muted" }, e.message)); }
+
+  inner.append(await voiceCard());
 
   // Export / import
   const status = el("p", { class: "muted small", role: "status" });
