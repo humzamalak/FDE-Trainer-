@@ -400,6 +400,21 @@ def _edit_progress(server, change):
     path.write_text(json.dumps(progress))
 
 
+def _wait_progress(server, ready):
+    """The progress file, once ready(progress) is true. The page shows a result first and saves
+    after it, in one or two requests, so a test must not read the file at once."""
+    path = server["data"] / "progress.json"
+    for _ in range(100):
+        progress = json.loads(path.read_text()) if path.exists() else {}
+        try:
+            if ready(progress):
+                return progress
+        except KeyError:
+            pass
+        time.sleep(0.1)
+    raise AssertionError("progress.json did not reach the expected state")
+
+
 def test_pass_with_the_solution_open_is_marked_and_comes_back(page, server):
     page.goto(server["url"] + "/#/lesson/01-python-from-zero/04-loops")
     card = page.locator(".block-card").filter(has_text="Count the vowels")
@@ -413,8 +428,8 @@ def test_pass_with_the_solution_open_is_marked_and_comes_back(page, server):
     card.get_by_role("button", name="Check").click()
     card.locator(".pass-banner.ok", has_text="with the solution open").wait_for(timeout=60000)
     assert "passed with the solution open" in card.locator(".state").inner_text()
-    progress = json.loads((server["data"] / "progress.json").read_text())
     key = "01-python-from-zero/04-loops#ex-count-the-vowels"
+    progress = _wait_progress(server, lambda p: key in p["srs"])
     assert progress["exercises"][key] == {"passed": True, "code": progress["exercises"][key]["code"], "assisted": True}
     assert progress["srs"][key]["quality"] == 1 and progress["srs"][key]["interval"] == 1  # back tomorrow, as not solved
 
@@ -454,7 +469,7 @@ def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     cards.first.get_by_role("button", name="Show answer").click()
     cards.first.get_by_role("button", name="Good").click()
     cards.first.get_by_text("Scheduled for review.").wait_for()
-    progress = json.loads((server["data"] / "progress.json").read_text())
+    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] == today and len(reviewed_today()) == before + 1)
     assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] == today
 
 
@@ -472,8 +487,8 @@ def test_written_task_compares_with_a_model_answer_without_the_ai(page, server):
     model.locator("text=Not one question is about the app").wait_for()
     card.get_by_role("button", name="7/10").click()
     card.locator(".feedback", has_text="Score: 7/10").wait_for()
-    progress = json.loads((server["data"] / "progress.json").read_text())
-    saved = progress["written"]["14-weekly-customer-practice/01-what-problem-are-we-solving#wr-the-first-five-questions"]
+    written_key = "14-weekly-customer-practice/01-what-problem-are-we-solving#wr-the-first-five-questions"
+    saved = _wait_progress(server, lambda p: p["written"][written_key])["written"][written_key]
     assert saved["feedback"].startswith("Score: 7/10")
 
 
@@ -540,10 +555,12 @@ def test_mock_uses_a_bank_scenario_stops_and_saves_the_gaps(browser, server):
 def test_solution_mark_stays_after_a_second_check_in_the_lesson(page, server):
     """After a reload the editor still holds the copied solution: a second Check must not clear the mark."""
     key = "01-python-from-zero/04-loops#ex-count-the-vowels"
-    assert json.loads((server["data"] / "progress.json").read_text())["exercises"][key].get("assisted") is True
+    start = json.loads((server["data"] / "progress.json").read_text())
+    assert start["exercises"][key].get("assisted") is True
     page.goto(server["url"] + "/#/lesson/01-python-from-zero/04-loops")
     card = page.locator(".block-card").filter(has_text="Count the vowels")
     card.wait_for()
     card.get_by_role("button", name="Check").click()
     card.locator(".pass-banner.ok", has_text="with the solution open").wait_for(timeout=60000)
-    assert json.loads((server["data"] / "progress.json").read_text())["exercises"][key].get("assisted") is True
+    saved = _wait_progress(server, lambda p: p["rev"] > start["rev"])  # the second Check was saved
+    assert saved["exercises"][key].get("assisted") is True
