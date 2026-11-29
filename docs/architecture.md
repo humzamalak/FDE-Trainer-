@@ -21,6 +21,7 @@ fde-trainer/
 │   ├── tutor.py      Tutor prompts (with prompt caching), history cap
 │   ├── focus.py      For local models: fits the prompt in the model's window, sends only the lesson sections that match the question
 │   ├── clicky.py     Clicky, the desktop buddy: passes its questions to the local model with the tutor's rules and the open lesson; starts and stops it
+│   ├── settings.py   Settings changed from the Settings page: checked, written to .env, used at once
 │   ├── voice.py      Speech to text on this computer (optional package pywhispercpp)
 │   ├── generate.py   Writes new exercises (tool call or JSON schema), static checks, retries
 │   └── usage.py      API cost per month and the monthly budget
@@ -34,6 +35,7 @@ fde-trainer/
 │   │   ├── tutor.js, sidebar.js, widgets.js, practice.js, timer.js
 │   │   ├── voice.js       Microphone -> 16 kHz WAV -> /api/voice/transcribe; reads replies aloud with a local voice
 │   │   ├── clicky.js      Tells the server what you are studying (for Clicky); the Settings card
+│   │   ├── setup.js       Settings controls (AI, options, profile) and the Get started guide on the dashboard
 │   │   ├── pointer.js     The pointing buddy: lists the parts of the page, turns [POINT:...] tags into a cursor
 │   │   └── pages/         dashboard, lesson, drill, review, playground, mock, settings
 │   ├── pyworker.js   Python in a Web Worker (Pyodide); top-level await allowed

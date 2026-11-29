@@ -134,7 +134,7 @@ For development, add `--reload` so the server restarts when you change Python fi
 
 ## Choose where the AI runs
 
-The tutor, grading, mock interviews and new exercises can each run on a different **backend**. Set them in `.env`, then restart the app. **Settings → Which AI answers** shows what is in use.
+The tutor, grading, mock interviews and new exercises can each run on a different **backend**. Choose them in the app: **Settings → Which AI answers**. A change works at once, with no restart. You can also paste your API key and pick the local model there. (The app writes your choices to `.env`; you can edit that file by hand too, and then restart.) **Settings → Which AI answers** shows what is in use.
 
 | Backend | `AI_BACKEND=` | Cost | Needs |
 |---|---|---|---|
@@ -190,6 +190,8 @@ You can ask the tutor by microphone and hear its replies. Both run on your own c
 A question you ask by microphone gets a short answer that is read aloud. **Settings → Voice** shows what is ready.
 
 ### Settings in `.env`
+
+The **Settings** page changes the most common ones for you: where each AI feature runs, the local model, the API key, the monthly limit, pointing, the microphone button and Clicky's autostart. The rest are in this table; after a change by hand, restart the app.
 
 | Setting | Default | Meaning |
 |---|---|---|

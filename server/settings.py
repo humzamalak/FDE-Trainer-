@@ -1,0 +1,122 @@
+"""Settings you can change from the Settings page, without opening the .env file or restarting.
+
+A change does two things: it takes effect at once (the app reads its settings from the environment
+each time it needs one), and it is written to the .env file, so it is still there after a restart.
+Only the settings listed in EDITABLE can be changed this way, and each value is checked first.
+The API key can be saved, but it is never sent back to the page.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+from server import config, llm, usage
+
+ON_OFF = ("on", "off")
+MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}")
+KEY_RE = re.compile(r"[A-Za-z0-9_\-]{20,300}")
+PROFILE_LIMIT = 4000
+
+
+def _one_of(*allowed: str) -> Callable[[str], str | None]:
+    return lambda value: None if value in allowed else f"must be one of: {', '.join(allowed)}"
+
+
+def _budget(value: str) -> str | None:
+    try:
+        return None if 0 <= float(value) <= 10000 else "must be between 0 and 10000 (0 = no limit)"
+    except ValueError:
+        return "must be a number"
+
+
+# name -> check(value) that returns None when the value is good, or what is wrong with it.
+EDITABLE: dict[str, Callable[[str], str | None]] = {
+    **{f"AI_BACKEND_{feature.upper()}": _one_of(*llm.BACKENDS) for feature in llm.FEATURES},
+    "LOCAL_MODEL": lambda v: None if MODEL_RE.fullmatch(v) else "is not a model name (for example gemma4:12b)",
+    "MONTHLY_BUDGET_USD": _budget,
+    "TUTOR_POINTING": _one_of(*ON_OFF),
+    "VOICE_INPUT": _one_of(*ON_OFF),
+    "CLICKY_AUTOSTART": _one_of(*ON_OFF),
+    "ANTHROPIC_API_KEY": lambda v: (
+        None if KEY_RE.fullmatch(v) else "does not look like an API key (letters, digits, - and _ only)"
+    ),
+}
+
+
+def write_env(changes: dict[str, str], path: Path | None = None) -> None:
+    """Set each name in the .env file: replace its line where it is, or add it at the end.
+    Every other line (comments, other settings) stays as it is."""
+    path = path or config.ENV_FILE
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    left = dict(changes)
+    for i, line in enumerate(lines):
+        name = line.split("=", 1)[0].strip()
+        if "=" in line and not line.lstrip().startswith("#") and name in left:
+            lines[i] = f"{name}={left.pop(name)}"
+    lines += [f"{name}={value}" for name, value in left.items()]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def save(changes: dict) -> dict[str, str]:
+    """Check and apply the changes. Returns {name: what is wrong}; when that is not empty, nothing was saved."""
+    clean: dict[str, str] = {}
+    problems: dict[str, str] = {}
+    for name, value in changes.items():
+        check = EDITABLE.get(str(name))
+        text = str(value).strip() if isinstance(value, (str, int, float)) and not isinstance(value, bool) else ""
+        if check is None:
+            problems[str(name)] = "cannot be changed here"
+        elif not text or "\n" in text or "\r" in text:
+            problems[name] = "is empty"
+        elif wrong := check(text):
+            problems[name] = wrong
+        else:
+            clean[name] = text
+    if problems or not clean:
+        return problems
+    write_env(clean)
+    os.environ.update(clean)
+    return {}
+
+
+def local_models() -> list[dict] | None:
+    """The models Ollama has on this computer: [{"name", "gb", "vision"}]. None when Ollama does not answer."""
+    try:
+        with urllib.request.urlopen(config.local_url().rstrip("/") + "/api/tags", timeout=2) as response:
+            models = json.loads(response.read()).get("models") or []
+    except (OSError, ValueError):
+        return None
+    return [{"name": str(m.get("name", "")), "gb": round((m.get("size") or 0) / 1e9, 1)} for m in models if m.get("name")]
+
+
+def read_profile() -> str:
+    return config.PROFILE_FILE.read_text(encoding="utf-8") if config.PROFILE_FILE.exists() else ""
+
+
+def save_profile(text: str) -> None:
+    config.PROFILE_FILE.write_text(text.strip()[:PROFILE_LIMIT] + "\n", encoding="utf-8")
+
+
+def read() -> dict:
+    """Everything the Settings page and the first-run guide show. No secret values."""
+    ai = llm.status()
+    return {
+        "features": ai["features"],
+        "backends": {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS},
+        "local_model": config.local_model(),
+        "local_models": local_models(),
+        "api_model": config.model(),
+        "api_key_set": config.api_key_present(),
+        "budget": config.monthly_budget_usd(),
+        "spent": usage.this_month()["cost"],
+        "pointing": config.tutor_pointing(),
+        "voice_input": config.voice_input(),
+        "clicky_autostart": config.clicky_autostart(),
+        "profile": read_profile(),
+        "profile_limit": PROFILE_LIMIT,
+    }

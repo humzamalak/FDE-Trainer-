@@ -40,7 +40,7 @@ export function renderTutor() {
   const messages = chat(state.chatKey);
   if (!messages.length) {
     log.append(el("div", { class: "muted small" },
-      "Ask anything about this lesson. Examples: \"Explain this again with an AWS example.\" \"Give me 3 more practice problems.\" \"Quiz me.\""));
+      "Ask anything about this lesson. Examples: \"Explain this again with a different example.\" \"Give me 3 more practice problems.\" \"Quiz me.\""));
   }
   for (const m of messages) {
     const box = el("div", { class: `msg ${m.role}` });

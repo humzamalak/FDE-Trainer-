@@ -286,8 +286,9 @@ def start(port: int) -> str | None:
 def stop() -> None:
     global _process
     with _start_lock:
+        if _process is None:
+            return  # this run of the app did not start one (and must not touch another run's file)
         if running():
-            assert _process is not None
             _kill(_process.pid)
             if _process.poll() is None:
                 _process.terminate()

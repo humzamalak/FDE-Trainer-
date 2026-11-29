@@ -103,7 +103,14 @@ Press **Start** to begin and start the timer. Press **Get feedback** at the end 
 ### Job search (top menu)
 Add a row per application. Fields save when you leave them. The stage counts show at the top. The tracker is part of your progress, so **Export** includes it.
 
+### Get started (dashboard)
+A new installation shows five first steps at the top of the dashboard: set up the AI, tell the tutor about you, take the placement test, set your study plan, do your first lesson. Each step shows a tick when it is done. **Hide this guide** removes it; **Settings → Start again** can show it again.
+
 ### Settings (top menu)
+- **Which AI answers**: choose where the tutor, grading, mock interviews and new exercises run (local model, Claude API or Claude subscription), pick the local model, and paste an API key. A change works at once.
+- **Options**: the monthly limit for the Claude API, whether the tutor may point at the page, the microphone button, and whether Clicky starts with the app.
+- **About you**: a few lines about your role, strengths and goal. The tutor uses them to choose examples.
+- **Voice** and **Clicky**: what is ready on this computer.
 - **AI usage this month**: estimated cost, budget bar, and cost per feature. The tutor panel also shows the month's total and the cost of the last reply.
 - **Export all my data** / **Import**: one JSON file with progress, chats, generated exercises and mocks. Import merges; it never overwrites.
 - **Reset progress**: asks you to confirm, and keeps a backup (`data/progress.backup.json`).

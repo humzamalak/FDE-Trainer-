@@ -5,7 +5,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#141413;--panel:#1d1d1b;--ink:#ecebe6;--muted:#9c9a93;--line:#33322e;
-  --accent:#7fb8a4;--accent-soft:#22312c;--bad:#ef8a78;--bad-soft:#3b2320;--good:#82c99f;--good-soft:#1f3328;}
+  --accent:#7fb8a4;--accent-soft:#22312c;--bad:#ef8a78;--bad-soft:#3b2320;--good:#82c99f;--good-soft:#1f3328;color-scheme:dark;}
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -125,9 +125,10 @@ a.btn{text-decoration:none;display:inline-block}
   .CodeMirror-cursor{border-left-color:#e6e4dc}
   .CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:#2f4a42}
   .CodeMirror-matchingbracket{color:#9fe3c5!important}
-  .cm-keyword{color:#c792ea}.cm-def{color:#82aaff}.cm-variable-2,.cm-variable-3{color:#f2c27b}
-  .cm-string,.cm-string-2{color:#a5d6a7}.cm-number{color:#f78c6c}.cm-comment{color:#7d8b85;font-style:italic}
-  .cm-builtin{color:#89ddff}.cm-operator{color:#89ddff}.cm-property{color:#e6e4dc}.cm-atom{color:#f78c6c}
+  /* .cm-s-default: the bundled CodeMirror style sets its light colours with this class, so a rule without it loses */
+  .cm-s-default .cm-keyword{color:#c792ea}.cm-s-default .cm-def{color:#82aaff}.cm-s-default .cm-variable-2,.cm-s-default .cm-variable-3,.cm-s-default .cm-type{color:#f2c27b}
+  .cm-s-default .cm-string,.cm-s-default .cm-string-2{color:#a5d6a7}.cm-s-default .cm-number{color:#f78c6c}.cm-s-default .cm-comment{color:#8f9d97;font-style:italic}
+  .cm-s-default .cm-builtin{color:#89ddff}.cm-s-default .cm-operator{color:#89ddff}.cm-s-default .cm-property{color:#e6e4dc}.cm-s-default .cm-atom{color:#f78c6c}.cm-s-default .cm-meta,.cm-s-default .cm-qualifier{color:#c3b5a0}.cm-s-default .cm-tag{color:#a5d6a7}.cm-s-default .cm-attribute{color:#82aaff}.cm-s-default .cm-variable{color:#e6e4dc}.cm-s-default .cm-error{color:#ff8a80}
 }
 
 /* ---- tables, usage, misc ---- */
@@ -187,3 +188,15 @@ a.btn{text-decoration:none;display:inline-block}
 @keyframes mic-pulse{50%{opacity:.6}}
 @media (prefers-reduced-motion:reduce){#tutorMic.on{animation:none}}
 [hidden]{display:none!important}
+
+/* Settings you change in the app, and the Get started guide (static/js/setup.js) */
+.save-status.bad,.bad-text{color:var(--bad)}
+.option-row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:10px 0}
+.option-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);align-self:center}
+.start-card{border-color:var(--accent)}
+.start-steps{list-style:none;padding:0;margin:10px 0 14px}
+.start-steps li{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.start-steps .check{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;margin-top:2px}
+.start-steps li.done .check{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.start-steps li.done strong{color:var(--muted);font-weight:500}
+#menuBtn{min-width:44px;min-height:40px}

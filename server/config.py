@@ -9,12 +9,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+ENV_FILE = Path(os.environ.get("FDE_ENV_FILE") or ROOT / ".env")  # tests use a temporary file
+load_dotenv(ENV_FILE)
 
 CONTENT_DIR = ROOT / "content"
 STATIC_DIR = ROOT / "static"
 DATA_DIR = Path(os.environ.get("FDE_DATA_DIR") or ROOT / "data")  # tests use a temporary folder
-PROFILE_FILE = ROOT / "learner_profile.md"
+PROFILE_FILE = Path(os.environ.get("FDE_PROFILE_FILE") or ROOT / "learner_profile.md")
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 

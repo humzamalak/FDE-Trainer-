@@ -6,6 +6,15 @@ import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 import { voiceCard } from "../voice.js";
 import { clickyCard } from "../clicky.js";
+import { aiCard, optionsCard, profileCard, showGuideAgain } from "../setup.js";
+
+// "tutor:review (local)" -> "Grading (local model)": the usage file keeps short internal names.
+const USAGE_NAMES = { "tutor:tutor": "Tutor", "tutor:review": "Grading", generate: "New exercises", bench: "Benchmark" };
+function usageName(key) {
+  const [, name, where] = key.match(/^(.*?)(?: \((local|subscription)\))?$/) || [null, key, ""];
+  const label = USAGE_NAMES[name] || (name.startsWith("tutor:") ? `Mock interview (${name.slice(6).replace(/-/g, " ")})` : name);
+  return where ? `${label} (${where === "local" ? "local model" : "subscription"})` : label;
+}
 
 export async function renderSettings() {
   state.lesson = null; renderSidebar();
@@ -23,18 +32,11 @@ export async function renderSettings() {
     usageCard.append(
       el("p", { class: "stat" }, `$${u.cost.toFixed(2)}`, el("span", { class: "muted small" }, u.budget > 0 ? ` of $${u.budget.toFixed(2)} budget` : " (no budget set)")),
       u.budget > 0 ? el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, (u.cost / u.budget) * 100)}%` })) : "",
-      el("p", { class: "muted small" }, `${u.calls} API calls in ${u.month}. These are estimates from token counts and the prices in .env. Change MONTHLY_BUDGET_USD in .env to change the limit.`),
-      rows.length ? el("table", { class: "result-table" }, el("tbody", {}, rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, `$${v.toFixed(4)}`))))) : "");
-    const LABELS = { tutor: "Tutor, hints and explanations", grading: "Grading written answers", mock: "Mock interviews", generate: "New exercises" };
-    const detail = (f) => (f.backend === "local" ? u.ai.local_model || "no model set" : f.backend === "api" ? u.ai.api_model : "your Claude Code login");
-    inner.append(el("div", { class: "card" }, el("h2", {}, "Which AI answers"),
-      el("table", { class: "result-table" },
-        el("thead", {}, el("tr", {}, ["Feature", "Runs on", "Model", "Status"].map((h) => el("th", {}, h)))),
-        el("tbody", {}, Object.entries(u.ai.features).map(([key, f]) => el("tr", {},
-          el("td", {}, LABELS[key] || key), el("td", {}, f.name), el("td", {}, detail(f)), el("td", {}, f.problem || "Ready"))))),
-      el("p", { class: "muted small" }, "Change these in the .env file (AI_BACKEND, or AI_BACKEND_TUTOR / _GRADING / _MOCK / _GENERATE), then restart the app. Local models and the Claude subscription cost nothing per call, so they show as $0.")));
+      el("p", { class: "muted small" }, `${u.calls} API calls in ${u.month}. These are estimates from token counts. Change the limit under Options on this page.`),
+      rows.length ? el("table", { class: "result-table" }, el("tbody", {}, rows.map(([k, v]) => el("tr", {}, el("td", {}, usageName(k)), el("td", {}, `$${v.toFixed(4)}`))))) : "");
   } catch (e) { usageCard.append(el("p", { class: "muted" }, e.message)); }
 
+  inner.append(await aiCard(), await optionsCard(), await profileCard());
   inner.append(await voiceCard());
   inner.append(await clickyCard());
 
@@ -78,6 +80,7 @@ export async function renderSettings() {
   const resetStatus = el("p", { class: "muted small", role: "status" });
   inner.append(el("div", { class: "card" }, el("h2", {}, "Start again"),
     el("p", { class: "muted small" }, `Progress is saved in data/progress.json and in this browser${readLocalProgress() ? "" : " (browser copy: none)"}.`),
-    el("div", { class: "toolbar" }, el("button", { class: "btn", onclick: () => (confirmBox.style.display = "") }, "Reset progress…")),
+    el("div", { class: "toolbar" }, el("button", { class: "btn", onclick: () => (confirmBox.style.display = "") }, "Reset progress…"),
+      el("button", { class: "btn", onclick: (e) => { showGuideAgain(); e.target.textContent = "The guide is on the dashboard again"; } }, "Show the Get started guide again")),
     confirmBox, resetStatus));
 }

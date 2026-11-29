@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import clicky, config, llm, usage, voice
+from server import clicky, config, llm, settings, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -77,6 +77,29 @@ def health() -> dict:
 @app.get("/api/usage")
 def get_usage() -> dict:
     return {**usage.this_month(), "ai": llm.status()}
+
+
+# ---------- settings you can change in the app (server/settings.py) ----------
+
+
+class SettingsChange(BaseModel):
+    changes: dict[str, str | int | float] = {}
+    profile: str | None = None
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    return settings.read()
+
+
+@app.post("/api/settings")
+def save_settings(req: SettingsChange) -> dict:
+    """Saved to .env and used at once. Returns the new settings, or what was wrong (and then saves nothing)."""
+    with _lock:
+        problems = settings.save(req.changes) if req.changes else {}
+        if not problems and req.profile is not None:
+            settings.save_profile(req.profile)
+    return {"problems": problems, **settings.read()}
 
 
 # ---------- content ----------
