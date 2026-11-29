@@ -4,7 +4,7 @@
 
 ```
 fde-trainer/
-├── start.cmd                    Windows: double-click to start (calls run.ps1)
+├── start.cmd / start.command    Windows / Mac: double-click to start (calls run.ps1 / run.sh)
 ├── run.ps1 / run.sh             Start scripts: venv, reinstall when requirements change, wait for /api/health
 ├── requirements.txt             Runtime packages, pinned
 ├── requirements-dev.txt         Test, lint and type-check tools
@@ -39,6 +39,8 @@ fde-trainer/
 │   └── vendor/       Bundled libraries + MANIFEST.sha256
 ├── content/          All training material (Markdown), one folder per track
 ├── scripts/
+│   ├── local_setup.py      Looks at this computer (graphics card or Apple Silicon memory) and picks local models to test
+│   ├── bench_local.py      Measures local models on this computer and saves the best one
 │   ├── snapshot_ids.py     Records every block ID (tests fail if one disappears)
 │   └── vendor_manifest.py  Records the hashes of the bundled libraries
 ├── tests/            pytest: content, API, progress, tutor, generator, vendor; e2e/ in a real browser

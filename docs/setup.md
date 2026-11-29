@@ -100,7 +100,22 @@ cp learner_profile.example.md learner_profile.md   # optional
 ./run.sh
 ```
 
-Open http://127.0.0.1:8765.
+Open http://127.0.0.1:8765. On a Mac you can also double-click `start.command` in Finder (the first time: right-click it and choose **Open**).
+
+### An Apple Silicon Mac with a local model (for example an M4 Pro)
+
+A Mac shares its memory between macOS and the model, so a model can use a little over half of it. On a 36 GB M4 Pro that is a model of up to about 20 GB: much larger and better than a 10 GB graphics card can run.
+
+```bash
+brew install ollama node        # or install both from ollama.com and nodejs.org
+open -a Ollama                  # start Ollama
+.venv/bin/python scripts/local_setup.py          # shows what your Mac can run
+.venv/bin/python scripts/local_setup.py --run    # downloads the candidates, tests them, saves the best to .env
+```
+
+For 36 GB the script tests `qwen3.8:27b-mlx` and `gemma4:26b-mlx` (18 GB each) and `gemma4:12b-mlx` (7.7 GB, the fast one). These are MLX builds, which run faster on Apple Silicon. The three downloads are about 44 GB together; remove the ones that lose with `ollama rm`. Then set `AI_BACKEND=local` in `.env` and start the app. A model that passes the grading test can also take grading and mock interviews: leave out `AI_BACKEND_GRADING` and `AI_BACKEND_MOCK`.
+
+For voice on a Mac: `.venv/bin/pip install -r requirements-voice.txt`. Replies are read with the macOS voices (System Settings → Accessibility → Spoken Content, to add better ones).
 
 ## Manual setup (without the run script)
 
@@ -144,10 +159,11 @@ LOCAL_MODEL=qwen3.5:9b
    ```powershell
    .\.venv\Scripts\python.exe scripts\bench_local.py qwen3.5:9b gemma4:12b lfm2.5:8b --write
    ```
+   Not sure which models fit? `python scripts/local_setup.py` looks at your graphics card or Mac and lists candidates; with `--run` it also does steps 2 and 3.
    It measures speed, how much of the model is on the GPU, whether generated exercises really work, whether it follows the pointing format, and whether it grades prepared answers sensibly. `--write` saves the winner as `LOCAL_MODEL` in `.env`. The benchmark needs [Node.js](https://nodejs.org) to check exercises in the bundled Python sandbox.
 4. Set `AI_BACKEND=local` (or one feature) in `.env` and restart the app.
 
-On an Apple Silicon Mac, use the `-mlx` version of a model when there is one (for example `gemma4:12b-mlx`), and choose by memory: about 8 GB of model for a 24 GB Mac, about 18 GB for a 48 GB Mac.
+On an Apple Silicon Mac, see [the Mac section](#an-apple-silicon-mac-with-a-local-model-for-example-an-m4-pro): the script picks the `-mlx` builds and the right size for your memory.
 
 ### Claude subscription (Claude Code)
 

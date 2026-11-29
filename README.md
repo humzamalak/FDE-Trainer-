@@ -20,7 +20,7 @@ A local, self-contained learning app that takes you from **"I cannot code"** to 
 4. For the AI features, put your key in `.env` (`ANTHROPIC_API_KEY=sk-ant-...`, from https://console.anthropic.com/), close the terminal window and double-click `start.cmd` again.
 5. Study at **http://127.0.0.1:8765**. Start with **0. Start here → How to use this app**, then take the **placement test** and set your **study plan** on the dashboard.
 
-macOS / Linux: `./run.sh`. Details, manual setup and settings: [docs/setup.md](docs/setup.md).
+macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To run the AI on your own graphics card or Apple Silicon Mac at no cost, see "Choose where the AI runs" in the setup guide. Details, manual setup and settings: [docs/setup.md](docs/setup.md).
 
 ## Documentation
 
