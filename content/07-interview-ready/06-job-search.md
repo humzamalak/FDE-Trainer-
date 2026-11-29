@@ -89,6 +89,10 @@ Write a referral or hiring-manager message (under 100 words) for a real FDE role
 - Shows real knowledge of the company or team
 - One clear, small ask
 - Under 100 words, friendly and professional
+--- model ---
+An example with made-up details. Use a real person, real evidence and a real reason.
+
+"Hi Dana, I read your post about the hospital deployment, and the part about permission checks at search time. I built the same pattern in a project of mine: a document assistant with access filters and an eval set (github.com/example/governed-rag). Before that I supported 300 researchers on restricted data for three years. I plan to apply for the Forward Deployed Engineer role in your team. Could I ask you two questions about the work, by message or in a 15-minute call? Thanks, Alex"
 :::
 
 :::quiz

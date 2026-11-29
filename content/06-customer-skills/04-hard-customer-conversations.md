@@ -62,6 +62,27 @@ Your RAG assistant at a customer gave wrong answers for 2 days because a documen
 - Prevention: monitoring/alerting on the sync job, a freshness check, a test
 - A specific next step and time, and an offer to talk
 - Calm, short sentences, no jargon
+--- model ---
+**Subject: Policy assistant gave out-of-date answers on 3 and 4 June: what happened and what to do**
+
+Dear Priya,
+
+On 3 and 4 June the policy assistant answered from out-of-date documents. About 200 staff used it in that time. This was our failure, and I am sorry.
+
+**What happened.** The nightly job that copies new documents into the assistant stopped on 2 June. It did not raise an alarm, so we did not see it. Answers about documents that changed after 2 June were out of date.
+
+**What is fixed.** The job ran again at 09:40 today. All documents are current. I checked 30 questions by hand.
+
+**What we do not know yet.** Which questions touched a changed document. We are checking the logs and will send you the list by 5 pm tomorrow.
+
+**What staff should do.** If someone used an answer on 3 or 4 June for a decision, they should ask the question again.
+
+**Prevention.** From today an alarm goes to our on-call engineer if the job fails or does not run. Each answer now shows the date of its source documents.
+
+Can we talk for 15 minutes tomorrow at 10? I will also call you when the list is ready.
+
+Regards,
+Alex
 :::
 
 :::written Scope creep in week 3
@@ -71,6 +92,14 @@ Two weeks into a 6-week pilot, the customer asks you to also connect their HR sy
 - Explains the impact on the agreed plan (time, risk, data sensitivity of HR data)
 - Offers 2–3 options with trade-offs (add to phase 2, swap with something, extend the pilot)
 - Lets the customer choose, and commits to writing it down
+--- model ---
+"I can see why that is useful. Before we decide: what problem would the HR connection solve? Is it for questions about leave and policies?
+
+Here is my concern. We agreed 6 weeks to show that the assistant answers IT questions well. We are on plan for that. HR data is more sensitive: it needs a new review with your data protection officer and new access rules. If we add it now, I think we put the week-6 result at risk.
+
+I see three options. One: we finish the pilot as planned, and HR is the first item of phase 2. I can start the data protection review now, so that we lose no time. Two: we swap. We drop the ticket-system integration and do HR in its place. Three: we extend the pilot by about 3 weeks and do both.
+
+I recommend option one. But it is your decision. Which fits your goals best? I will send what we decide in writing today."
 :::
 
 :::cards Hard conversations

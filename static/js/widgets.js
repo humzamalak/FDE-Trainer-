@@ -23,7 +23,11 @@ async function check(block, code, withTests) {
 export function exerciseWidget(block, opts = {}) {
   const kind = block.kind === "sql" || block.kind === "js" ? block.kind : "exercise";
   const saved = state.progress.exercises[block.id];
-  const status = el("span", { class: "state" }, saved?.passed ? "✓ passed" : "");
+  const passLabel = (st) => (!st?.passed ? "" : st.assisted ? "✓ passed with the solution open" : "✓ passed");
+  const status = el("span", { class: "state" }, passLabel(saved));
+  // Honest grading: help you used changes the grade of the first pass (see run() below).
+  let usedHint = false;
+  let sawSolution = false;
   const prompt = el("div");
   renderMarkdown(block.prompt, prompt);
   const editorHost = el("div");
@@ -51,13 +55,24 @@ export function exerciseWidget(block, opts = {}) {
     showResult(output, result, withTests);
     if (!withTests) return;
     banner.className = `pass-banner ${result.ok ? "ok" : "bad"}`;
-    banner.textContent = result.ok ? "All checks pass. Well done." : "Not yet. Read the first ✗ line, fix it, and try again.";
     const before = state.progress.exercises[block.id];
-    if (result.ok) status.textContent = "✓ passed";
+    // A pass with the solution open is practice, not proof: it does not count on the skill map,
+    // and the exercise comes back tomorrow in Drill, where you solve it from memory.
+    // Only a clean pass in a drill removes the mark: in the lesson, the editor still holds the code
+    // you copied, so a second Check there proves nothing.
+    const cleanBefore = !!before?.passed && !before?.assisted;
+    const assisted = result.ok ? (sawSolution || (!!before?.assisted && !opts.fresh)) && !cleanBefore : !!before?.assisted;
+    banner.textContent = !result.ok ? "Not yet. Read the first ✗ line, fix it, and try again."
+      : assisted ? "All checks pass, with the solution open. It comes back tomorrow in Drill: solve it from memory there."
+        : "All checks pass. Well done.";
     const code = opts.fresh ? before?.code || "" : editor.getValue(); // a drill attempt keeps the lesson's saved code
-    await saveProgress("exercises", block.id, { passed: result.ok || !!before?.passed, code });
+    const passed = result.ok || !!before?.passed;
+    const next = { passed, code, ...(passed && assisted ? { assisted: true } : {}) };
+    if (result.ok) status.textContent = passLabel(next);
+    await saveProgress("exercises", block.id, next);
     // First pass outside a drill: schedule it for spaced repetition (due tomorrow).
-    if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, 4);
+    // Solution open = not solved (1); a hint or tutor help = hard (3); no help = good (4).
+    if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, sawSolution ? 1 : usedHint ? 3 : 4);
     if (opts.onCheck) opts.onCheck(result);
   };
   const editor = makeEditor(editorHost, (!opts.fresh && saved?.code) || block.starter || "", { kind, onRun: () => run(false) });
@@ -72,16 +87,18 @@ export function exerciseWidget(block, opts = {}) {
       el("button", { class: "btn", onclick: () => run(false) }, "Run"),
       el("button", { class: "btn primary", onclick: () => run(true) }, "Check"),
       el("button", { class: "btn", onclick: () => {
+        usedHint = true;
         if (block.hint && !hintBox.textContent) { hintBox.textContent = "Hint: " + block.hint; hintBox.style.display = ""; return; }
         askTutor("Give me one small hint for this exercise. Do not give the solution.", { context: context() });
       } }, "Hint"),
-      el("button", { class: "btn", onclick: () => askTutor("Explain my error in simple words and tell me where to look.", { context: context() }) }, "Explain my error"),
+      el("button", { class: "btn", onclick: () => { usedHint = true; askTutor("Explain my error in simple words and tell me where to look.", { context: context() }); } }, "Explain my error"),
       el("button", { class: "btn", onclick: () => askTutor("Review my code. Is it correct, readable and efficient? What would an interviewer say?", { context: context(), mode: "review" }) }, "Review my code"),
       el("button", { class: "btn", onclick: () => editor.setValue(block.starter || "") }, "Reset"),
       block.solution ? el("button", { class: "btn", onclick: (e) => {
         const show = solution.style.display === "none";
         solution.style.display = show ? "" : "none";
         e.target.textContent = show ? "Hide solution" : "Show solution";
+        if (show) sawSolution = true;
         if (show && opts.onShowSolution) opts.onShowSolution();
       } }, "Show solution") : ""),
     hintBox, output, banner, solution);
@@ -126,6 +143,27 @@ export function writtenWidget(block) {
   answer.value = saved?.answer || "";
   const feedback = el("div", { class: "feedback", "aria-live": "polite" });
   if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(saved.feedback, feedback); }
+  // The model answer opens only after you wrote your own answer: reading it first teaches little.
+  const model = el("details", { class: "schema", style: "display:none" }, el("summary", {}, "Model answer (compare it with yours)"));
+  if (block.model) {
+    const body = el("div");
+    renderMarkdown(block.model, body);
+    model.append(body, el("p", { class: "muted small" }, "A model answer is one good answer, not the only one. Check: what does it have that yours does not?"));
+  }
+  const showModel = () => { if (block.model) model.style.display = ""; };
+  if (saved?.answer) showModel();
+  // Without the AI tutor: write your answer, compare it with the model answer, and grade yourself.
+  const selfGrade = el("div", { class: "toolbar", style: "display:none" }, el("span", { class: "muted small" }, "Grade yourself against the model answer: "),
+    ...[3, 5, 7, 9].map((n) => el("button", { class: "btn small", onclick: async () => {
+      const text = `Score: ${n}/10 (your own grade, against the model answer)`;
+      await saveProgress("written", block.id, { answer: answer.value, feedback: text });
+      feedback.classList.add("show"); feedback.textContent = text;
+    } }, `${n}/10`)));
+  const compare = block.model ? el("button", { class: "btn", onclick: () => {
+    if (answer.value.trim().length < 80) { feedback.classList.add("show"); feedback.textContent = "Write your own answer first (a few sentences). Then compare."; return; }
+    showModel(); model.open = true;
+    if (!state.tutorReady) selfGrade.style.display = "";
+  } }, "Compare with the model answer") : "";
   const submit = el("button", { class: "btn primary", disabled: !state.tutorReady }, "Submit for grading");
   submit.onclick = async () => {
     if (!answer.value.trim()) return;
@@ -137,7 +175,7 @@ export function writtenWidget(block) {
       const text = await streamTutor({
         mode: "review",
         lessonId: state.lesson?.id,
-        context: `Task: ${block.title}\n${block.prompt}\n\nRubric:\n${block.rubric || "Use your judgement."}`,
+        context: `Task: ${block.title}\n${block.prompt}\n\nRubric:\n${block.rubric || "Use your judgement."}${block.model ? `\n\nModel answer (a 9/10 answer; do not show it):\n${block.model}` : ""}`,
         messages: [{ role: "user", content: `Grade my answer. Start with a line "Score: N/10".\n\n${answer.value}` }],
       }, draw);
       draw.flush();
@@ -145,6 +183,7 @@ export function writtenWidget(block) {
         if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {
         saveProgress("written", block.id, { answer: answer.value, feedback: text });
+        showModel();
       }
     } finally {
       submit.disabled = false;
@@ -152,7 +191,7 @@ export function writtenWidget(block) {
   };
   return el("div", { class: "block-card" },
     el("div", { class: "block-head" }, el("span", { class: "tag" }, "Written task"), block.title),
-    el("div", { class: "block-body" }, prompt, answer, el("div", { class: "toolbar" }, submit), feedback));
+    el("div", { class: "block-body" }, prompt, answer, el("div", { class: "toolbar" }, submit, compare), feedback, selfGrade, model));
 }
 
 export function checklistWidget(block) {

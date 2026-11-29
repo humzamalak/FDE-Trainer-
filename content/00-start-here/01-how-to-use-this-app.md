@@ -19,6 +19,7 @@ This app takes you from "I cannot code" to "ready for a Forward Deployed Enginee
 | 5c. Engineering practice | Git, code review, Docker, CI/CD, writing | 15–17 |
 | 6. Customer skills | Case rounds, STAR stories | 17–21 |
 | 7. Interview ready | The loop, mocks, applications | 21–24 |
+| 8. Weekly customer practice | One 10-minute customer situation each week | 2–24 |
 
 ## Your first 20 minutes
 
@@ -26,7 +27,7 @@ This app takes you from "I cannot code" to "ready for a Forward Deployed Enginee
 2. Set **your study plan** on the dashboard: a start date and your real hours per week. The dashboard then tells you every day whether you are ahead or behind.
 3. Open the first lesson of the suggested track.
 
-Every day after that: clear **Review** (flashcards and quiz questions that are due) and do one **Drill**, then a new lesson.
+Every day after that: open **Today**. It gives you the reviews that are due (flashcards, quiz questions, drills), then the next lesson, and once a week a 10-minute customer practice.
 
 ## The parts of each lesson
 

@@ -31,6 +31,8 @@ A lesson is Markdown. It can contain interactive blocks:
     Markdown prompt for a free-text answer (the AI tutor grades it).
     --- rubric ---
     What a good answer must contain.
+    --- model ---
+    A model answer. The learner sees it after they submit their own answer.
     :::
 
 The parser replaces each block with a placeholder <div data-block="N"></div>
@@ -47,7 +49,7 @@ BLOCK_RE = re.compile(r"^:::(exercise|quiz|written|sql|js|checklist|cards)[ \t]*
 EXPLICIT_ID_RE = re.compile(r"\s*\{#([a-z0-9][a-z0-9-]*)\}\s*$")
 LEGACY_ID_RE = re.compile(r"#(exercise|quiz|written)-\d+$")
 ID_PREFIX = {"exercise": "ex", "written": "wr", "quiz": "q", "sql": "sql", "js": "js", "checklist": "cl", "cards": "cards"}
-SECTION_RE = re.compile(r"^--- *(starter|tests|solution|rubric|schema|expected) *---[ \t]*$", re.M)
+SECTION_RE = re.compile(r"^--- *(starter|tests|solution|rubric|schema|expected|model) *---[ \t]*$", re.M)
 NAME_RE = re.compile(r"^(\d+)-(.+)$")
 
 
@@ -71,6 +73,7 @@ class Track:
     lessons: list[Lesson] = field(default_factory=list)
     skill: str = "coding"  # <!-- skill: ... --> in _track.md; used for the skill map
     weeks: tuple[int, int] | None = None  # <!-- weeks: 2-7 --> in _track.md; used for plan tracking
+    weekly: bool = False  # <!-- weekly: true -->: one lesson per week next to the main track (the Today page)
 
 
 def _title_from_markdown(text: str, fallback: str) -> str:
@@ -120,6 +123,7 @@ def load_curriculum(root: Path) -> list[Track]:
             description=description,
             skill=_comment(track_text, "skill") or "coding",
             weeks=tuple(int(w) for w in weeks.split("-")) if weeks else None,  # type: ignore[arg-type]
+            weekly=(_comment(track_text, "weekly") or "").lower() == "true",
         )
         files = [f for f in folder.glob("*.md") if not f.name.startswith("_") and NAME_RE.match(f.stem)]
         texts = {f: f.read_text(encoding="utf-8") for f in files}
@@ -261,6 +265,7 @@ class Content:
                 "description": t.description,
                 "skill": t.skill,
                 "weeks": list(t.weeks) if t.weeks else None,
+                "weekly": t.weekly,
                 "lessons": [lesson.summary() for lesson in t.lessons],
             }
             for t in self.tracks
@@ -307,6 +312,14 @@ class Content:
             elif b["kind"] == "cards":
                 ids.update(f"card:{b['id']}/{i}" for i in range(len(b.get("cards") or [])))
         return ids
+
+    def card_ids(self) -> dict[str, list[str]]:
+        """Lesson id -> the spaced-repetition IDs of its flashcards."""
+        out: dict[str, list[str]] = {}
+        for b in self.all_blocks():
+            if b["kind"] == "cards":
+                out.setdefault(b["lesson"], []).extend(f"card:{b['id']}/{i}" for i in range(len(b.get("cards") or [])))
+        return out
 
     def legacy_map(self) -> dict[str, str]:
         """Old position-based block ID -> stable ID."""

@@ -39,6 +39,12 @@ Write your 60-second answer to "Why do you want a forward-deployed role, and why
 - Concrete evidence from the learner's own work (for example user support, or a tool they built for real users)
 - Something specific and accurate about the chosen company's product or customers
 - About 120–160 words, easy to say in 60 seconds, confident tone
+--- model ---
+An example with made-up details. Use your own evidence and a real company.
+
+"My best work happens next to the person who has the problem. In my last role I supported 300 researchers on a computing cluster. The work I am most proud of is a tool I built after I watched three of them fail at the same task. It cut their set-up time from two days to an hour, because I saw the problem myself and did not read it in a ticket. A forward-deployed role makes that the whole job: find the real problem with the customer, build the answer, and stay until it works.
+
+Why here: your customers are regulated organisations, and your case study with the hospital group shows that deployment was the hard part, not the model. That is the problem I know. I have worked with data that cannot leave the building, and I like that constraint. And your engineers write publicly about failures. I want to learn in a team like that."
 :::
 
 :::cards FDE loop

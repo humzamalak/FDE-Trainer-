@@ -53,6 +53,14 @@ The customer's CTO says: "We want to fine-tune an LLM on our 10 years of support
 - Explains that knowledge which changes (products, prices, policies) is better served by RAG over current docs and resolved tickets, and that old tickets contain outdated and personal data
 - Recommends a prompt + RAG baseline with an eval set first, and fine-tuning only if a measured behaviour gap remains and volume justifies it
 - Mentions data protection (personal data in tickets) and the cost of maintaining a fine-tuned model
+--- model ---
+Thanks, that is a useful data set. Can I check the goal first? Do you want to draft replies for agents, answer customers directly, or sort tickets? And how will you measure success: time to resolve, or fewer tickets?
+
+For product knowledge I recommend that we do not start with fine-tuning. Products, prices and policies change, and a fine-tuned model keeps the old facts until you train it again. Ten years of tickets also contain old answers and personal data. Retrieval over your current documentation and your resolved tickets from the last year gives current answers with sources.
+
+My proposal: a baseline with a good prompt and retrieval, measured on 200 real tickets with known good answers. If we then see a clear gap in behaviour, for example tone or format, and the volume justifies the cost of keeping a custom model, we fine-tune for that gap.
+
+We need to remove personal data from the tickets in both cases. Does this fit your goal?
 :::
 
 :::cards Prompting, RAG, fine-tuning

@@ -128,4 +128,6 @@ A hospital trust's clinical coding team (12 people) spends about 8 minutes per d
 - States assumptions (loaded cost, adoption) and that the value depends on what staff do with the time (backlog, fewer agency staff, coding accuracy)
 - Mentions risks or quality (coding accuracy, audit, human review)
 - Plain language, no jargon, five sentences
+--- model ---
+The tool saves 3 minutes on each of 60,000 discharge summaries, which is 3,000 hours a year, worth about £96,000 at £32 per hour. It costs £40,000 to deploy and £1,500 a month to run, so the net gain is about £6,500 a month and the tool pays for itself in about 6 months. These numbers assume that all 12 coders use it and that the saved time goes to useful work, for example the coding backlog or less agency cover. The main risk is coding accuracy, so a coder still confirms every code and we audit a sample each month. I recommend a 3-month pilot with 4 coders to confirm the 3 minutes before the full rollout.
 :::

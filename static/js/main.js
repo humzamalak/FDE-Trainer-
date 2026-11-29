@@ -17,6 +17,7 @@ import { renderPlacement } from "./pages/placement.js";
 import { renderPlayground } from "./pages/playground.js";
 import { renderReview } from "./pages/review.js";
 import { renderSettings } from "./pages/settings.js";
+import { renderToday } from "./pages/today.js";
 
 async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
@@ -24,6 +25,7 @@ async function route() {
   try {
     if (hash.startsWith("lesson/")) await renderLesson(decodeURIComponent(hash.slice(7)));
     else if (hash === "playground") renderPlayground();
+    else if (hash === "today") await renderToday();
     else if (hash === "review") await renderReview();
     else if (hash === "drill") await renderDrill();
     else if (hash === "drill/due") await renderDrill("due");

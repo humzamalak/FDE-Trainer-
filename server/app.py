@@ -11,7 +11,7 @@ import mimetypes
 import re
 import secrets
 import threading
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -21,11 +21,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import clicky, config, llm, settings, usage, voice
+from server import clicky, config, llm, scenarios, settings, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
-from server.stats import SKILL_NAMES, compute_stats, review_items
+from server.stats import SKILL_NAMES, compute_stats, mock_gaps, review_items
 from server.tutor import MODES, stream_reply
 
 mimetypes.add_type("application/wasm", ".wasm")  # Pyodide loads faster with the right type
@@ -159,6 +159,8 @@ def read_progress() -> dict:
     """Load progress, fill in new sections, and migrate old block IDs (saved back once)."""
     data = progress_mod.normalise(read_json(PROGRESS_FILE, {}))
     data, changed = progress_mod.migrate(data, CONTENT.legacy_map())
+    # Every flashcard of a completed lesson is scheduled, also the ones the learner did not rate.
+    changed |= progress_mod.schedule_cards(data, CONTENT.card_ids(), date.today())
     if changed:
         save_progress(data)
     return data
@@ -276,7 +278,46 @@ def stats() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-    return compute_stats(live_srs(data), CONTENT, date.today())
+        mocks = list(read_json(MOCKS_FILE, {}).values())
+    return compute_stats(live_srs(data), CONTENT, date.today(), mocks)
+
+
+@app.get("/api/today")
+def today_session() -> dict:
+    """One page for the daily session: due reviews first (cut to the daily cap), then the next
+    lesson, then the weekly customer practice, then the open gaps from mock interviews."""
+    CONTENT.reload()
+    today = date.today()
+    with _lock:
+        data = live_srs(read_progress())
+        mocks = list(read_json(MOCKS_FILE, {}).values())
+    queue = progress_mod.daily_queue(data, today)
+    wanted = set(queue["concepts"])
+    items = review_items({**data, "srs": {k: v for k, v in data["srs"].items() if k in wanted}}, CONTENT, today)
+    order = {key: i for i, key in enumerate(queue["concepts"])}
+    concepts = sorted(
+        [{"type": "card", **c} for c in items["due_cards"]] + [{"type": "quiz", **q} for q in items["due_quizzes"]],
+        key=lambda item: order.get(item["key"], 0),
+    )
+    done = data.get("lessons") or {}
+    week_ago = today - timedelta(days=6)
+    weekly = None
+    for track in CONTENT.tracks:
+        if not track.weekly:
+            continue
+        dates = [progress_mod.done_date(done[lesson.id]) for lesson in track.lessons if done.get(lesson.id)]
+        recent = any(d is not None and d >= week_ago for d in dates)
+        nxt = next((lesson for lesson in track.lessons if not done.get(lesson.id)), None)
+        if nxt:
+            weekly = {**nxt.summary(), "track_title": track.title, "done_this_week": recent}
+        break
+    return {
+        "queue": {k: v for k, v in queue.items() if k != "concepts"},
+        "concepts": concepts,
+        "weekly": weekly,
+        "gaps": mock_gaps(mocks, data),
+        "seconds_today": ((data.get("time") or {}).get("days") or {}).get(today.isoformat(), 0),
+    }
 
 
 @app.get("/api/placement")
@@ -311,7 +352,8 @@ def review() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-    return review_items(live_srs(data), CONTENT, date.today())
+        mocks = list(read_json(MOCKS_FILE, {}).values())
+    return {**review_items(live_srs(data), CONTENT, date.today()), "gaps": mock_gaps(mocks, data)}
 
 
 # ---------- saved tutor chats (data/chats.json) ----------
@@ -442,6 +484,9 @@ def verdict_of(messages: list[dict]) -> str | None:
     for m in reversed(messages):
         if m.get("role") == "assistant":
             text = str(m.get("content", ""))
+            line = scenarios.VERDICT_LINE_RE.findall(text)  # the fixed format: "Verdict: lean hire"
+            if line:
+                return line[-1].lower()
             found = VERDICT_RE.findall(text)
             if found:
                 return found[-1].lower()  # the final verdict, not a "to reach a hire..." earlier on
@@ -455,6 +500,19 @@ class MockSave(BaseModel):
     mode: str
     started: str
     messages: list[dict]
+    scenario_id: str | None = None
+
+
+@app.get("/api/mocks/scenario")
+def mock_scenario(mode: str) -> dict:
+    """The scenario for the next mock of this type: the one you did least recently.
+    Only its id, title and level go to the page; the hidden facts and the rubric stay on the server."""
+    with _lock:
+        mocks = list(read_json(MOCKS_FILE, {}).values())
+    scenario = scenarios.pick(mode, mocks)
+    if scenario is None:
+        return {"scenario": None}
+    return {"scenario": {k: scenario.get(k) for k in ("id", "title", "level")}, "total": len(scenarios.load().get(mode, []))}
 
 
 @app.put("/api/mocks/{mock_id}")
@@ -472,6 +530,8 @@ def save_mock(mock_id: str, body: MockSave) -> dict:
             "started": body.started,
             "messages": messages,
             "verdict": verdict_of(messages),
+            "scenario_id": body.scenario_id if scenarios.get(body.mode, body.scenario_id) else None,
+            "gaps": scenarios.gaps_of(messages),
         }
         write_json(MOCKS_FILE, mocks)
     return {"saved": mock_id, "verdict": mocks[mock_id]["verdict"]}
@@ -577,13 +637,14 @@ class TutorRequest(BaseModel):
     context: str | None = None
     targets: list[dict] | None = None  # parts of the page the tutor may point at
     spoken: bool = False  # the question came by microphone: answer for the ear
+    scenario_id: str | None = None  # a mock interview from the scenario bank (content/scenarios.json)
 
 
 @app.post("/api/tutor")
 def tutor(req: TutorRequest) -> StreamingResponse:
     lesson_data = CONTENT.lesson(req.lesson_id) if req.lesson_id else None
     return StreamingResponse(
-        stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets, req.spoken),
+        stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets, req.spoken, req.scenario_id),
         media_type="text/plain; charset=utf-8",
     )
 

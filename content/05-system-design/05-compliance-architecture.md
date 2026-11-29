@@ -119,6 +119,20 @@ An NHS trust wants an assistant that drafts discharge letters from clinical note
 - A clinician reviews and signs every letter (human oversight); model and prompt versions recorded
 - DPIA before go-live, DSPT alignment, incident response and breach notification process
 - Mentions evals for safety (hallucinated medications or doses) and a pilot
+--- model ---
+**Data.** Clinical notes are special category health data. The assistant reads only the notes of the current admission that the letter needs, not the full record.
+
+**Data flow.** The clinician opens a patient in the record system and clicks "draft letter". The service fetches the notes, sends them to the model, and returns a draft into the record system. Nothing is copied to other systems.
+
+**Where the model runs.** In the trust's own cloud tenancy in the UK, or with a UK-region provider under a processor contract: no training on the data, no retention, sub-processors listed. Reason: the data must stay under the trust's control and UK law.
+
+**Access.** Sign-in through the trust's single sign-on, with role-based access. The service checks in the record system that this clinician may see this patient before it fetches anything.
+
+**Logging.** Who asked for a draft, for which patient, when, which model and prompt version, and who approved the final letter. Prompts and outputs are patient data: they are stored in the tenancy, protected, and kept for the period in the records policy.
+
+**Human oversight.** A clinician reads, corrects and signs every letter. No letter is sent without a signature. The draft is marked as a draft.
+
+**Governance.** A DPIA before go-live, agreed with the data protection officer. Alignment with the DSPT. A clinical safety case with a hazard log, for example a wrong medication in a draft. An incident process: who is told, and how the feature is switched off. A pilot on one ward, with a sample of letters checked each week.
 :::
 
 :::quiz

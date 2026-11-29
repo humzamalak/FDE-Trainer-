@@ -77,6 +77,40 @@ On your machine: `pip install mcp`. Build an MCP server with 2 tools that are us
 - Explains how it is registered in the client config
 - Shows an example conversation using the tools
 - Mentions what would change for a remote/production server (auth, logging, least privilege)
+--- model ---
+An example. Your tools will differ.
+
+```py
+import csv, json
+from mcp.server.fastmcp import FastMCP
+
+mcp = FastMCP("cluster-helper")
+
+@mcp.tool()
+def queue_status(partition: str) -> dict:
+    '''Jobs running and waiting in one partition of the cluster. Read-only.'''
+    data = json.load(open("queue_sample.json"))
+    if partition not in data:
+        raise ValueError(f"Unknown partition. Known: {sorted(data)}")
+    return data[partition]
+
+@mcp.tool()
+def project_budget(project_code: str) -> dict:
+    '''GPU hours used and left for one project code, for example GEN-17. Read-only.'''
+    for row in csv.DictReader(open("budgets.csv")):
+        if row["code"] == project_code.upper():
+            return row
+    raise ValueError("No such project code")
+
+if __name__ == "__main__":
+    mcp.run()
+```
+
+**Registration:** an entry under `mcpServers` in the Claude Desktop config file, with the command `python` and the path of the script. Then restart the app.
+
+**Conversation:** "Can GEN-17 run a 200 GPU-hour job on the gpu partition today?" The model called `project_budget("GEN-17")` (340 hours left), then `queue_status("gpu")` (12 jobs waiting), and answered that the budget is enough but the queue is long.
+
+**For production:** run it as a remote server with authentication per user, log every call, keep tools read-only or ask for approval before a write, and give the server only the access it needs.
 :::
 
 :::quiz

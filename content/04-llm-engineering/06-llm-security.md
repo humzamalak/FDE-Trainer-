@@ -111,6 +111,20 @@ The Chief Information Security Officer of an NHS trust asks: "Why should I let y
 - Access control inherited from existing permissions (e.g. Entra ID groups) and enforced at retrieval
 - Prompt-injection and excessive-agency mitigations (read-only, human approval, least privilege)
 - Logging, audit, retention; DSPT/DPIA alignment; honest about limits and a phased pilot with low-risk documents first
+--- model ---
+That is the right question. Here is what the system does and does not do.
+
+**Data flow.** Your documents are indexed in a database inside your own cloud tenancy in the UK. When a member of staff asks a question, the system finds the relevant passages and sends them, with the question, to the model. The model runs in a UK region under a contract with no training on your data and no retention. If you prefer, it can run inside your tenancy.
+
+**Access.** Staff sign in with their trust account. The system applies the existing document permissions at search time, so a person gets answers only from documents they can already open.
+
+**Injection.** A document can contain text that tries to instruct the model. So the assistant is read-only: it cannot send, change or delete anything. The worst case is a wrong answer, and each answer shows its sources.
+
+**Logging.** Each question, the sources and the answer are logged in your tenancy, with your retention period, for audit.
+
+**What I will not do.** No patient records in phase 1. No actions without a person. No launch before the DPIA and a pilot on low-risk policy documents.
+
+It can still give a wrong answer. That is why we measure it before each release.
 :::
 
 :::quiz

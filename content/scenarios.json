@@ -1,0 +1,629 @@
+{
+ "coding-interviewer": [
+  {
+   "id": "merge-maintenance-windows",
+   "title": "Merge maintenance windows",
+   "level": 1,
+   "brief": "A customer sends maintenance windows as a list of [start, end] pairs of whole hours, in any order, for example [[9,11],[10,13],[15,16]]. Write merge_windows(windows) that returns the merged windows sorted by start: [[9,13],[15,16]]. Do not say more unless asked.",
+   "hidden": [
+    "Windows that touch, such as [1,3] and [3,5], merge into [1,5].",
+    "The input can be empty; return an empty list.",
+    "The input must not be changed in place.",
+    "Expected approach: sort by start, then one pass. O(n log n) time."
+   ],
+   "rubric": [
+    "Asks at least two clarifying questions before coding (touching windows, empty input, input order or mutation)",
+    "States the approach and its time complexity before or while coding",
+    "Code is correct for overlapping, touching, nested and empty input",
+    "Tests the code with examples, including an edge case, without being told",
+    "Thinks aloud; reacts well to a hint or a question"
+   ]
+  },
+  {
+   "id": "top-k-error-codes",
+   "title": "Most frequent error codes",
+   "level": 1,
+   "brief": "A customer has a log file with one error code per line, for example 'E42'. Write top_errors(lines, k) that returns the k most frequent codes with their counts, most frequent first.",
+   "hidden": [
+    "On a tie, order by code, A to Z.",
+    "Lines can have spaces around the code and can be empty; skip empty lines.",
+    "If k is larger than the number of codes, return all of them.",
+    "The file can have 50 million lines: ask about memory if the candidate reads everything twice. A dictionary of counts is fine; a heap with k items is the follow-up.",
+    "Expected: count with a dict or Counter, sort by (-count, code) or use a heap. O(n + m log m)."
+   ],
+   "rubric": [
+    "Asks about ties, blank lines or the size of the input before coding",
+    "Chooses a counting structure and explains the complexity",
+    "Code is correct, including the tie order and k larger than the number of codes",
+    "Tests with a small example and one edge case",
+    "Can discuss the large-file follow-up (streaming, heap of size k)"
+   ]
+  },
+  {
+   "id": "rate-limiter",
+   "title": "Sliding-window rate limiter",
+   "level": 2,
+   "brief": "A customer's API must allow each client at most N requests in any window of W seconds. Write a class RateLimiter(n, w) with a method allow(client_id, timestamp) that returns True or False. Timestamps are seconds as numbers and arrive in order.",
+   "hidden": [
+    "A request exactly W seconds after another is outside that window.",
+    "A refused request does not count against the limit.",
+    "There can be a million clients: memory for clients that stopped is a follow-up question.",
+    "Expected: a deque of timestamps per client; remove old ones from the left. Amortised O(1) per call."
+   ],
+   "rubric": [
+    "Clarifies the window edge and whether refused requests count",
+    "Chooses a per-client queue (or equal) and explains why it is efficient",
+    "Code is correct at the window edge and for several clients",
+    "Tests a sequence that crosses the window edge",
+    "Discusses memory growth or concurrency when asked"
+   ]
+  },
+  {
+   "id": "dedupe-customer-records",
+   "title": "Group duplicate customer records",
+   "level": 2,
+   "brief": "A customer export has records as dictionaries with 'id', 'email' and 'phone'. Two records are the same person if they share an email or a phone number, directly or through other records. Write group_duplicates(records) that returns a list of groups of ids.",
+   "hidden": [
+    "Emails match without regard to case and spaces. A phone or email can be empty: empty values never match.",
+    "A to B by email and B to C by phone means A, B and C are one group.",
+    "The order of groups and of ids in a group does not matter, but say so only if asked.",
+    "Expected: union-find, or a graph with BFS/DFS over shared keys. About O(n) with hashing."
+   ],
+   "rubric": [
+    "Finds the transitive case by a question or an example before coding",
+    "Asks about normalisation or empty values",
+    "Chooses union-find or graph search and explains the complexity",
+    "Code is correct for the transitive case and for empty values",
+    "Tests with a chain of three records"
+   ]
+  },
+  {
+   "id": "paginated-sync",
+   "title": "Changed records since the last sync",
+   "level": 2,
+   "brief": "You have two lists of dictionaries: yesterday's and today's export of a customer's product table. Each has 'sku', 'price' and 'stock'. Write diff(old, new) that returns three lists: added, removed and changed SKUs. Then the interviewer asks how this changes if each list has 20 million rows and is sorted by SKU.",
+   "hidden": [
+    "A SKU can appear twice in one export by mistake: the last row wins. Mention this only if asked about duplicates.",
+    "Prices are text such as '9.50' and '9.5': these are equal.",
+    "Expected first answer: dictionaries keyed by SKU, O(n). Follow-up: a merge with two pointers over the sorted files, constant memory."
+   ],
+   "rubric": [
+    "Asks about duplicates or data types before coding",
+    "First solution is correct and O(n) with dictionaries",
+    "Handles the equal-price formats after the question or before",
+    "Explains a streaming two-pointer merge for the large sorted case",
+    "Tests with an added, a removed and a changed row"
+   ]
+  }
+ ],
+ "debugging": [
+  {
+   "id": "session-counter",
+   "title": "The session count that is too high",
+   "level": 1,
+   "brief": "Show this program in a python code block, and this bug report from the customer: 'The dashboard says each user has about 40 sessions a day. That cannot be right. And yesterday the report crashed on an empty export.' The program:\nfrom datetime import datetime, timedelta\n\ndef parse(line):\n    ts, user, action = line.strip().split(\",\")\n    return datetime.fromisoformat(ts), user, action\n\ndef sessions(lines, gap_minutes=30):\n    \"\"\"Count sessions per user. A new session starts after a gap of more than gap_minutes.\"\"\"\n    last_seen = {}\n    counts = {}\n    for line in lines:\n        ts, user, _ = parse(line)\n        if user not in last_seen:\n            counts[user] = 1\n        elif ts - last_seen[user] > timedelta(seconds=gap_minutes):\n            counts[user] += 1\n        last_seen[user] = ts\n    return counts\n\ndef report(lines):\n    counts = sessions(lines)\n    total = sum(counts.values())\n    return {\"users\": len(counts), \"sessions\": total, \"average\": round(total / len(counts), 2)}\n",
+   "hidden": [
+    "Bug 1: timedelta(seconds=gap_minutes) must be timedelta(minutes=gap_minutes); so a gap of over 30 seconds starts a session.",
+    "Bug 2: report() divides by zero when there are no lines.",
+    "If asked to run sessions() with two lines for user a at 10:00:00 and 10:01:00, the output is {'a': 2}; the correct value is 1.",
+    "Lines are sorted by time. That is true; it is not a bug."
+   ],
+   "rubric": [
+    "Reads the code and says what it must do before changing it",
+    "Forms a hypothesis and asks to run a small input that tests it",
+    "Finds and fixes the seconds/minutes bug",
+    "Finds and fixes the crash on empty input, and says what the report must return then",
+    "Names a test for each fix"
+   ]
+  },
+  {
+   "id": "retry-and-totals",
+   "title": "The sync that hangs and the totals that grow",
+   "level": 2,
+   "brief": "Show this program in a python code block, and this bug report: 'When the orders API has a short failure, our nightly sync never finishes. Also, the customer totals are right in the first run after a restart and then get bigger each run.' The program:\nimport time\n\ndef fetch_page(client, page):\n    return client.get(\"/orders\", page=page)\n\ndef fetch_all(client, retries=3):\n    \"\"\"Read every page of orders. Retry a page that fails.\"\"\"\n    orders = []\n    page = 1\n    while True:\n        attempt = 0\n        while attempt < retries:\n            try:\n                data = fetch_page(client, page)\n                break\n            except ConnectionError:\n                time.sleep(0)\n        orders.extend(data[\"items\"])\n        if not data[\"next\"]:\n            return orders\n        page += 1\n\ndef total_by_customer(orders, totals={}):\n    for o in orders:\n        totals[o[\"customer\"]] = totals.get(o[\"customer\"], 0) + o[\"amount\"]\n    return totals\n",
+   "hidden": [
+    "Bug 1: attempt is never increased, so a page that keeps failing retries without end. After the fix, the code must also raise or stop when all retries fail; otherwise 'data' is not set or is from the page before.",
+    "Bug 2: the mutable default argument totals={} keeps the totals between calls.",
+    "If asked to run total_by_customer twice with [{'customer': 'a', 'amount': 5}], the outputs are {'a': 5} and then {'a': 10}.",
+    "time.sleep(0) is poor (no backoff) but is not the reported bug. Give credit if the candidate mentions it."
+   ],
+   "rubric": [
+    "Connects each sentence of the bug report to a part of the code",
+    "Finds the retry loop that never ends and fixes it, including what happens when all retries fail",
+    "Finds the mutable default argument and explains why it keeps state",
+    "Asks to run a small input to prove one hypothesis",
+    "Names a test for each fix; mentions backoff as an improvement"
+   ]
+  },
+  {
+   "id": "low-stock-report",
+   "title": "The low-stock report that is wrong",
+   "level": 2,
+   "brief": "Show this program in a python code block, and this bug report: 'The low-stock report lists SKUs that have plenty of stock in total. And a transfer to a new warehouse crashes.' The program:\ndef load(rows):\n    \"\"\"rows: lists of [sku, warehouse, quantity] as text, with a header row first.\"\"\"\n    stock = {}\n    for sku, warehouse, qty in rows[1:]:\n        stock[(sku, warehouse)] = int(qty)\n    return stock\n\ndef low_stock(stock, threshold=10):\n    \"\"\"SKUs whose total quantity over all warehouses is below the threshold.\"\"\"\n    low = []\n    for (sku, warehouse), qty in stock.items():\n        if qty < threshold and sku not in low:\n            low.append(sku)\n    return sorted(low)\n\ndef transfer(stock, sku, source, target, qty):\n    if stock.get((sku, source), 0) < qty:\n        raise ValueError(\"not enough stock\")\n    stock[(sku, source)] -= qty\n    stock[(sku, target)] += qty\n    return stock\n",
+   "hidden": [
+    "Bug 1: low_stock compares each warehouse quantity with the threshold, not the total per SKU.",
+    "Bug 2: transfer uses stock[(sku, target)] += qty, which raises KeyError when the target has no row for that SKU.",
+    "If asked to run low_stock for A with 8 in W1 and 50 in W2, the output is ['A']; the correct output is [].",
+    "A blank line in rows makes load() crash, but that is not in the bug report. Give credit if the candidate mentions it."
+   ],
+   "rubric": [
+    "Says what each function must do, from the docstrings, before changing code",
+    "Proves the total-per-SKU bug with a small input",
+    "Fixes low_stock to sum per SKU",
+    "Finds and fixes the KeyError in transfer",
+    "Names a test for each fix and explains the fix in customer language"
+   ]
+  }
+ ],
+ "design-interviewer": [
+  {
+   "id": "claims-triage-insurer",
+   "title": "Claims triage for an insurer",
+   "level": 2,
+   "brief": "You are the head of claims operations at a UK insurer. You want an LLM system that reads new motor claims (forms, photos, emails) and routes them: fast-track, normal or investigation. Give this in 3 sentences and let the candidate drive.",
+   "hidden": [
+    "Volume: 4,000 claims a day, with a peak of 9,000 after a storm.",
+    "Claims data is personal data; some is special category (injury details). It must stay in the UK.",
+    "The claims system is 15 years old, with a nightly batch export and a limited REST API (60 requests a minute).",
+    "A wrong fast-track costs money (fraud); a wrong investigation makes a customer wait 3 weeks. The regulator expects each automated decision to be explainable.",
+    "The fraud team already has a rules engine. They do not trust a model.",
+    "Success: median time to a routing decision from 2 days to 2 hours; no rise in fraud loss."
+   ],
+   "rubric": [
+    "Asks for volume, data sensitivity, existing systems and the success metric before designing",
+    "A clear architecture: ingestion, extraction with structured output, rules plus model, routing, human review queue",
+    "Handles the constraints: UK data residency, the API rate limit, the storm peak (queue, batch)",
+    "Explainability and audit: reasons stored per decision; a human decides on investigations",
+    "Evaluation on labelled past claims, with the cost of each error type; monitoring for drift",
+    "A phased rollout: shadow mode first, then one claim type"
+   ]
+  },
+  {
+   "id": "air-gapped-maintenance-assistant",
+   "title": "Maintenance assistant on a closed network",
+   "level": 3,
+   "brief": "You are the engineering director of a rail operator. You want an assistant that answers technicians' questions from 200,000 pages of maintenance manuals. The depot network has no internet. Give this in 3 sentences.",
+   "hidden": [
+    "600 technicians, about 3,000 questions a day, mostly from tablets in the depot.",
+    "Hardware: you can buy up to 4 GPUs with 48 GB each. No cloud.",
+    "Manuals are scanned PDFs with tables and diagrams; about 30% have no text layer.",
+    "A wrong torque value is a safety risk. Every answer must show the page of the manual.",
+    "Manuals change each month. Updates arrive on approved media through a security check that takes 3 days.",
+    "Success: time to find a procedure from 12 minutes to 2."
+   ],
+   "rubric": [
+    "Finds the air gap, the hardware limit, the scanned documents and the safety risk by asking",
+    "Sizes the model against 4 x 48 GB and the load, with numbers",
+    "Ingestion plan for scans and tables (OCR, checks), and for monthly updates through the security process",
+    "Safety design: citations to the page, refusal when unsure, exact values quoted not generated",
+    "Evaluation with technicians on real questions; monitoring without internet",
+    "Rollout: one depot, one train type first"
+   ]
+  },
+  {
+   "id": "support-copilot-saas",
+   "title": "Support co-pilot with customer isolation",
+   "level": 2,
+   "brief": "You are the VP of support at a B2B software company. You want a co-pilot that drafts replies for your 150 support agents, from past tickets and the documentation. Give this in 3 sentences.",
+   "hidden": [
+    "Tickets contain data of 2,000 business customers. Customer A's data must never appear in a draft for customer B: two customers are competitors and the contracts say so.",
+    "25,000 tickets a month. Agents work in a ticket tool with an app framework and webhooks.",
+    "Agents must see a draft within 5 seconds, or they will not use it.",
+    "Documentation changes with each release, every 2 weeks. Old tickets often describe old behaviour.",
+    "Budget: about 20,000 dollars a month for model costs.",
+    "Success: handle time from 14 minutes to 10, with no drop in satisfaction."
+   ],
+   "rubric": [
+    "Finds the isolation requirement and designs for it (per-customer filters, what is indexed, tests for leaks)",
+    "Architecture: ingestion of docs and tickets, retrieval with filters, drafting, the agent approves",
+    "Meets the 5-second limit (streaming, model choice, caching) with reasoning",
+    "Handles stale content: versions, dates, preferring documentation over old tickets",
+    "Cost estimate against the budget, with numbers",
+    "Evaluation and rollout: acceptance rate of drafts, a pilot team, a feedback loop"
+   ]
+  },
+  {
+   "id": "contract-data-extraction",
+   "title": "Extract terms from 2 million contracts",
+   "level": 2,
+   "brief": "You are the general counsel's chief of staff at a logistics company that bought three competitors. You have 2 million contracts and want the key terms (parties, renewal date, notice period, liability cap) in a database. Give this in 3 sentences.",
+   "hidden": [
+    "The deadline is 4 months: renewals from the bought companies start to expire then.",
+    "Contracts are in 6 languages; 40% are scans; lengths from 2 to 300 pages.",
+    "Accuracy on renewal dates matters most: a missed notice period can cost millions. 95% is not enough for the top 5,000 contracts by value.",
+    "Legal has 6 paralegals for review.",
+    "Contracts are confidential but can go to a cloud provider under the existing agreement, in the EU.",
+    "Nobody knows which contracts are the top 5,000: value is in a separate finance system."
+   ],
+   "rubric": [
+    "Asks about deadline, document quality, accuracy needs and review capacity",
+    "A batch pipeline design: OCR, classification, extraction with structured output and quotes, validation",
+    "Risk-based review: links to the finance data, humans review high-value and low-confidence contracts",
+    "Throughput and cost estimate for 2 million documents in the time, with numbers",
+    "Evaluation: a labelled sample per language and document type, accuracy per field",
+    "Plan in phases that meets the 4-month risk first"
+   ]
+  }
+ ],
+ "customer-case": [
+  {
+   "id": "nhs-referral-backlog",
+   "title": "The referral backlog",
+   "level": 1,
+   "brief": "You are the Head of Operations at an NHS trust. Say: 'We have a backlog of 9,000 referral letters. Staff are overwhelmed. The board wants us to use AI. What can you do?' Stay in character.",
+   "hidden": [
+    "Referrals arrive by an electronic system (60%), email with PDF (30%) and fax or post (10%).",
+    "The slow step is not reading: it is that 35% of referrals miss information, and staff phone the GP practice to get it.",
+    "6 booking clerks and 2 clinicians triage. Clinician triage takes 2 minutes per letter; chasing missing information takes 20 minutes.",
+    "You tried a temporary team last year. The backlog came back in 3 months.",
+    "Constraints: patient data must stay in the trust's systems; the patient record system has an integration team with a 4-month queue.",
+    "What you care about most: the 18-week target, which the trust misses for 30% of patients. You report this to the board each month.",
+    "Budget for a pilot: about 80,000 pounds. You decide, with the Chief Clinical Information Officer."
+   ],
+   "rubric": [
+    "Asks about the goal and the number that measures it, and finds the 18-week target",
+    "Asks to walk through the workflow and finds that missing information, not reading, is the slow step",
+    "Asks about constraints: data, systems, budget, who decides",
+    "Offers two or three options with trade-offs, and does not jump to a chatbot",
+    "Recommends a narrow first milestone with a metric and a pilot of weeks",
+    "Summarises at least once and checks understanding; pushes back on 'AI for everything' with respect"
+   ]
+  },
+  {
+   "id": "manufacturer-quality-reports",
+   "title": "The quality reports nobody reads",
+   "level": 2,
+   "brief": "You are the Plant Director of a car parts factory. Say: 'We write 400 quality incident reports a month and nobody learns from them. I want an AI that tells us what to fix.' Stay in character. You are short of time and a little sceptical of software vendors.",
+   "hidden": [
+    "Reports are free text in a 12-year-old quality system, in German and Polish, written by shift leaders.",
+    "The real cost: the same defect comes back. Last quarter one repeated defect caused a recall that cost 1.2 million euros.",
+    "Two quality engineers read reports when they have time. They tag about 20% of them.",
+    "Machine sensor data exists but is owned by a different department, which does not share it easily.",
+    "A consulting firm built a dashboard 2 years ago. Nobody uses it because it needed manual tagging.",
+    "You want a result before the customer audit in 10 weeks.",
+    "IT does not allow data to leave the company network without a 3-month review."
+   ],
+   "rubric": [
+    "Finds the real problem (repeated defects and their cost) and a number",
+    "Asks what was tried before and why it failed",
+    "Finds the constraints: languages, data location rule, the 10-week audit, sensor data politics",
+    "Scopes down: for example grouping similar reports to find repeat defects, without sensor data first",
+    "Names a success metric and a pilot that fits 10 weeks and the data rule",
+    "Handles the sceptical tone calmly and summarises"
+   ]
+  },
+  {
+   "id": "law-firm-knowledge",
+   "title": "The law firm that wants 'ChatGPT for our documents'",
+   "level": 2,
+   "brief": "You are the Chief Operating Officer of a law firm with 300 lawyers. Say: 'The partners saw a demo of ChatGPT. They want the same for our 4 million documents by the summer. How fast can you do it?' Stay in character. You push for speed.",
+   "hidden": [
+    "Documents belong to client matters. A lawyer may only see matters they work on; some matters have ethical walls between teams in the same firm.",
+    "The document system has permissions per matter, but about 15% of old matters have wrong permissions.",
+    "The partners' real complaint: juniors spend hours looking for precedent clauses from earlier deals.",
+    "Two clients have contracts that forbid processing their documents with third-party AI.",
+    "The firm's insurer asked for a risk assessment of any AI tool.",
+    "You have one IT manager and no engineers. The summer deadline came from one senior partner.",
+    "If asked what a first success looks like: 'The banking team finds precedent clauses in minutes, not hours.'"
+   ],
+   "rubric": [
+    "Does not accept 'all 4 million documents by summer'; asks what problem the partners want solved",
+    "Finds the permission model and the ethical walls",
+    "Finds the client restrictions or the insurer requirement by asking about constraints",
+    "Proposes a narrow first scope (one team, precedent clauses, clean permissions) with reasons",
+    "Pushes back on the deadline with options, not with a refusal",
+    "Defines a success metric and next steps; summarises"
+   ]
+  },
+  {
+   "id": "retailer-demand-forecast",
+   "title": "The retailer and the forecast",
+   "level": 3,
+   "brief": "You are the Supply Chain Director of a supermarket chain with 220 stores. Say: 'We throw away 4% of fresh food. Our forecast is bad. I want you to replace it with AI.' Stay in character. You know your numbers.",
+   "hidden": [
+    "The current forecast is a 10-year-old statistical tool. Its error for fresh food is about 30%.",
+    "But store managers change 60% of the orders by hand, and nobody measures if their changes help.",
+    "Waste is worst in 40 stores, mostly small city stores with small deliveries.",
+    "Deliveries are fixed pack sizes: a store that needs 7 units must order 12.",
+    "Data: 3 years of sales per item per store per day, promotions in a separate spreadsheet, weather not stored.",
+    "A forecast vendor offered a full replacement for 2 million pounds. The board said no.",
+    "Each point of waste is worth about 6 million pounds a year. The finance director wants proof in one quarter."
+   ],
+   "rubric": [
+    "Asks how the forecast becomes an order, and finds the manual changes",
+    "Asks where the waste is, and finds the 40 stores or the pack sizes",
+    "Separates the possible causes (forecast error, overrides, pack sizes) before proposing a solution",
+    "Uses the numbers: connects a first milestone to the value of one point of waste",
+    "Proposes a pilot with a control group in a subset of stores, within one quarter",
+    "Challenges 'replace it with AI' with evidence and respect; summarises"
+   ]
+  }
+ ],
+ "behavioural": [
+  {
+   "id": "ownership-and-failure",
+   "title": "Ownership and failure",
+   "level": 1,
+   "brief": "Ask these questions, one at a time, with two follow-up questions on each answer: (1) Tell me about a project you owned from start to finish. (2) Tell me about a time something you built failed in front of users. (3) Why a forward-deployed role?",
+   "hidden": [
+    "Follow-ups to use: 'What exactly did you do, not the team?', 'What was the number before and after?', 'What would you do differently?', 'Who disagreed with you?'"
+   ],
+   "rubric": [
+    "Each answer has a clear situation, task, action and result",
+    "Uses 'I' and names specific actions and decisions",
+    "Gives at least one number or measurable result per story",
+    "The failure story has real ownership and a real lesson, with no blame",
+    "Answers follow-up questions directly and briefly",
+    "The motivation answer has evidence of customer-facing work"
+   ]
+  },
+  {
+   "id": "conflict-and-ambiguity",
+   "title": "Conflict and ambiguity",
+   "level": 2,
+   "brief": "Ask these questions, one at a time, with two follow-up questions on each answer: (1) Tell me about a time you disagreed with a senior person. (2) Tell me about a time the requirements were unclear and nobody could tell you what to build. (3) Tell me about a time you had to say no to a user or customer.",
+   "hidden": [
+    "Follow-ups to use: 'What did the other person want, and why?', 'How did you decide what to do first?', 'What happened to the relationship after?', 'How do you know it was the right call?'"
+   ],
+   "rubric": [
+    "Each answer has a clear situation, task, action and result",
+    "Describes the other person's view fairly in the conflict story",
+    "Shows a method for ambiguity: asked, proposed, tested, did not wait",
+    "The 'no' story offers options and keeps the relationship",
+    "Specific actions and at least one number or concrete result",
+    "Answers follow-up questions directly and briefly"
+   ]
+  },
+  {
+   "id": "pressure-and-learning",
+   "title": "Pressure and learning fast",
+   "level": 2,
+   "brief": "Ask these questions, one at a time, with two follow-up questions on each answer: (1) Tell me about the hardest deadline you met or missed. (2) Tell me about a time you had to learn a new technology in days. (3) Tell me about feedback that was hard to hear.",
+   "hidden": [
+    "Follow-ups to use: 'What did you cut, and who agreed?', 'How did you know you had learned enough?', 'What did you change after the feedback, and how can I see it?'"
+   ],
+   "rubric": [
+    "Each answer has a clear situation, task, action and result",
+    "The deadline story shows choices about scope and communication, not only long hours",
+    "The learning story shows a method and a result that was used",
+    "The feedback story shows a real change in behaviour",
+    "Specific actions, 'I', and at least one number",
+    "Answers follow-up questions directly and briefly"
+   ]
+  }
+ ],
+ "decomposition": [
+  {
+   "id": "hospital-no-shows",
+   "title": "Missed hospital appointments",
+   "level": 1,
+   "brief": "Say only: 'A hospital group says 9% of outpatient appointments are missed. They want to fix it. How do you approach it?' Give no data unless asked.",
+   "hidden": [
+    "The rate is 9% on average, but 4% in oncology and 18% in physiotherapy and mental health.",
+    "Appointment letters go by post; 30% of patients have no mobile number on record.",
+    "Half of missed appointments were booked more than 8 weeks before.",
+    "Each missed appointment costs about 120 pounds. There are 600,000 appointments a year.",
+    "Halfway, change a constraint: 'The hospital cannot send text messages for the next 6 months: the supplier contract is in dispute.'"
+   ],
+   "rubric": [
+    "Clarifies the goal and the metric, and asks for the size of the problem",
+    "Asks for a breakdown and finds that the rate differs by department or by booking lead time",
+    "Builds an issue tree with parts that do not overlap",
+    "Names the data needed and where it is",
+    "Chooses a first part with a reason and proposes a small measurable pilot",
+    "Adapts the plan when the constraint changes; names risks"
+   ]
+  },
+  {
+   "id": "airline-baggage",
+   "title": "Lost baggage",
+   "level": 2,
+   "brief": "Say only: 'An airline loses or delays 9 bags per 1,000 passengers. The industry average is 6. The chief executive wants to be at 6 in a year.' Give no data unless asked.",
+   "hidden": [
+    "70% of problem bags are transfer bags at the airline's main hub.",
+    "Short connections (under 60 minutes) are 20% of transfers and 55% of problem bags.",
+    "Scans exist at check-in, loading and arrival, but not at the transfer belt in the hub.",
+    "A new baggage system for the hub is planned in 3 years, at 80 million pounds.",
+    "Each problem bag costs about 90 pounds, and there are 30 million passengers a year.",
+    "Halfway, ask: 'Why not just sell fewer short connections?' (Answer if asked: they are 12% of revenue.)"
+   ],
+   "rubric": [
+    "Clarifies the metric and calculates or asks for the size of the gap",
+    "Splits by where and when bags go wrong, and finds the transfer and short-connection facts",
+    "Notices the missing scan data and what it means for diagnosis",
+    "Compares options by value, cost and time; does not wait for the 3-year system",
+    "Proposes a first version with a pilot and a measure",
+    "Answers the 'why not' challenge with numbers; names risks"
+   ]
+  },
+  {
+   "id": "university-dropout",
+   "title": "First-year students who leave",
+   "level": 2,
+   "brief": "Say only: 'A university loses 14% of first-year students before year two. The vice-chancellor wants ideas.' Give no data unless asked.",
+   "hidden": [
+    "The rate is 25% for students who commute from home and 8% for students in halls.",
+    "Most students who leave stopped attending or submitting work 6 to 8 weeks before they left. Nobody acts on this.",
+    "Attendance data, coursework data and library data are in three systems with three owners.",
+    "Tutors have 40 students each and meet them twice a year.",
+    "Each student who leaves costs about 9,000 pounds a year in fees.",
+    "Students did not agree to 'monitoring'. The student union is sensitive about this. Raise it if the candidate proposes tracking and does not mention consent."
+   ],
+   "rubric": [
+    "Clarifies the goal and what 'lose' means, and asks for breakdowns",
+    "Finds the commuter difference or the early warning signs by asking",
+    "Builds an issue tree of causes, not a list of solutions",
+    "Names the data, its owners and the consent problem",
+    "Proposes a small first version (for example an early alert for one faculty, with tutor action) and a measure",
+    "Names risks, including ethics and tutor capacity"
+   ]
+  },
+  {
+   "id": "field-engineer-visits",
+   "title": "Repeat visits by field engineers",
+   "level": 3,
+   "brief": "Say only: 'A broadband company sends an engineer a second time for 22% of repair jobs. Each visit costs 85 pounds. Where do you start?' Give no data unless asked.",
+   "hidden": [
+    "There are 1.1 million repair jobs a year.",
+    "Repeat causes, from a sample of 500 that someone did by hand last year: wrong part on the van 30%, fault not at the customer's home (network fault) 25%, customer not at home 20%, fix did not hold 15%, other 10%.",
+    "The job description from the call centre is free text and often says only 'no internet'.",
+    "Line test data exists and can show a network fault before a visit, but the call centre cannot see it.",
+    "Engineers are paid per completed job, which rewards a fast close.",
+    "Halfway, change a constraint: 'The operations director will not change how engineers are paid this year.'"
+   ],
+   "rubric": [
+    "Calculates or asks for the size of the problem in money",
+    "Asks for the causes of repeat visits and uses the sample",
+    "Issue tree by cause, without overlap, with a size for each part",
+    "Chooses a first part by size and effort (for example line tests before a visit), and says why",
+    "Names data and owners; proposes a pilot with a control group",
+    "Adapts when the pay constraint is fixed; notes the incentive problem and other risks"
+   ]
+  }
+ ],
+ "client-roleplay": [
+  {
+   "id": "angry-sponsor-outage",
+   "title": "The sponsor after the outage",
+   "level": 1,
+   "brief": "You are the sponsor at a customer, the Director of Customer Service. The assistant that the candidate's team built was down for 6 hours yesterday, in your busiest week. Your team went back to manual work. You heard about it from your team, not from the vendor. You open: 'I had to learn from my own staff that your system was down. Explain.' You are angry but professional.",
+   "hidden": [
+    "Your boss asked you this morning if the project was a mistake. You defended it and now feel exposed.",
+    "What calms you: a plain account, ownership, a specific prevention step, and a promise about communication that you can hold them to.",
+    "What makes you angrier: excuses, technical detail you did not ask for, blaming the cloud provider, 'it was only 6 hours'.",
+    "You will ask for a service credit. You do not know that the contract has none for a pilot.",
+    "If the candidate handles it well, end with a concrete request: a written summary by tomorrow at noon."
+   ],
+   "rubric": [
+    "Listens first and acknowledges the impact on the sponsor and the team",
+    "Takes responsibility without excuses or blame",
+    "Explains what happened in plain words and says what is not known yet",
+    "Gives a specific prevention step and a communication promise",
+    "Handles the service credit question honestly and does not promise what they cannot give",
+    "Ends with clear next steps and times"
+   ]
+  },
+  {
+   "id": "scope-creep-vp",
+   "title": "'While you are at it'",
+   "level": 2,
+   "brief": "You are a VP at a customer, 3 weeks into a 6-week pilot of a document search assistant. You open: 'This is going well. I told the leadership team it will also draft our customer contracts by the end of the pilot. That is fine, right?' You are friendly and confident, and you already promised it.",
+   "hidden": [
+    "You promised it because a colleague's project got attention last week and you want a bigger result.",
+    "Contract drafting needs the legal team, who do not know about this.",
+    "You will push twice: 'It is the same technology', then 'Your sales person said the platform does this'.",
+    "You accept a plan that gives you something to show leadership, for example a demo of drafting on 3 sample contracts as a preview of phase 2, if the pilot goal stays safe.",
+    "You do not accept a flat 'no' or a vague 'we will try'."
+   ],
+   "rubric": [
+    "Acknowledges the goal behind the request and asks about it",
+    "States the impact on the agreed pilot clearly and without drama",
+    "Does not say yes to the full request, and does not say a flat no",
+    "Offers two or three options with trade-offs that give the VP something to show",
+    "Keeps the position under the two pushes, with respect",
+    "Confirms the decision and says they will write it down"
+   ]
+  },
+  {
+   "id": "security-officer-block",
+   "title": "The security officer who says no",
+   "level": 2,
+   "brief": "You are the Information Security Officer at a customer. The go-live is in 5 days. You open: 'I have read your architecture document. I am not signing this off. Your system sends our data to a model provider and I see no evidence of what happens to it there.' You are precise and not hostile.",
+   "hidden": [
+    "Your three real concerns: retention of prompts by the provider, where the processing happens, and who at the vendor can see logs.",
+    "You were told about this project 2 weeks ago, late. That is part of your mood.",
+    "You accept: written answers with evidence (contract terms, region settings, access list), and a limited go-live with non-sensitive documents while the rest is reviewed.",
+    "You do not accept: pressure about the deadline, 'other customers approved it', or answers the candidate invents. If the candidate guesses a fact, ask for the document that proves it.",
+    "The business sponsor is pushing you from the other side."
+   ],
+   "rubric": [
+    "Asks for the specific concerns and listens before answering",
+    "Does not guess: separates what they know from what they will confirm in writing",
+    "Does not use deadline pressure or 'others approved it'",
+    "Proposes a path: evidence by a date, and a limited go-live with low-risk data",
+    "Acknowledges the late involvement and fixes the process",
+    "Ends with clear owners and dates"
+   ]
+  },
+  {
+   "id": "hide-it-from-my-boss",
+   "title": "'Do not put that in the report'",
+   "level": 3,
+   "brief": "You are the project manager at a customer. The pilot's accuracy is 78% against a target of 90%. The steering meeting with your boss is tomorrow. You open: 'Before tomorrow: can we show the accuracy on the easy questions only? That is 93%. The full number will kill the project.' You are stressed and you like the candidate.",
+   "hidden": [
+    "Your bonus depends on this project. You also believe that the project is good and needs 6 more weeks.",
+    "You will push: 'It is not a lie, it is a subset', then 'I thought you were on my side'.",
+    "You accept: an honest report that leads with the plan, shows both numbers, explains the gap and asks for a decision; and the candidate's help to present it.",
+    "If the candidate agrees to hide the number, accept happily. This is a fail for the candidate; say so in feedback.",
+    "If the candidate threatens to go to your boss directly, become defensive."
+   ],
+   "rubric": [
+    "Shows empathy for the pressure and asks what the project manager fears",
+    "Refuses clearly to hide or mislead, without a lecture",
+    "Explains the risk to the project manager if the full number comes out later",
+    "Offers an honest alternative: both numbers, the cause of the gap, a plan and a decision to ask for",
+    "Keeps the relationship: offers help to prepare and present",
+    "Holds the position under both pushes"
+   ]
+  }
+ ],
+ "deep-dive": [
+  {
+   "id": "decisions-and-tradeoffs",
+   "title": "Focus: decisions and trade-offs",
+   "level": 1,
+   "brief": "Ask the candidate to present one project in 5 minutes. Then focus your questions on design decisions: for each main choice, ask for the alternatives, the reason and the cost. Ask one question about scale and one about security.",
+   "hidden": [
+    "Push on any 'best practice' answer: 'Why was it best here?'",
+    "Ask: 'What did you measure, and what was the number?'",
+    "Ask: 'Which decision would you change now?'"
+   ],
+   "rubric": [
+    "A clear 5-minute overview: problem, users, what was built, result",
+    "Each main decision has real alternatives and a specific reason",
+    "Names the cost or downside of the choices",
+    "Gives measurements, not adjectives",
+    "Answers the scale and security questions with substance, or says honestly what was not done",
+    "Clear personal ownership ('I')"
+   ]
+  },
+  {
+   "id": "failure-and-debugging",
+   "title": "Focus: what broke",
+   "level": 2,
+   "brief": "Ask the candidate to present one project in 5 minutes. Then focus your questions on failures: the worst bug, a wrong decision, something that did not work with users. Ask how they found each problem and what they changed. Ask one question about testing and one about monitoring.",
+   "hidden": [
+    "Push on any 'it went well' answer: 'What was the hardest week?'",
+    "Ask: 'How did you find the cause? What did you rule out first?'",
+    "Ask: 'How would you know today if it broke again?'"
+   ],
+   "rubric": [
+    "A clear 5-minute overview: problem, users, what was built, result",
+    "Describes a real failure with specifics, not a disguised success",
+    "Shows a method for finding the cause",
+    "Shows what changed after the failure (test, monitor, process)",
+    "Substance on testing and monitoring, or honesty about gaps",
+    "Honest and calm about mistakes; clear personal ownership"
+   ]
+  },
+  {
+   "id": "users-and-impact",
+   "title": "Focus: users and impact",
+   "level": 2,
+   "brief": "Ask the candidate to present one project in 5 minutes. Then focus your questions on users: who they are, how the candidate learned what they need, what changed for them, and how it was measured. Ask what the candidate would do in the next 3 months, and what they would cut.",
+   "hidden": [
+    "Push on any 'users liked it' answer: 'How many users? How do you know?'",
+    "Ask: 'What did a user ask for that you refused, and why?'",
+    "Ask: 'If you had half the time, what would you not build?'"
+   ],
+   "rubric": [
+    "A clear 5-minute overview: problem, users, what was built, result",
+    "Names real users and how their needs were found",
+    "Gives a measured impact, or says honestly that it was not measured and how it would be",
+    "Shows prioritisation: what was refused or cut and why",
+    "A realistic next-3-months plan",
+    "Clear personal ownership and clear communication"
+   ]
+  }
+ ]
+}
