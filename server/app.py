@@ -551,13 +551,14 @@ class TutorRequest(BaseModel):
     messages: list[dict]
     lesson_id: str | None = None
     context: str | None = None
+    targets: list[dict] | None = None  # parts of the page the tutor may point at
 
 
 @app.post("/api/tutor")
 def tutor(req: TutorRequest) -> StreamingResponse:
     lesson_data = CONTENT.lesson(req.lesson_id) if req.lesson_id else None
     return StreamingResponse(
-        stream_reply(req.mode, req.messages, lesson_data, req.context),
+        stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets),
         media_type="text/plain; charset=utf-8",
     )
 

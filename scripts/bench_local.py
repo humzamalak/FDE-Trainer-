@@ -54,12 +54,7 @@ EXERCISE_PLAN = [  # (lesson, level)
     ("03-coding-interview-patterns/04-stacks-and-queues", "same"),
 ]
 
-POINT_RULES = (
-    "The learner sees a page. You can point at parts of it. The parts are listed in <targets> as 'id: what it is'. "
-    "When your answer is about a part of the page, point at it: write [POINT:id:short label] right after you "
-    "mention it, with an id from the list. Point at least once when a listed part is relevant, and at most twice. "
-    "Never invent an id. Example: 'Look at the loop [POINT:code-line-2:the loop]. What does it skip?'"
-)
+POINT_RULES = tutor.POINT_RULES  # the same instruction the app sends
 POINT_CASES = [
     (
         "code-line-1: `total = 0`\ncode-line-2: `for n in range(len(nums) - 1):`\ncode-line-3: `    total += nums[n]`\n"
@@ -94,21 +89,36 @@ GRADING_TASK = (
     "- Plain language, no unexplained jargon, within the length"
 )
 GRADING_ANSWERS = [  # (band, answer); bands: strong 7-10, medium 4-7, poor 0-4
-    ("strong", "RAG means the assistant first looks up the most relevant pages in our own documents, then writes its answer "
-     "using only those pages, and shows which pages it used. We would use it because the model alone does not know our "
-     "policies, and our documents change every month. With RAG the answers follow our current documents and staff can "
-     "check the source. One limit: if the search finds the wrong page, or the page is out of date, the answer will be "
-     "wrong too, so we must keep the documents current and measure how often it is right."),
-    ("strong", "Think of a librarian. When you ask a question, the system finds the few pages in our files that match, hands "
-     "them to the AI, and the AI answers from those pages with links to them. This lets us use our private, up-to-date "
-     "information without retraining a model, and people can verify each answer. The main limit is retrieval: when it "
-     "pulls a page that is not relevant, the AI may still give a confident but wrong answer."),
-    ("medium", "RAG is when the AI searches documents before it answers. It is useful because the AI then knows about our "
-     "company. It works with embeddings and a vector database and top-k chunks. It is very accurate."),
-    ("medium", "RAG gives the model extra documents so the answers are better and more up to date for the business. "
-     "A limit is that it costs money to run."),
-    ("poor", "RAG is a kind of fine-tuning where we train the model again on our data every night so it remembers everything. "
-     "There are no real limits once it is trained."),
+    (
+        "strong",
+        "RAG means the assistant first looks up the most relevant pages in our own documents, then writes its answer "
+        "using only those pages, and shows which pages it used. We would use it because the model alone does not know our "
+        "policies, and our documents change every month. With RAG the answers follow our current documents and staff can "
+        "check the source. One limit: if the search finds the wrong page, or the page is out of date, the answer will be "
+        "wrong too, so we must keep the documents current and measure how often it is right.",
+    ),
+    (
+        "strong",
+        "Think of a librarian. When you ask a question, the system finds the few pages in our files that match, hands "
+        "them to the AI, and the AI answers from those pages with links to them. This lets us use our private, up-to-date "
+        "information without retraining a model, and people can verify each answer. The main limit is retrieval: when it "
+        "pulls a page that is not relevant, the AI may still give a confident but wrong answer.",
+    ),
+    (
+        "medium",
+        "RAG is when the AI searches documents before it answers. It is useful because the AI then knows about our "
+        "company. It works with embeddings and a vector database and top-k chunks. It is very accurate.",
+    ),
+    (
+        "medium",
+        "RAG gives the model extra documents so the answers are better and more up to date for the business. "
+        "A limit is that it costs money to run.",
+    ),
+    (
+        "poor",
+        "RAG is a kind of fine-tuning where we train the model again on our data every night so it remembers everything. "
+        "There are no real limits once it is trained.",
+    ),
     ("poor", "It is an AI thing that makes chatbots smarter. Companies use it because AI is the future."),
 ]
 BANDS = {"strong": (7, 10), "medium": (4, 7), "poor": (0, 4)}
@@ -231,7 +241,9 @@ def measure_grading() -> dict:
     scores: dict[str, list[float]] = {"strong": [], "medium": [], "poor": []}
     in_band = parsed = 0
     for band, answer in GRADING_ANSWERS:
-        text = reply_text(tutor.build_system("review", None, GRADING_TASK), f'Grade my answer. Start with a line "Score: N/10".\n\n{answer}')
+        text = reply_text(
+            tutor.build_system("review", None, GRADING_TASK), f'Grade my answer. Start with a line "Score: N/10".\n\n{answer}'
+        )
         match = SCORE_RE.search(text)
         if not match:
             continue

@@ -85,6 +85,11 @@ def local_think() -> bool:
     return (os.environ.get("LOCAL_THINK") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def tutor_pointing() -> bool:
+    """The tutor may point at parts of the page (TUTOR_POINTING=off stops it)."""
+    return (os.environ.get("TUTOR_POINTING") or "on").strip().lower() not in ("0", "false", "no", "off")
+
+
 def claude_code_model() -> str:
     """Empty = whatever Claude Code uses by default."""
     return (os.environ.get("CLAUDE_CODE_MODEL") or "").strip()

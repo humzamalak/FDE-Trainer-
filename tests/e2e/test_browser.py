@@ -283,3 +283,39 @@ def test_run_after_a_stuck_run_still_finishes(page, server):
     }""")
     assert "Time limit" in stuck[1]
     assert after[2].strip() == "42"
+
+
+def test_tutor_points_at_the_page(page, server):
+    """The page lists what can be pointed at; a [POINT:id:label] tag in the reply becomes a button and the cursor flies there."""
+    asked: list[dict] = []
+
+    def fake_tutor(route):
+        asked.append(route.request.post_data_json)
+        route.fulfill(
+            status=200,
+            content_type="text/plain; charset=utf-8",
+            body="Look at this line [POINT:code-line-1:your first line]. Then `[POINT:code-line-1:x]` stays code. "
+            "This one is not there [POINT:no-such-part:nothing]. Half a tag [POINT:code-li",
+        )
+
+    page.route("**/api/tutor", fake_tutor)
+    page.goto(server["url"] + "/#/lesson/01-python-from-zero/01-values-and-variables")
+    card = page.locator(".block-card", has=page.locator(".CodeMirror")).first
+    card.locator(".CodeMirror").click()
+    card.get_by_role("button", name="Explain my error").click()
+
+    reply = page.locator("#tutorLog .msg.assistant").last
+    chips = reply.locator(".point-chip")
+    chips.first.wait_for()
+    targets = {t["id"]: t["what"] for t in asked[0]["targets"]}
+    assert "code-line-1" in targets and "check-button" in targets and "mark-done" in targets and "heading-1" in targets
+    assert chips.count() == 2 and "your first line" in chips.first.inner_text()
+    assert "[POINT" in reply.locator("code").inner_text()  # a tag inside code is not touched
+    assert "code-li" not in reply.inner_text().replace("code-line-1", "")  # the unfinished tag is hidden
+
+    # The reply pointed by itself: the cursor is showing and the line has a ring.
+    page.locator(".buddy.show").wait_for()
+    assert page.locator(".buddy span").inner_text() == "your first line"
+    assert card.locator(".CodeMirror-code > div.point-ring").count() == 1
+    chips.nth(1).click()  # a part that is not on the page
+    assert "gone" in chips.nth(1).get_attribute("class")

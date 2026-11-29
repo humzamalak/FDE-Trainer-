@@ -29,6 +29,7 @@ fde-trainer/
 │   │   ├── api.js         fetch with token, clear errors, progress + localStorage, tutor stream
 │   │   ├── state.js, dom.js, markdown.js, editor.js, runner.js
 │   │   ├── tutor.js, sidebar.js, widgets.js, practice.js, timer.js
+│   │   ├── pointer.js     The pointing buddy: lists the parts of the page, turns [POINT:...] tags into a cursor
 │   │   └── pages/         dashboard, lesson, drill, review, playground, mock, settings
 │   ├── pyworker.js   Python in a Web Worker (Pyodide); top-level await allowed
 │   ├── sqlworker.js  SQL in a Web Worker (sql.js = SQLite in WebAssembly)
@@ -59,6 +60,7 @@ Saved progress is keyed by block IDs such as `01-python-from-zero/04-loops#ex-su
 ## AI features
 
 - **Tutor** (`/api/tutor`): the system prompt has a stable part (mode, your profile, the lesson) marked with `cache_control`, so repeat questions on a lesson are cheaper. The changing part (your current code) comes after it. Chat history is capped at 30 messages.
+- **Pointing** (`static/js/pointer.js`, `POINT_RULES` in `server/tutor.py`): with each tutor question the page sends a list of its parts as `id: what it is` (lines of the code you are working on, check results, buttons, lesson sections). The tutor may write `[POINT:id:label]` in its reply. The page turns the tag into a button, scrolls to the part and moves a cursor to it. The tutor names an id from the list and never a screen position, so a small local model can do it. Only the tutor points: grading and mock interviews do not.
 - **Generated exercises** (`/api/generate`): Claude must call a `create_exercise` tool (fixed JSON shape). The server checks that the code parses. The **browser** runs the solution (must pass) and the starter (must fail) in Pyodide, then saves it with `verified: true`. AI-written code is never run on your computer's own Python.
 - **Usage** (`/api/usage`): every response's token counts are priced with the values in `.env` and added to `data/usage.json`. When the month's total reaches `MONTHLY_BUDGET_USD`, AI calls stop with a clear message.
 

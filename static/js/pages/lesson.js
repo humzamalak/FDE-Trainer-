@@ -29,7 +29,7 @@ export async function renderLesson(id) {
   const lessons = allLessons();
   const i = lessons.findIndex((l) => l.id === id);
   const label = () => (lessonDone(id) ? "✓ Completed (click to undo)" : "Mark lesson complete");
-  const doneBtn = el("button", { class: "btn primary" }, label());
+  const doneBtn = el("button", { class: "btn primary", "data-point": "mark-done", "data-point-what": "the 'Mark lesson complete' button" }, label());
   doneBtn.onclick = async () => {
     await saveProgress("lessons", id, lessonDone(id) ? null : new Date().toISOString());
     doneBtn.textContent = label();
@@ -37,7 +37,7 @@ export async function renderLesson(id) {
   article.append(el("div", { class: "lesson-nav" },
     i > 0 ? el("a", { class: "btn", href: `#/lesson/${lessons[i - 1].id}` }, "← " + lessons[i - 1].title) : el("span"),
     doneBtn,
-    i < lessons.length - 1 ? el("a", { class: "btn", href: `#/lesson/${lessons[i + 1].id}` }, lessons[i + 1].title + " →") : el("span")));
+    i < lessons.length - 1 ? el("a", { class: "btn", href: `#/lesson/${lessons[i + 1].id}`, "data-point": "next-lesson", "data-point-what": "link to the next lesson" }, lessons[i + 1].title + " →") : el("span")));
   main.append(article);
   refreshEditors(article);
 }

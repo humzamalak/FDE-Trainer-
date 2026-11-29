@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 from server import config, llm
@@ -114,6 +115,33 @@ MODES: dict[str, str] = {
 }
 
 
+# The pointing buddy. The page sends a list of parts the tutor may point at; the tutor writes
+# [POINT:id:label] in its reply; the page turns that into a cursor that flies to the part.
+# Ids, not pixel positions: a small local model follows this far more reliably.
+POINT_RULES = (
+    "The learner sees a page. You can point at parts of it. The parts are listed in <targets> as 'id: what it is'. "
+    "When your answer is about a part of the page, point at it: write [POINT:id:short label] right after you "
+    "mention it, with an id from the list. Point at least once when a listed part is relevant, and at most twice. "
+    "Never invent an id. Example: 'Look at the loop [POINT:code-line-2:the loop]. What does it skip?'"
+)
+POINT_ID_RE = re.compile(r"[A-Za-z0-9-]{1,40}")
+MAX_TARGETS = 45
+
+
+def point_block(targets: list[dict] | None) -> str:
+    """The pointing instructions for the parts the page listed, or "" when there is nothing valid to point at."""
+    lines = []
+    for t in targets or []:
+        if not isinstance(t, dict):
+            continue
+        tid, what = str(t.get("id", "")), " ".join(str(t.get("what", "")).split())[:120]
+        if POINT_ID_RE.fullmatch(tid) and what:
+            lines.append(f"{tid}: {what}")
+    if not lines:
+        return ""
+    return f"{POINT_RULES}\n<targets>\n" + "\n".join(lines[:MAX_TARGETS]) + "\n</targets>"
+
+
 def build_system(mode: str, lesson: dict | None, context: str | None, max_chars: int = 20000) -> list[dict]:
     """System prompt as blocks. The stable part (instructions + profile + lesson) is marked for
     prompt caching, so repeat questions on the same lesson cost much less. The context
@@ -155,11 +183,17 @@ def clean_history(messages: list[dict], limit: int = config.MAX_HISTORY_MESSAGES
     return clean
 
 
-def stream_reply(mode: str, messages: list[dict], lesson: dict | None, context: str | None) -> Iterator[str]:
+def stream_reply(
+    mode: str, messages: list[dict], lesson: dict | None, context: str | None, targets: list[dict] | None = None
+) -> Iterator[str]:
     """Yield the tutor's reply as text chunks, from the backend chosen for this kind of question."""
     feature = llm.feature_of(mode)
     local = llm.backend_for(feature) == "local"
     # About 4 characters per token: leave room in a local model's window for the chat and the reply.
     max_chars = max(2000, config.local_context() * 4 // 3) if local else 20000
     history = clean_history(messages, limit=12 if local else config.MAX_HISTORY_MESSAGES)
-    yield from llm.stream_chat(feature, f"tutor:{mode}", build_system(mode, lesson, context, max_chars), history)
+    system = build_system(mode, lesson, context, max_chars)
+    pointing = point_block(targets) if mode == "tutor" and config.tutor_pointing() else ""
+    if pointing:  # after the cached part: the list changes with the page
+        system.append({"type": "text", "text": pointing})
+    yield from llm.stream_chat(feature, f"tutor:{mode}", system, history)

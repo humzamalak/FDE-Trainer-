@@ -5,6 +5,7 @@ import { api, readLocalProgress, setProgress } from "./api.js";
 import { state } from "./state.js";
 import { wireMenu } from "./sidebar.js";
 import { startStudyTimer } from "./timer.js";
+import { wirePointer } from "./pointer.js";
 import { wireTutor } from "./tutor.js";
 import { renderDashboard } from "./pages/dashboard.js";
 import { renderDrill } from "./pages/drill.js";
@@ -79,6 +80,7 @@ async function init(attempt = 0) {
   if (!init.started) {
     init.started = true;
     wireTutor();
+    wirePointer();
     wireMenu();
     startStudyTimer();
     window.addEventListener("hashchange", route);

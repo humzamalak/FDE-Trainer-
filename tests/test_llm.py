@@ -72,7 +72,11 @@ class FakeOllama(BaseHTTPRequestHandler):
             self.wfile.write(b'{"error":"model not found"}')
             return
         elif body.get("stream"):
-            chunks = [{"message": {"content": "Use a "}}, {"message": {"content": "loop."}}, {"done": True, "done_reason": "stop"}]
+            chunks = [
+                {"message": {"content": "Use a "}},
+                {"message": {"content": "loop."}},
+                {"done": True, "done_reason": "stop"},
+            ]
             payload = "\n".join(json.dumps(c) for c in chunks) + "\n"
         else:
             payload = json.dumps({"message": {"content": json.dumps(FakeOllama.exercise)}, "done": True})

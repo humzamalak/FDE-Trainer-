@@ -68,10 +68,10 @@ export async function reviewItem(itemId, quality) {
 }
 
 // ---------- tutor (streamed text) ----------
-export async function streamTutor({ mode = "tutor", messages, lessonId = null, context = null }, onText) {
+export async function streamTutor({ mode = "tutor", messages, lessonId = null, context = null, targets = null }, onText) {
   let res;
   try {
-    res = await authFetch("/api/tutor", { method: "POST", body: JSON.stringify({ mode, messages, lesson_id: lessonId, context }) });
+    res = await authFetch("/api/tutor", { method: "POST", body: JSON.stringify({ mode, messages, lesson_id: lessonId, context, targets }) });
   } catch (e) {
     const text = "**Cannot reach the app server.** Is the terminal window still open?";
     onText(text);

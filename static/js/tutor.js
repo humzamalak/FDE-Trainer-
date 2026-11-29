@@ -2,7 +2,7 @@
 
 import { $, el, perFrame } from "./dom.js";
 import { api, authFetch, streamTutor } from "./api.js";
-import { renderMarkdown } from "./markdown.js";
+import { pageTargets, pointAtFirst, renderWithPoints } from "./pointer.js";
 import { state } from "./state.js";
 
 const chat = (key) => (state.chats[key] ||= []);
@@ -43,7 +43,7 @@ export function renderTutor() {
   }
   for (const m of messages) {
     const box = el("div", { class: `msg ${m.role}` });
-    renderMarkdown(m.content || "…", box);
+    renderWithPoints(m.content || "…", box);
     log.append(box);
   }
   log.scrollTop = log.scrollHeight;
@@ -60,14 +60,17 @@ export async function askTutor(text, { context = null, mode = "tutor" } = {}) {
   const box = $("#tutorLog").lastElementChild;
   const draw = perFrame((t) => {
     if (state.chatKey !== key) return;
-    renderMarkdown(t, box);
+    renderWithPoints(t, box);
     $("#tutorLog").scrollTop = $("#tutorLog").scrollHeight;
   });
-  await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context }, (t) => {
+  // In tutor mode the page lists what the tutor may point at (see pointer.js).
+  const targets = mode === "tutor" ? pageTargets() : null;
+  await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets }, (t) => {
     reply.content = t;
     draw(t);
   });
   draw.flush();
+  if (state.chatKey === key && box.isConnected) pointAtFirst(box);
   persistChat(key);
 }
 

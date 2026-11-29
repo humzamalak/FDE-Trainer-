@@ -1,6 +1,6 @@
 from datetime import date
 
-from server import config, usage
+from server import config, llm, tutor, usage
 from server.tutor import build_system, clean_history
 
 
@@ -39,3 +39,33 @@ def test_usage_cost_and_budget(tmp_path, monkeypatch):
     assert state["calls"] == 1 and state["cost"] == 0.004 and not state["over_budget"]
     usage.record({"output_tokens": 1000}, "generate", today)
     assert usage.this_month(today)["over_budget"]
+
+
+def test_point_block_keeps_only_valid_targets():
+    targets = [
+        {"id": "code-line-2", "what": "`for n in\n   range(3):`"},
+        {"id": "bad id]", "what": "x"},  # an id the tag format cannot carry
+        {"id": "empty", "what": "  "},
+        "not a dict",
+        *({"id": f"heading-{i}", "what": "section"} for i in range(100)),
+    ]
+    text = tutor.point_block(targets)
+    assert "[POINT:id:short label]" in text
+    assert "code-line-2: `for n in range(3):`" in text  # one line per target
+    assert "bad id" not in text and "empty" not in text
+    assert text.count("\n") == tutor.MAX_TARGETS + 2  # the rules, <targets>, the capped list
+    assert tutor.point_block(None) == "" and tutor.point_block([{"id": "x y", "what": "z"}]) == ""
+
+
+def test_pointing_is_only_for_the_tutor_and_can_be_switched_off(monkeypatch):
+    seen = []
+    monkeypatch.setattr(llm, "stream_chat", lambda feature, label, system, history: seen.append(system) or iter(["ok"]))
+    targets = [{"id": "test-1", "what": "FAILED, add(1, 2) == 3"}]
+    ask = [{"role": "user", "content": "Why?"}]
+    list(tutor.stream_reply("tutor", ask, None, "my code", targets))
+    assert "test-1: FAILED" in seen[-1][-1]["text"] and "cache_control" not in seen[-1][-1]
+    list(tutor.stream_reply("review", ask, None, "my code", targets))  # grading does not point
+    assert "<targets>" not in "".join(b["text"] for b in seen[-1])
+    monkeypatch.setenv("TUTOR_POINTING", "off")
+    list(tutor.stream_reply("tutor", ask, None, "my code", targets))
+    assert "<targets>" not in "".join(b["text"] for b in seen[-1])

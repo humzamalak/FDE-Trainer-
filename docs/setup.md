@@ -172,6 +172,7 @@ This backend is for **your own use on your own computer**. Anthropic does not al
 | `CLAUDE_CODE_MODEL` | (empty) | Model for the `claude-code` backend. Empty = Claude Code's default |
 | `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the `api` backend |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | The model the tutor uses. A smaller model is cheaper; a larger model gives better feedback |
+| `TUTOR_POINTING` | `on` | `off` stops the tutor pointing at parts of the page |
 | `TUTOR_MAX_TOKENS` | `8000` | Maximum length of one tutor reply, thinking included (you pay only for tokens used) |
 | `MONTHLY_BUDGET_USD` | `10` | AI features stop when this month's estimated spend reaches it. `0` = no limit |
 | `PRICE_INPUT_PER_MTOK` … `PRICE_CACHE_READ_PER_MTOK` | `2` / `10` / `2.50` / `0.10` | USD per million tokens (Claude Sonnet 5.5), used to estimate cost. Check the current prices for your model |
