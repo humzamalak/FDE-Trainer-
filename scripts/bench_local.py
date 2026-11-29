@@ -12,6 +12,9 @@ For each model it measures:
              checked in the bundled Pyodide sandbox - never on this computer's own Python
 - pointing:  whether it follows the [POINT:id:label] format the on-page buddy uses
 - grading:   whether its scores for six prepared answers are in the right bands and order
+- long:      the hard cases for a small window: questions about the END of the three longest
+             lessons, whether the largest prompt the app can send still fits, and whether it
+             recalls something you said a few messages ago in a long chat
 
 Results are printed as a table and saved to data/bench_local.json.
 """
@@ -122,6 +125,36 @@ GRADING_ANSWERS = [  # (band, answer); bands: strong 7-10, medium 4-7, poor 0-4
     ("poor", "It is an AI thing that makes chatbots smarter. Companies use it because AI is the future."),
 ]
 BANDS = {"strong": (7, 10), "medium": (4, 7), "poor": (0, 4)}
+
+# Questions whose answer is near the END of a long lesson. Each group of words needs one hit in the reply.
+PROJECTS = "12-portfolio-projects/"
+LONG_CASES = [
+    (
+        PROJECTS + "02-project-1-document-assistant",
+        "In the exercise 'Score an eval run', when does an unanswerable question count as a correct refusal?",
+        [["i do not know"]],
+    ),
+    (
+        PROJECTS + "03-project-2-data-integration",
+        "Which stretch goals does this project offer? List them.",
+        [["incremental"], ["docker compose"]],
+    ),
+    (
+        PROJECTS + "03-project-2-data-integration",
+        "In the exercise 'Clean and validate the rows', what happens when two good rows have the same source_id?",
+        [["later", "latest", "most recent", "newer", "newest"]],
+    ),
+    (
+        PROJECTS + "04-project-3-agent-with-guardrails",
+        "In the exercise 'The agent loop with guardrails', what is the tool result content when a human rejects a write tool?",
+        [["rejected by a human"]],
+    ),
+    (
+        PROJECTS + "04-project-3-agent-with-guardrails",
+        "What are the acceptance criteria for this project?",
+        [["20 "], ["injection"], ["approval", "approv"]],
+    ),
+]
 
 # ---------- helpers ----------
 
@@ -257,13 +290,72 @@ def measure_grading() -> dict:
     return {"parsed": parsed, "in_band": in_band, "of": len(GRADING_ANSWERS), "means": means, "right_order": ordered}
 
 
+def _captured_prompt(mode: str, chat: list[dict], lesson: dict | None, context: str | None, targets: list[dict]) -> dict:
+    """What the app would send for this question, without sending it."""
+    sent: dict = {}
+    real = llm.stream_chat
+    llm.stream_chat = lambda feature, label, system, messages, temperature=None: (  # type: ignore[assignment]
+        sent.update(system=llm.flatten(system), messages=messages) or iter(())
+    )
+    try:
+        list(tutor.stream_reply(mode, chat, lesson, context, targets))
+    finally:
+        llm.stream_chat = real  # type: ignore[assignment]
+    return sent
+
+
+def measure_long() -> dict:
+    """The hard cases for a small window, through the same code path as the app's tutor."""
+    ask = lambda question: [{"role": "user", "content": question}]  # noqa: E731
+    right, details = 0, []
+    for lesson_id, question, groups in LONG_CASES:
+        text = "".join(tutor.stream_reply("tutor", ask(question), CONTENT.lesson(lesson_id), None)).lower()
+        ok = all(any(word in text for word in group) for group in groups)
+        right += ok
+        details.append({"question": question, "ok": ok, "reply": text[:200]})
+
+    # The largest prompt the app can build: the longest lesson, the learner's code, a long chat, 40 things to point at.
+    lesson = CONTENT.lesson(PROJECTS + "04-project-3-agent-with-guardrails")
+    context = "Exercise: The agent loop with guardrails\n" + "result.append(handlers[name](**input))  # my code\n" * 60
+    chat: list[dict] = []
+    for i in range(8):
+        chat.append({"role": "user", "content": f"Question {i}: " + "why does this step fail? " * 20})
+        chat.append({"role": "assistant", "content": "Check the loop and the list of results. " * 30})
+    chat += [
+        {"role": "user", "content": "Remember this for later: my project code name is BLUE HERON."},
+        {"role": "assistant", "content": "OK. I will remember it."},
+        {"role": "user", "content": "Which limits must every agent task have?"},
+        {"role": "assistant", "content": "A maximum number of steps and a maximum cost per task."},
+        {"role": "user", "content": "What is my project code name? Answer in one sentence."},
+    ]
+    targets = [{"id": f"code-line-{i}", "what": "`    result.append(handlers[name](**input))`"} for i in range(40)]
+    sent = _captured_prompt("tutor", chat, lesson, context, targets)
+    body = llm._local_body(sent["system"], sent["messages"], stream=False)
+    body["options"]["num_predict"] = 1
+    prompt_tokens = json.loads(ollama("/api/chat", body).read()).get("prompt_eval_count", 0)
+    room = config.local_context() - config.local_max_tokens()
+    recall = "".join(tutor.stream_reply("tutor", chat, lesson, context, targets))
+    return {
+        "answers": right,
+        "of": len(LONG_CASES),
+        "prompt_tokens": prompt_tokens,
+        "room": room,
+        "fits": 0 < prompt_tokens <= room,
+        "remembers": "heron" in recall.lower() and "cut off at the length limit" not in recall,
+        "details": details,
+    }
+
+
 def overall(r: dict) -> float:
-    """0-100. Exercises that work matter most; then honest grading, pointing and speed."""
+    """0-100. Exercises that work matter most; then honest grading, pointing, speed and the long cases."""
     exercises = r["exercises"]["working"] / max(1, r["exercises"]["of"])
     grading = r["grading"]["in_band"] / r["grading"]["of"] * (1.0 if r["grading"]["right_order"] else 0.5)
     pointing = r["pointing"]["correct"] / r["pointing"]["of"]
     speed = min(1.0, r["speed"]["tokens_per_second"] / 40) * (1.0 if r["speed"]["gpu_percent"] >= 95 else 0.5)
-    return round(100 * (0.40 * exercises + 0.25 * grading + 0.20 * pointing + 0.15 * speed), 1)
+    if "long" not in r:  # a result saved before this measurement existed
+        return round(100 * (0.40 * exercises + 0.25 * grading + 0.20 * pointing + 0.15 * speed), 1)
+    long = 0.6 * r["long"]["answers"] / r["long"]["of"] + 0.25 * r["long"]["fits"] + 0.15 * r["long"]["remembers"]
+    return round(100 * (0.35 * exercises + 0.25 * grading + 0.15 * pointing + 0.15 * speed + 0.10 * long), 1)
 
 
 # ---------- main ----------
@@ -277,6 +369,7 @@ def bench(model: str, exercises: int) -> dict:
         ("speed", lambda: measure_speed(model)),
         ("pointing", measure_pointing),
         ("grading", measure_grading),
+        ("long", measure_long),
         ("exercises", lambda: measure_exercises(exercises)),
     ):
         start = time.time()
@@ -317,13 +410,18 @@ def main() -> None:
     if not results:
         sys.exit("No model could be tested. Is Ollama running, and are the models downloaded?")
     results.sort(key=lambda r: r["score"], reverse=True)
-    print("\nmodel                 score  tok/s  first word  on GPU  exercises  pointing  grading (strong/medium/poor)")
+    print(
+        "\nmodel                 score  tok/s  first word  on GPU  exercises  pointing  long lessons and chats        grading (strong/medium/poor)"
+    )
     for r in results:
-        s, e, p, g = r["speed"], r["exercises"], r["pointing"], r["grading"]
+        s, e, p, g, lo = r["speed"], r["exercises"], r["pointing"], r["grading"], r["long"]
+        long = (
+            f"{lo['answers']}/{lo['of']}, {'fits' if lo['fits'] else 'TOO LONG'}, {'recalls' if lo['remembers'] else 'forgets'}"
+        )
         means = "/".join(str(g["means"][b]) for b in ("strong", "medium", "poor"))
         print(
             f"{r['model']:20} {r['score']:6} {s['tokens_per_second']:6} {s['first_word_seconds']:9}s {s['gpu_percent']:6}% "
-            f"{e['working']:>5}/{e['of']:<4} {p['correct']:>5}/{p['of']:<3} {g['in_band']}/{g['of']} in band, {means}"
+            f"{e['working']:>5}/{e['of']:<4} {p['correct']:>5}/{p['of']:<3}   {long:<29} {g['in_band']}/{g['of']} in band, {means}"
             f"{'' if g['right_order'] else ' (wrong order)'}"
         )
     REAL_DATA_DIR.mkdir(exist_ok=True)

@@ -160,7 +160,7 @@ LOCAL_MODEL=qwen3.5:9b
    .\.venv\Scripts\python.exe scripts\bench_local.py qwen3.5:9b gemma4:12b lfm2.5:8b --write
    ```
    Not sure which models fit? `python scripts/local_setup.py` looks at your graphics card or Mac and lists candidates; with `--run` it also does steps 2 and 3.
-   It measures speed, how much of the model is on the GPU, whether generated exercises really work, whether it follows the pointing format, and whether it grades prepared answers sensibly. `--write` saves the winner as `LOCAL_MODEL` in `.env`. The benchmark needs [Node.js](https://nodejs.org) to check exercises in the bundled Python sandbox.
+   It measures speed, how much of the model is on the GPU, whether generated exercises really work, whether it follows the pointing format, whether it grades prepared answers sensibly, and the hard cases for a small model (questions about the end of the longest lessons, a prompt that must still fit, and recall in a long chat). `--write` saves the winner as `LOCAL_MODEL` in `.env`. The benchmark needs [Node.js](https://nodejs.org) to check exercises in the bundled Python sandbox.
 4. Set `AI_BACKEND=local` (or one feature) in `.env` and restart the app.
 
 A local model sees much less text at once than Claude (`LOCAL_CONTEXT`, 8192 tokens by default). The app makes each question fit: it sends the sections of the lesson that match your question, your code, and the newest part of the chat. So in a very long chat the local tutor forgets the oldest messages first. With more memory (for example a Mac with 36 GB or more), a larger `LOCAL_CONTEXT` lets it see more.
