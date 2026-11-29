@@ -5,6 +5,7 @@ import { api, readLocalProgress, setProgress } from "../api.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 import { voiceCard } from "../voice.js";
+import { clickyCard } from "../clicky.js";
 
 export async function renderSettings() {
   state.lesson = null; renderSidebar();
@@ -35,6 +36,7 @@ export async function renderSettings() {
   } catch (e) { usageCard.append(el("p", { class: "muted" }, e.message)); }
 
   inner.append(await voiceCard());
+  inner.append(await clickyCard());
 
   // Export / import
   const status = el("p", { class: "muted small", role: "status" });

@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import config, llm, usage, voice
+from server import clicky, config, llm, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -591,6 +591,57 @@ async def voice_transcribe(request: Request) -> dict:
     except Exception as exc:  # the model could not be loaded or downloaded
         raise HTTPException(503, f"Speech to text failed: {str(exc)[:200]}") from exc
     return {"text": text}
+
+
+# ---------- Clicky, the desktop buddy (server/clicky.py) ----------
+
+
+class StudyNote(BaseModel):
+    lesson_id: str | None = None
+    context: str | None = None
+
+
+@app.get("/api/clicky")
+def clicky_status() -> dict:
+    return clicky.status()
+
+
+@app.post("/api/clicky/study")
+def clicky_study(note: StudyNote) -> dict:
+    """The page says what the learner is studying, so Clicky's questions can get it."""
+    clicky.note_study(note.lesson_id, note.context)
+    return {"ok": True}
+
+
+@app.post("/api/clicky/start")
+def clicky_start(request: Request) -> dict:
+    return {"problem": clicky.start(request.url.port or config.port())}
+
+
+@app.post("/api/clicky/stop")
+def clicky_stop() -> dict:
+    clicky.stop()
+    return {"problem": None}
+
+
+@app.api_route("/clicky/api/{path:path}", methods=["GET", "POST"])
+async def clicky_bridge(path: str, request: Request) -> StreamingResponse:
+    """Clicky asks its local model through here (it takes this address as its Ollama address).
+    No app token: Clicky is a program, not the page. A web page that tries this is refused,
+    because a browser always sends an Origin header with such a request."""
+    if request.headers.get("origin"):
+        raise HTTPException(403, "This address is for the Clicky program on this computer.")
+    data = await request.body()
+    status, content_type, pieces = await run_in_threadpool(clicky.handle, path, request.method, data, CONTENT.lesson)
+    return StreamingResponse(pieces, status_code=status, media_type=content_type)
+
+
+def clicky_autostart() -> None:
+    if config.clicky_autostart() and clicky.problem() is None:
+        threading.Thread(target=clicky.start, args=(config.port(),), daemon=True).start()
+
+
+app.router.on_startup.append(clicky_autostart)
 
 
 # ---------- static frontend ----------

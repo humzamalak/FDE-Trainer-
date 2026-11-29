@@ -100,6 +100,21 @@ def whisper_model() -> str:
     return (os.environ.get("WHISPER_MODEL") or "base.en").strip()
 
 
+def port() -> int:
+    """The port the app listens on (the start scripts use 8765)."""
+    return int(_float("FDE_PORT", 8765))
+
+
+def clicky_path() -> str:
+    """The folder of the Clicky program (server/clicky.py). Empty = a 'clicky-windows' folder next to this project."""
+    return (os.environ.get("CLICKY_PATH") or "").strip()
+
+
+def clicky_autostart() -> bool:
+    """Start Clicky together with the app."""
+    return (os.environ.get("CLICKY_AUTOSTART") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def claude_code_model() -> str:
     """Empty = whatever Claude Code uses by default."""
     return (os.environ.get("CLAUDE_CODE_MODEL") or "").strip()

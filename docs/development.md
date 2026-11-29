@@ -17,6 +17,7 @@ ruff check . ; ruff format --check . ; mypy
 | `test_progress.py` | Stable IDs (snapshot), migration, SM-2, study time, review queue, mocks, export/import |
 | `test_api.py` | Endpoints, token and host checks, cache headers |
 | `test_tutor.py` | Prompt caching blocks, history cap, cost and budget |
+| `test_clicky.py` | Clicky bridge: lesson and rules added only for the app's window, fits the window, web pages refused |
 | `test_focus.py` | Local models: lesson cut to the matching sections, prompt fits the window, JSON checked against its schema |
 | `test_generate.py` | Exercise generation with a fake API client |
 | `test_vendor.py` | Bundled libraries match their hashes; no external URLs |

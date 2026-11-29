@@ -203,6 +203,8 @@ A question you ask by microphone gets a short answer that is read aloud. **Setti
 | `CLAUDE_CODE_MODEL` | (empty) | Model for the `claude-code` backend. Empty = Claude Code's default |
 | `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the `api` backend |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | The model the tutor uses. A smaller model is cheaper; a larger model gives better feedback |
+| `CLICKY_PATH` | *(a `clicky-windows` folder next to the project)* | Folder of the Clicky desktop buddy ([Clicky](clicky.md)) |
+| `CLICKY_AUTOSTART` | `off` | `on` starts Clicky with the app |
 | `VOICE_INPUT` | `on` | `off` hides the microphone button |
 | `WHISPER_MODEL` | `base.en` | Speech-to-text model: `tiny.en` (fastest), `base.en`, `small.en` (most accurate, about 470 MB) |
 | `TUTOR_POINTING` | `on` | `off` stops the tutor pointing at parts of the page |

@@ -35,7 +35,7 @@ def _free_port() -> int:
 def server(tmp_path_factory):
     data_dir = tmp_path_factory.mktemp("data")
     port = _free_port()
-    env = {**os.environ, "FDE_DATA_DIR": str(data_dir), "ANTHROPIC_API_KEY": "", "AI_BACKEND": "api"}
+    env = {**os.environ, "FDE_DATA_DIR": str(data_dir), "ANTHROPIC_API_KEY": "", "AI_BACKEND": "api", "CLICKY_AUTOSTART": "off"}
     for name in ("AI_BACKEND_TUTOR", "AI_BACKEND_GRADING", "AI_BACKEND_MOCK", "AI_BACKEND_GENERATE"):
         env[name] = ""  # your own .env must not change what the tests see
     # Log to a file, not a pipe: nobody reads a pipe while the tests run, and once its

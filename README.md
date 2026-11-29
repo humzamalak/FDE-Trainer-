@@ -28,6 +28,7 @@ macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To ru
 |---|---|
 | [Setup](docs/setup.md) | install, run, update, and change settings (`.env`) |
 | [Using the app](docs/using-the-app.md) | learn every page and button |
+| [Clicky](docs/clicky.md) | add the desktop buddy that sees your screen, talks and points (Windows, optional) |
 | [How to study](docs/studying.md) | follow the daily routine and the 24-week plan, and know when you are interview-ready |
 | [Costs, security and privacy](docs/costs-and-privacy.md) | understand API cost, the monthly budget, and what leaves your computer |
 | [Troubleshooting](docs/troubleshooting.md) | fix common problems |
