@@ -73,6 +73,7 @@ def test_api_stats_review_and_chats(tmp_path, monkeypatch):
         "written": [],
         "due_quizzes": [],
         "due_cards": [],
+        "gaps": [],
     }  # unknown key ignored
     assert client.post("/api/progress", json={"section": "activity", "key": "x", "value": 1}).status_code == 400
 

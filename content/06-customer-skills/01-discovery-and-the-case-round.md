@@ -43,6 +43,26 @@ The customer says: "Our IT service desk is overwhelmed. We get 4,000 tickets a m
 - At least two distinct options (e.g. self-service answer bot from KB; ticket triage/routing and draft replies for agents; automation of top repetitive requests) with honest trade-offs
 - Recommends a narrow first milestone (e.g. auto-triage + suggested replies for the top 3 categories) with a measurable metric (resolution time, deflection rate, agent time saved)
 - Mentions human-in-the-loop and a pilot
+--- model ---
+**1. Discovery questions**
+
+1. What does "fixed" mean to you: shorter waiting time, fewer tickets, lower cost? What is the number today?
+2. Show me how one ticket moves from arrival to closed.
+3. What are the top ten ticket types, and how many of each per month?
+4. Which types need a person, and which are the same answer each time?
+5. Which ticket system do you use, and does it have an API?
+6. How good is the knowledge base? Who keeps it up to date?
+7. Do tickets contain sensitive data, for example passwords or HR matters?
+8. How large is the team, what is the budget and the deadline, and who decides at the end of a pilot?
+
+**2. Two options**
+
+- **A: self-service answers.** Staff ask a question and get an answer from the knowledge base, with the source. Removes simple tickets before they are created. Trade-off: only as good as the knowledge base, and a wrong answer goes directly to a user.
+- **B: help for agents.** Each new ticket gets a category, a team and a draft reply; the agent checks and sends. Trade-off: saves less at first, but a person checks each reply, so the risk is low, and we learn which answers are missing.
+
+**3. First milestone**
+
+Option B for the top 3 ticket types, with 5 agents, for 4 weeks. Metric: median time to resolve for those types, against the 4 weeks before. Target: 30% lower. The agent approves every reply. If the drafts are accepted without edits more than 80% of the time, option A is the next phase for those types.
 :::
 
 :::quiz

@@ -2,7 +2,7 @@
 // The cards for the AI backends, options and profile (setup.js), voice (voice.js) and Clicky
 // (clicky.js) are drawn here too.
 
-import { $, el } from "../dom.js";
+import { $, el, safeStorage } from "../dom.js";
 import { api, readLocalProgress, setProgress } from "../api.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
@@ -54,6 +54,7 @@ export async function renderSettings() {
     const a = el("a", { href: URL.createObjectURL(blob), download: `fde-trainer-export-${data.exported}.json` });
     document.body.append(a); a.click(); a.remove();
     status.textContent = "Export saved to your Downloads folder.";
+    try { safeStorage()?.setItem("lastExport", new Date().toISOString()); } catch (e) { /* the Today reminder may show again */ }
   };
   const importBtn = el("button", { class: "btn" }, "Import");
   importBtn.onclick = async () => {

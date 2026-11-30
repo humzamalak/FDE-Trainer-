@@ -122,6 +122,16 @@ This is portfolio project 1. On your machine: index 30–100 public documentatio
 - Retrieval settings (top-k, hybrid or not, reranking or not) with a reason
 - Prompt grounds answers in context, requires citations, handles "not found"
 - Mentions access control/metadata filters, re-indexing, and an evaluation plan
+--- model ---
+An example design. Yours can differ, but each choice needs a reason.
+
+- **Chunking:** split on headings, then to about 500 tokens with 50 tokens of overlap. Headings keep one topic per chunk. The overlap keeps sentences that cross a boundary.
+- **Embedding model:** one hosted embedding model, named with its dimension (for example 1,024). I keep the name with each vector, so I know when to re-index.
+- **Store:** PostgreSQL with pgvector in Docker. Each row has the text, the vector, the source URL, the page title and the date fetched.
+- **Retrieval:** hybrid: vector search and keyword search, 20 candidates each, merged, top 5 to the model. Keyword search finds exact names such as `sbatch`, which vectors miss. No reranker yet: I add one only if the evals show a need.
+- **Prompt:** "Answer only from the context. Cite the source number after each claim. If the context does not contain the answer, say you do not know and name the service desk."
+- **Not found:** if the best similarity score is under a threshold, the model is not called; the user gets the "not found" answer.
+- **Governance:** a metadata filter per user group, a nightly re-index of changed pages, and an eval set of 30 questions with expected sources.
 :::
 
 :::quiz

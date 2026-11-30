@@ -107,15 +107,15 @@ let starting = false;     // true while the browser asks for the microphone
 let modelReady = true;    // false until the speech model has been downloaded once
 
 // The status line of voice input. `bad` shows it as an error.
-function setStatus(text, bad = false) {
-  const box = $("#voiceStatus");
+const statusSetter = (box) => (text, bad = false) => {
   box.textContent = text;
   box.classList.toggle("bad", bad);
-}
+};
 
 // Ask for the microphone and record until the button is clicked again, Esc is pressed, or the
 // time limit. Then send the WAV to the server and call onQuestion with the words.
-async function startRecording(onQuestion) {
+// mic: the button that shows "recording"; setStatus(text, bad): where the progress line goes.
+async function startRecording(onQuestion, mic = $("#tutorMic"), setStatus = statusSetter($("#voiceStatus"))) {
   if (starting) return; // a second click before the microphone opened
   starting = true;
   let stream;
@@ -137,8 +137,8 @@ async function startRecording(onQuestion) {
     clearTimeout(limit);
     stream.getTracks().forEach((t) => t.stop());
     recorder = null;
-    $("#tutorMic").classList.remove("on");
-    $("#tutorMic").setAttribute("aria-pressed", "false");
+    mic.classList.remove("on");
+    mic.setAttribute("aria-pressed", "false");
     if (rec.cancelled) { setStatus(""); return; }
     setStatus(modelReady ? "Writing down what you said…" : "Getting the speech model (about 150 MB, the first time only)…");
     try {
@@ -156,9 +156,20 @@ async function startRecording(onQuestion) {
   };
   recorder = rec;
   rec.start();
-  $("#tutorMic").classList.add("on");
-  $("#tutorMic").setAttribute("aria-pressed", "true");
+  mic.classList.add("on");
+  mic.setAttribute("aria-pressed", "true");
   setStatus("Listening… Click the microphone again to send. Esc cancels.");
+}
+
+// A microphone button for another page (mock interviews): returns the button, hidden until the
+// server says speech to text is ready. onText(words) gets what you said.
+export function micButton(statusBox, onText) {
+  const mic = el("button", { class: "btn mic", type: "button", "aria-pressed": "false", "aria-label": "Answer by voice", title: "Answer by voice", hidden: "" }, "🎤");
+  mic.onclick = () => (recorder ? recorder.stop() : startRecording(onText, mic, statusSetter(statusBox)));
+  if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+    api("/api/voice").then((s) => { mic.hidden = !s.ready; modelReady = !!s.downloaded; }).catch(() => {});
+  }
+  return mic;
 }
 
 // onQuestion(text): called with the words of a spoken question.

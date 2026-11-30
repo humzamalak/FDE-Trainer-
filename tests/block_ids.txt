@@ -407,3 +407,15 @@
 13-engineering-practice/03-writing-like-an-fde#q-1
 13-engineering-practice/03-writing-like-an-fde#wr-rewrite-for-the-executive
 13-engineering-practice/03-writing-like-an-fde#wr-write-a-decision-record
+14-weekly-customer-practice/01-what-problem-are-we-solving#wr-the-first-five-questions
+14-weekly-customer-practice/02-say-it-back#wr-summarise-a-long-answer
+14-weekly-customer-practice/03-explain-without-jargon#wr-explain-an-api-to-a-shop-owner
+14-weekly-customer-practice/04-break-down-a-vague-goal#wr-late-reports
+14-weekly-customer-practice/05-give-options-not-answers#wr-three-ways-to-handle-the-invoices
+14-weekly-customer-practice/06-say-no-with-a-way-forward#wr-the-impossible-deadline
+14-weekly-customer-practice/07-define-success-with-a-number#wr-from-better-to-a-number
+14-weekly-customer-practice/08-bad-news-early#wr-the-delay-message
+14-weekly-customer-practice/09-handle-i-want-ai#wr-the-chief-executive-who-read-an-article
+14-weekly-customer-practice/10-estimate-in-front-of-a-customer#wr-how-long-will-it-take
+14-weekly-customer-practice/11-disagree-with-a-customer#wr-skip-the-test-phase
+14-weekly-customer-practice/12-close-a-meeting#wr-the-last-two-minutes

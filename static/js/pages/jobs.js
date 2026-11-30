@@ -25,9 +25,10 @@ export function renderJobs() {
   const again = () => { if (!stale()) renderJobs(); };  // not if you left the page while it saved
   const save = async () => { status.textContent = "Saving…"; await saveProgress("applications", null, rows); status.textContent = "Saved."; };
   const counts = STAGES.map((s) => [s, rows.filter((r) => r.stage === s).length]).filter(([, n]) => n);
-  const table = el("table", { class: "result-table jobs" },
-    el("thead", {}, el("tr", {}, [...FIELDS.map(([, label]) => el("th", {}, label)), el("th", {}, "")])),
-    el("tbody", {}, rows.map((row, i) => el("tr", {},
+  const table = el("table", { class: "result-table jobs card-table" },
+    el("thead", {}, el("tr", {}, [...FIELDS.map(([, label]) => el("th", {}, label)), el("th", {}, el("span", { class: "sr-only" }, "Actions"))])),
+    el("tbody", {}, rows.length ? "" : el("tr", { class: "empty-row" }, el("td", { colspan: FIELDS.length + 1 }, "No applications yet. Click \"Add application\" to add the first one.")),
+      rows.map((row, i) => el("tr", {},
       ...FIELDS.map(([key, label]) => el("td", {}, key === "stage"
         ? el("select", { "aria-label": label, onchange: (e) => { row.stage = e.target.value; save(); } },
           STAGES.map((s) => el("option", { value: s, selected: (row.stage || STAGES[0]) === s }, s)))

@@ -71,6 +71,24 @@ Write a status update for a pilot where the model's accuracy is 82% against a ta
 - Impact in business terms and a clear decision or help needed from the customer, with a date
 - Facts about accuracy without excuses; a plan to close the gap (error analysis, the second data source)
 - Short, scannable structure
+--- model ---
+**Status: AMBER.** Accuracy is 82% against the target of 90%, and we do not have access to the second data source that we need to close the gap.
+
+**Impact.** At 82%, about 1 answer in 5 needs a correction by staff. That is not good enough to go beyond the pilot group. The go-live decision on 30 June is at risk.
+
+**Decision needed.** Access to the contracts database from the data team by Friday 13 June. Can you help us to get this? Each week of delay moves go-live by one week.
+
+**Done this week**
+
+- Tested 200 real questions: 164 correct.
+- Read the 36 errors: 21 need data from the contracts database; 9 are retrieval errors that we can fix; 6 are unclear questions.
+- 14 of 15 pilot users say the interface is easy to use.
+
+**Next week**
+
+- Fix the 9 retrieval errors. We expect about 86%.
+- Connect the contracts database, if we get access. We expect 90% or more.
+- Test again and report on Friday.
 :::
 
 :::cards Incidents and status

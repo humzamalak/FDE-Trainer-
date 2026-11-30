@@ -137,6 +137,40 @@ On your own machine: create a venv, `pip install anthropic`, set `ANTHROPIC_API_
 - Prints usage and stop_reason
 - Multi-turn: appends the assistant reply to messages before the next user turn
 - Mentions or handles errors/timeouts
+--- model ---
+This is one good shape for the script. Yours can differ. Use a current model name from the provider's documentation.
+
+```py
+import os
+import anthropic
+
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=30)
+messages = []
+
+def ask(text):
+    messages.append({"role": "user", "content": text})
+    try:
+        reply = client.messages.create(
+            model=os.environ["MODEL"],
+            max_tokens=300,
+            system="You are a concise HPC support engineer.",
+            messages=messages,
+        )
+    except anthropic.APIError as error:
+        messages.pop()
+        print("API error:", error)
+        return
+    answer = reply.content[0].text
+    messages.append({"role": "assistant", "content": answer})
+    print(answer)
+    print(reply.usage.input_tokens, reply.usage.output_tokens, reply.stop_reason)
+
+ask("Explain Slurm's sbatch in 3 sentences.")
+ask("Show a minimal job script.")
+ask("How do I ask for one GPU?")
+```
+
+Check your version for these points: the key comes from the environment; `max_tokens` and a system prompt are set; usage and stop reason are printed; each assistant reply is added to `messages` before the next question; an API error does not crash the program.
 :::
 
 :::quiz

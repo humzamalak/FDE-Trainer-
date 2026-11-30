@@ -181,6 +181,23 @@ You imported a customer's 5,000-row user export. 4,870 rows imported. 130 were r
 - Says what you need from them (fixed rows, a decision on date format, a department mapping) and attaches or offers the list
 - Says what you did NOT assume (e.g. did not guess dates or merge duplicates silently)
 - Clear next step and timeline; plain language, under 120 words
+--- model ---
+Subject: User import: 4,870 of 5,000 rows imported, 130 need your input
+
+Hi Sam,
+
+4,870 of the 5,000 users are imported. 130 rows were rejected:
+
+- 90 have an email that is already in the file. I did not merge them, because I cannot know which row is correct.
+- 30 have a date I cannot read, for example 03/04/21. I did not guess the format.
+- 10 have a department that is not in your list.
+
+The 130 rows are attached, with the reason for each.
+
+I need from you: which duplicate to keep, the date format, and a department for the 10. When I have these, I import the rest on the same day.
+
+Thanks,
+Alex
 :::
 
 :::quiz

@@ -20,9 +20,11 @@ export async function renderDashboard() {
   if (stale()) return;
   // The numbers for the tiles. "Continue" goes to the lesson you opened last if it is not done,
   // else to the first lesson that is not done.
+  // The weekly customer practice runs next to the main tracks (see the Today page), so it never is "the next lesson".
+  const weeklyIds = new Set(state.curriculum.filter((t) => t.weekly).flatMap((t) => t.lessons.map((l) => l.id)));
   const lessons = allLessons();
   const done = lessons.filter((l) => lessonDone(l.id)).length;
-  const next = lessons.find((l) => !lessonDone(l.id));
+  const next = lessons.find((l) => !lessonDone(l.id) && !weeklyIds.has(l.id)) || lessons.find((l) => !lessonDone(l.id));
   const last = state.progress.last_lesson && lessons.find((l) => l.id === state.progress.last_lesson);
   const target = last && !lessonDone(last.id) ? last : next;
   const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
@@ -42,15 +44,15 @@ export async function renderDashboard() {
   const inner = el("div", { class: "inner" });
   inner.append(
     el("h1", {}, "Zero to interview-ready"),
-    el("p", { class: "muted" }, "Work through the tracks in order. Each lesson has live examples and exercises that run in your browser. Use the tutor when you are stuck. Do the mock interviews when you finish track 7."),
+    el("p", { class: "muted" }, "Each day, open Today: it gives you the reviews that are due, then the next lesson. Work through the tracks in order. Do one customer practice each week from week 1, and the mock interviews from track 6 onwards."),
     await startCard(),
     !state.tutorReady ? el("div", { class: "notice" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
     el("div", { class: "card" },
       el("div", { class: "grid" },
         tile("LESSONS DONE", `${done} / ${lessons.length}`, el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })), target ? `#/lesson/${target.id}` : null),
         tile("DUE FOR REVIEW TODAY", String(due + dueConcepts),
-          el("div", { class: "muted small" }, due + dueConcepts ? `${plural(due, "exercise")} (Drill) · ${plural(dueConcepts, "concept")} (Review) →` : "Nothing due. Pass exercises and answer quizzes to add items."),
-          due ? "#/drill/due" : "#/review"),
+          el("div", { class: "muted small" }, due + dueConcepts ? `${plural(due, "exercise")} · ${plural(dueConcepts, "concept")} · open Today →` : "Nothing due. Pass exercises and answer quizzes to add items."),
+          "#/today"),
         tile("EXERCISES PASSED", t ? `${t.exercises_passed} / ${t.exercises}` : "–", el("div", { class: "muted small" }, "Practise in Drill →"), "#/drill"),
         tile("STUDY STREAK", stats ? plural(stats.streak, "day") : "–",
           el("div", { class: "muted small" }, stats ? `${stats.active_days} study days in total` : "")),
@@ -60,7 +62,8 @@ export async function renderDashboard() {
         tile("QUIZ ACCURACY", quizPct === null ? "–" : `${quizPct}%`,
           el("div", { class: "muted small" }, wrong > 0 ? `Review ${plural(wrong, "wrong answer")} →` : "Review queue →"), "#/review")),
       el("div", { class: "toolbar", style: "margin-top:16px" },
-        target ? el("a", { class: "btn primary", href: `#/lesson/${target.id}` }, `Continue: ${target.title}`)
+        el("a", { class: "btn primary", href: "#/today" }, "Start today's session"),
+        target ? el("a", { class: "btn", href: `#/lesson/${target.id}` }, `Continue: ${target.title}`)
           : el("span", { class: "muted" }, "All lessons done. Do mock interviews."),
         el("a", { class: "btn", href: due ? "#/drill/due" : "#/drill" }, due ? `Review ${due} due` : "Timed drill (20 min)"),
         el("a", { class: "btn", href: "#/review" }, "Review queue"))),
@@ -130,7 +133,7 @@ function planCard(plan) {
   if (!plan) {
     const start = el("input", { type: "date", "aria-label": "Plan start date", value: new Date().toISOString().slice(0, 10) });
     const hours = el("input", { type: "number", min: "3", max: "40", step: "1", "aria-label": "Hours per week", value: String(DEFAULT_WEEKLY_HOURS), style: "width:5em" });
-    return el("div", { class: "card" }, el("h2", {}, "Your study plan"),
+    return el("div", { class: "card", id: "planCard" }, el("h2", {}, "Your study plan"),
       el("p", { class: "small" }, "The tracks are planned for 24 weeks at about 10 hours per week. Set your start date and your real hours per week. The dashboard then shows where you should be and whether you are ahead or behind."),
       el("div", { class: "toolbar" }, el("label", {}, "Start ", start), el("label", {}, "Hours per week ", hours),
         el("button", { class: "btn primary", onclick: async () => {
@@ -158,13 +161,14 @@ function skillCard(skills, placement) {
     if (s.exercises) parts.push(`${s.exercises_passed}/${s.exercises} exercises`);
     if (s.quiz_accuracy !== null) parts.push(`quiz ${s.quiz_accuracy}%`);
     if (s.written_average !== null) parts.push(`written ${s.written_average}/10`);
+    if (s.mock_pass_rate != null) parts.push(`mocks ${s.mock_pass_rate}% passed`);
     const placed = placement?.skills?.[s.skill];
     return el("div", { class: "skill-row" },
       el("div", { class: "skill-name" }, s.name), el("div", { class: "bar" }, el("i", { style: `width:${s.score}%` })),
       el("div", { class: "muted small" }, `${s.score}% · ${parts.join(" · ")}${placed !== undefined ? ` · placement ${placed}%` : ""}`));
   });
   return el("div", { class: "card" }, el("h2", {}, "Skill map"),
-    el("p", { class: "muted small" }, "Each bar is how well you did (exercises, quizzes, written grades) times how much of the skill you have covered. The weakest bar is usually the best place to spend the next hour."),
+    el("p", { class: "muted small" }, "Each bar is how well you did (exercises passed without the solution open, quizzes, written grades, your last 3 mock interviews) times how much of the skill you have covered. The weakest bar is usually the best place to spend the next hour."),
     ...rows,
-    el("div", { class: "toolbar" }, el("a", { class: "btn", href: "#/placement" }, placement ? `Retake placement test (last: ${placement.date})` : "Take the placement test (15 min)")));
+    el("div", { class: "toolbar" }, el("a", { class: "btn", href: "#/placement" }, placement ? `Retake placement test (last: ${placement.date})` : "Take the placement test (about 10 min)")));
 }

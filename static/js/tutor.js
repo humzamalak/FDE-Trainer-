@@ -9,6 +9,17 @@ import { readAloud, speak, stopSpeaking, wireVoice } from "./voice.js";
 // The messages of one chat. Makes an empty list the first time.
 const chat = (key) => (state.chats[key] ||= []);
 
+// The reply being written, if any: the Send button becomes Stop while it runs.
+let running = null;
+function showStop(on) {
+  const button = $("#tutorSend");
+  if (!button) return;
+  button.textContent = on ? "Stop" : "Send";
+  button.classList.toggle("stop", on);
+  button.setAttribute("aria-label", on ? "Stop the reply" : "Send");
+}
+export const stopTutor = () => running?.abort();
+
 // Switch to the chat of a lesson or page; the first time, load it from the server.
 // The second `in` check: if a chat was started while the saved one loaded, the new one stays.
 export async function setChatKey(key) {
@@ -77,15 +88,22 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   });
   // In tutor mode the page lists what the tutor may point at (see pointer.js).
   const targets = mode === "tutor" ? pageTargets() : null;
-  // The server gets every message but the empty reply.
-  await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets, spoken }, (t) => {
-    reply.content = t;
-    draw(t);
-  });
+  running?.abort(); // a new question stops the old reply
+  const controller = new AbortController();
+  running = controller;
+  showStop(true);
+  try {
+    await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets, spoken, signal: controller.signal }, (t) => {
+      reply.content = t;
+      draw(t);
+    });
+  } finally {
+    if (running === controller) { running = null; showStop(false); }
+  }
   // The reply is complete: point at the first part it names, read it aloud if wanted, save the chat.
   draw.flush();
   if (state.chatKey === key && box.isConnected) pointAtFirst(box);
-  if ((spoken || readAloud()) && state.chatKey === key && !replyFailed(reply.content)) speak(reply.content);
+  if ((spoken || readAloud()) && state.chatKey === key && !controller.signal.aborted && !replyFailed(reply.content)) speak(reply.content);
   persistChat(key);
 }
 
@@ -107,10 +125,12 @@ export async function refreshUsage() {
 export function wireTutor() {
   $("#tutorToggle").onclick = () => ($("#tutor").classList.contains("hidden") ? openTutor() : $("#tutor").classList.add("hidden"));
   $("#tutorClose").onclick = () => { stopSpeaking(); $("#tutor").classList.add("hidden"); };
-  $("#tutorClear").onclick = () => { stopSpeaking(); state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };
+  $("#tutorLog").closest(".tutor").addEventListener("keydown", (e) => { if (e.key === "Escape" && running) { e.preventDefault(); stopTutor(); } });
+  $("#tutorClear").onclick = () => { stopSpeaking(); stopTutor(); state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };
   wireVoice((words) => askTutor(words, { spoken: true }));
   $("#tutorForm").onsubmit = (e) => {
     e.preventDefault();
+    if (running && e.submitter?.id === "tutorSend") { stopTutor(); return; }
     const text = $("#tutorInput").value.trim();
     if (!text) return;
     $("#tutorInput").value = "";

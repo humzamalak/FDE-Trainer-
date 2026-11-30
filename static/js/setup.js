@@ -146,6 +146,18 @@ export async function profileCard() {
 
 // ---------- Dashboard: the first steps ----------
 
+// A step's button: a page link, or "scroll:<id>" to move to a card on this page.
+function stepLink([target, label]) {
+  if (!target.startsWith("scroll:")) return el("a", { class: "btn", href: target, style: "margin-top:6px" }, label);
+  const go = () => {
+    const card = document.getElementById(target.slice(7));
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.querySelector("input, button")?.focus({ preventScroll: true });
+  };
+  return el("button", { class: "btn", type: "button", style: "margin-top:6px;display:block", onclick: go }, label);
+}
+
 // The guide shows until every step is done or you hide it.
 // Returns "" (nothing to show) when it is hidden, when all steps are done, or when the server
 // does not answer. A step is done when the settings or the saved progress say so.
@@ -162,10 +174,10 @@ export async function startCard() {
       link: ["#/settings", tutor.problem ? "Open Settings" : "Change"] },
     { done: s.profile.trim().length > 20, title: "Tell the tutor about you",
       text: "Your role, what you are good at and your goal. The tutor uses it to choose examples.", link: ["#/settings", "Write it in Settings"] },
-    { done: !!p.placement, title: "Take the placement test",
+    { done: !!p.placement?.date, title: "Take the placement test",
       text: "About 10 minutes. It shows where to start, so you do not repeat what you know.", link: ["#/placement", "Start the test"] },
     { done: !!p.plan?.start, title: "Set your study plan",
-      text: "Your start date and hours per week, in \"Your study plan\" on this page. The dashboard then shows if you are on plan.", link: null },
+      text: "Your start date and hours per week, in \"Your study plan\" on this page. The dashboard then shows if you are on plan.", link: ["scroll:planCard", "Set your plan"] },
     { done: Object.keys(p.lessons || {}).length > 0 || Object.keys(p.exercises || {}).length > 0, title: "Do your first lesson",
       text: "Read, run the examples, then do every exercise. Click Check to test your code.", link: [`#/lesson/${state.curriculum?.[0]?.lessons?.[0]?.id || ""}`, "Open the first lesson"] },
   ];
@@ -178,7 +190,7 @@ export async function startCard() {
       el("span", { class: "check", "aria-hidden": "true" }, step.done ? "✓" : ""),
       el("div", {}, el("strong", {}, step.title), step.done ? el("span", { class: "muted small" }, " (done)") : "",
         el("div", { class: "muted small" }, step.text),
-        step.link && !step.done ? el("a", { class: "btn", href: step.link[0], style: "margin-top:6px" }, step.link[1]) : "")))),
+        step.link && !step.done ? stepLink(step.link) : "")))),
     el("button", { class: "btn", onclick: () => { try { storage?.setItem(HIDE_KEY, "1"); } catch (e) { /* no storage */ } card.remove(); } }, "Hide this guide"));
   return card;
 }

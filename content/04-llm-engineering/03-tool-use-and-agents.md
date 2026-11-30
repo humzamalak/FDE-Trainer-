@@ -162,6 +162,20 @@ A customer wants to "use an AI agent" to process 3,000 grant applications: extra
 - Human-in-the-loop for decisions; audit log
 - Testing: labelled sample set, field-level accuracy, eligibility precision/recall, spot checks
 - Mentions cost/throughput (batch API) and data protection
+--- model ---
+**A workflow, not an agent.** Every application goes through the same steps. Fixed steps are predictable, each step can be tested, and each decision can be audited. An agent that chooses its own steps adds risk and gives nothing here.
+
+**Steps**
+
+1. Extract applicant, amount and topic with structured output (a JSON schema). Validate the result in code.
+2. Check the eligibility rules in normal code where a rule is exact (amount limit, deadline, institution type). Use the model only for rules that need judgement, and make it quote the text it used.
+3. Draft the decision letter from a template, with the facts and the rule results.
+4. A person reads each draft and approves, edits or rejects it. No letter goes out without this.
+5. Log every step: inputs, outputs, model version, who approved.
+
+**Testing.** Label 100 to 200 past applications by hand. Measure accuracy per field for step 1, and precision and recall for eligibility in step 2. Spot-check 5% of live decisions each week.
+
+**Also.** 3,000 applications do not need real-time answers, so the batch API cuts the cost by about half. Applications contain personal data: agree where the data is processed and for how long it is kept.
 :::
 
 :::quiz

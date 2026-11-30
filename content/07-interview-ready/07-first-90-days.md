@@ -34,6 +34,27 @@ Write your 90-day plan for this situation (about 300 words): you join an AI comp
 - Governance from the start (DPIA, data sources, access control, logging)
 - Regular communication and feedback to the product team
 - Days 61–90 measure, plan the next phase and hand over (documentation, training, monitoring)
+--- model ---
+**Days 1–30: learn, and one small win.**
+
+- Learn our product well enough to demo it and to know its limits.
+- Meet each stakeholder and ask one main question. Research computing: "Which questions do you answer again and again?" Information security: "What must be true before you approve this?" The data protection officer: "What does the DPIA need?" The IT service desk: "Which tickets could this take?" Five researchers: "Show me the last time you were stuck."
+- Start the DPIA in week 1, because it takes the longest.
+- Agree the document sources, the access rules and the logging.
+- Early win by day 30: a demo that answers questions on one small, public set of documents, with citations.
+
+**Days 31–60: the pilot.**
+
+- Build an eval set of 100 real questions with the research computing team.
+- Run a pilot with 30 researchers in two departments.
+- Metric: 85% of answers correct with a citation, and 20% fewer tickets from the pilot group.
+- A status update to the sponsor each Friday. Product gaps go to our product team each week, with examples.
+
+**Days 61–90: measure, decide, hand over.**
+
+- Measure against the baseline, and present the results and the costs to the sponsor.
+- Propose phase 2: more sources, more departments, what it needs.
+- Hand over: a runbook, monitoring with alarms, training for the service desk, and a named owner at the university.
 :::
 
 :::checklist Use this when you start your real FDE job

@@ -1,12 +1,14 @@
 // Mock interviews. Every mock is saved (data/mocks.json) with its verdict, so you can see progress.
 
 import { $, el, perFrame, safeStorage, routeGuard } from "../dom.js";
+import { setLeaveGuard } from "../nav.js";
 import { api, authFetch, streamTutor } from "../api.js";
 import { makeEditor } from "../editor.js";
 import { renderMarkdown } from "../markdown.js";
 import { runner, showResult } from "../runner.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
+import { canSpeak, micButton, speak, stopSpeaking } from "../voice.js";
 
 // The interview types. mode: the tutor mode on the server. start: the candidate's first line, which
 // the page sends for you when you press Start. editor: the round has a code editor.
@@ -52,7 +54,7 @@ export async function renderMockMenu() {
   const main = $("#main");
   main.innerHTML = "";
   const inner = el("div", { class: "inner" }, el("h1", {}, "Mock interviews"),
-    el("p", { class: "muted" }, "Do these from track 7 onwards. Do each type at least 3 times. Read the feedback and fix the top gap before the next mock. When each type passes, run a full loop day."),
+    el("p", { class: "muted" }, "Start the customer case and the behavioural mock early (from track 6); do the others when you reach their track. Each mock uses a scenario from a fixed bank, with a fixed rubric, so two mocks of one type compare. Do each type at least 3 times. Fix the top gap before the next mock. When each type passes, run a full loop day."),
     el("div", { class: "toolbar" }, el("a", { class: "btn primary", href: "#/loop" }, "Full loop day (about 3.5 hours)")));
   if (!state.tutorReady) inner.append(el("div", { class: "notice" }, `Mock interviews need the AI tutor. ${state.tutorHelp}`));
   const grid = el("div", { class: "grid" });
@@ -99,6 +101,9 @@ export function renderMock(mode) {
   if (!m) return renderMockMenu();
   state.lesson = null; state.chatKey = `mock:${mode}`; renderSidebar();
   $("#tutor").classList.add("hidden");
+  let scenario = null; // from the scenario bank (content/scenarios.json): chosen by the server when you press Start
+  let finished = false; // feedback was asked for, or the time is up: no more answers
+  let begun = false;
   // The id is the start time plus the mode, so every attempt is saved as a new mock.
   const started = new Date().toISOString().slice(0, 19);
   const mockId = `${started.replace(/[^0-9]/g, "")}-${mode}`;
@@ -111,7 +116,11 @@ export function renderMock(mode) {
   let editor = null;
   let interval = null;
 
-  const save = () => authFetch(`/api/mocks/${mockId}`, { method: "PUT", body: JSON.stringify({ mode, started, messages }) }).catch(() => {});
+  const save = () => authFetch(`/api/mocks/${mockId}`, { method: "PUT", body: JSON.stringify({ mode, started, messages, scenario_id: scenario?.id || null }) }).catch(() => {});
+  // Voice: a real round is spoken. Answer by microphone; hear the interviewer if you tick "Read aloud".
+  const voiceStatus = el("div", { class: "voice-status small", role: "status" });
+  const aloud = el("input", { type: "checkbox", id: "mockAloud" });
+  aloud.onchange = () => { if (!aloud.checked) stopSpeaking(); };
   const draw = () => {
     log.innerHTML = "";
     messages.forEach((msg, i) => {
@@ -130,10 +139,11 @@ export function renderMock(mode) {
     draw();
     const box = log.lastElementChild;
     const paint = perFrame((t) => { renderMarkdown(t, box); log.scrollTop = log.scrollHeight; });
-    await streamTutor({ mode, messages: messages.slice(0, -1), context: withCode && editor ? `Candidate's current code:\n${editor.getValue()}` : null }, (t) => {
+    await streamTutor({ mode, scenarioId: scenario?.id || null, messages: messages.slice(0, -1), context: withCode && editor ? `Candidate's current code:\n${editor.getValue()}` : null }, (t) => {
       reply.content = t; paint(t);
     });
     paint.flush();
+    if (aloud.checked && document.body.contains(log)) speak(reply.content);
     save();
   };
   // The countdown only informs: nothing is stopped at zero. It ends when you leave the page.
@@ -143,42 +153,72 @@ export function renderMock(mode) {
     interval = setInterval(() => {
       left -= 1;
       timer.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-      if (left <= 0) { clearInterval(interval); timer.textContent = "Time up"; }
-      if (!document.body.contains(timer)) clearInterval(interval);
+      if (!document.body.contains(timer)) { clearInterval(interval); return; }
+      // A real round stops at the time limit. So does this one: the interviewer gives feedback on what you did in time.
+      if (left <= 0) { clearInterval(interval); timer.textContent = "Time up"; finish("The time is up."); }
     }, 1000);
   };
-  const form = el("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { input.value = ""; send(t, true); } } },
-    input, el("button", { class: "btn primary" }, "Send"));
+  const sendBtn = el("button", { class: "btn primary" }, "Send");
+  const mic = micButton(voiceStatus, (words) => { if (begun && !finished) send(words, true); });
+  const form = el("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t && begun && !finished) { input.value = ""; send(t, true); } } },
+    input, el("div", { class: "chat-buttons" }, sendBtn, mic));
+  const feedbackBtn = el("button", { class: "btn", disabled: true, onclick: () => finish("") }, "Get feedback");
+  const finish = (why) => {
+    if (finished || !begun) return;
+    finished = true;
+    clearInterval(interval);
+    stopSpeaking();
+    input.disabled = true; sendBtn.disabled = true; mic.disabled = true; feedbackBtn.disabled = true;
+    input.placeholder = "This mock is finished. Read the feedback, then start a new one.";
+    send(`FEEDBACK: ${why} Please stop the interview now and give me full, honest feedback, ending with a verdict: hire, lean hire, lean no or no hire.`.replace("  ", " "), true);
+  };
+  const note = el("div", { class: "muted small", role: "status" });
+  const begin = async (e) => {
+    e.target.disabled = true;
+    try { scenario = (await api(`/api/mocks/scenario?mode=${encodeURIComponent(mode)}`)).scenario; } catch (err) { scenario = null; }
+    note.textContent = scenario ? `Scenario from the bank${scenario.level ? `, level ${scenario.level} of 3` : ""}. The round stops when the time is up.` : "The round stops when the time is up.";
+    begun = true;
+    // Leaving now ends the round without a verdict: ask first (in-app links and closing the tab).
+    setLeaveGuard(() => (begun && !finished ? "The mock is still running. If you leave, it ends without feedback or a verdict. Leave anyway?" : ""));
+    feedbackBtn.disabled = false;
+    startTimer();
+    send(m.start);
+  };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
 
   const header = el("div", { style: "display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap" },
     el("a", { href: "#/mock", class: "btn small" }, "← All mocks"), el("h2", { style: "margin:0;flex:1" }, m.title), timer,
-    el("button", { class: "btn primary", disabled: !state.tutorReady, onclick: (e) => { e.target.disabled = true; startTimer(); send(m.start); } }, "Start"),
-    el("button", { class: "btn", disabled: !state.tutorReady, onclick: () => send("FEEDBACK: please stop the interview now and give me full, honest feedback, ending with a verdict: hire, lean hire, lean no or no hire.", true) }, "Get feedback"));
+    canSpeak() ? el("label", { class: "small", for: "mockAloud", title: "The interviewer's replies are read aloud by a voice on this computer" }, aloud, " Read aloud") : "",
+    el("button", { class: "btn primary", disabled: !state.tutorReady, title: state.tutorReady ? "" : "Set up the AI first (Settings)", onclick: begin }, "Start"),
+    feedbackBtn);
+  if (!state.tutorReady) {
+    note.classList.add("notice", "room-note");
+    note.append("Start is off: mock interviews need the AI. ", el("a", { href: "#/settings" }, "Set it up in Settings"), ".");
+  }
 
-  const chatCol = el("div", { class: "col" }, log, form);
+  const chatCol = el("div", { class: "col" }, note, log, voiceStatus, form);
   // A coding round: the chat on the left, the editor on the right. Other rounds: the chat only.
   if (m.editor) {
-    const host = el("div", { style: "flex:1;min-height:0" });
+    const host = el("div", { class: "mock-editor" });
     const out = el("div", { class: "output" });
     const runCode = async () => { out.textContent = "Running…"; showResult(out, await runner.python(editor.getValue(), ""), false); };
     const codeCol = el("div", { class: "col" }, host,
       el("div", { class: "toolbar" },
         el("button", { class: "btn", onclick: runCode }, "Run"),
-        el("button", { class: "btn", onclick: () => send("Here is my current code. Please look at it.", true) }, "Share code with interviewer")),
+        el("button", { class: "btn", onclick: () => { if (begun && !finished) send("Here is my current code. Please look at it.", true); } }, "Share code with interviewer")),
       out);
     main.append(header, el("div", { class: "split" }, chatCol, codeCol));
     editor = makeEditor(host, "# Write your solution here\n", { kind: "python", onRun: runCode });
-    editor.setSize(null, "100%");
   } else {
     main.append(header, el("div", { class: "split", style: "grid-template-columns:1fr" }, chatCol));
   }
   log.append(el("div", { class: "muted small" }, m.desc + " Press Start when ready. This mock is saved under Mock interviews → Your past mocks."));
 }
 
-// Readiness: for each loop round, how many of your last 3 mocks of that type passed (hire or lean hire).
+// Readiness: for each of the 8 mock types, how many of your last 3 mocks of that type passed (hire or lean hire).
+// All types count: system design and debugging rounds are common in FDE loops, and a hard client is the daily job.
 export function readiness(items) {
-  const rows = LOOP.map((mode) => {
+  const rows = MOCKS.map(({ mode }) => {
     const last = items.filter((m) => m.mode === mode).sort((a, b) => b.started.localeCompare(a.started)).slice(0, 3);
     return { mode, title: titleOf(mode), done: last.length, passes: last.filter((m) => passed(m.verdict)).length };
   });
@@ -191,7 +231,7 @@ function readinessCard(items) {
   const { rows, score } = readiness(items);
   const label = score >= 80 ? "Ready: start applying, and keep one mock per week." : score >= 50 ? "Close: fix the weakest round first." : "Not ready yet: do more mocks of each type.";
   return el("div", { class: "card" },
-    el("div", { class: "muted small" }, "INTERVIEW READINESS (passes in your last 3 mocks of each loop round)"),
+    el("div", { class: "muted small" }, "INTERVIEW READINESS (passes in your last 3 mocks of each of the 8 types)"),
     el("div", { class: "stat" }, `${score}%`), el("div", { class: "bar" }, el("i", { style: `width:${score}%` })),
     el("p", { class: "small" }, label),
     el("ul", { class: "small" }, rows.map((r) => el("li", {}, `${r.title}: ${r.passes} / 3 passed`, r.done < 3 ? el("span", { class: "muted" }, ` (${r.done} done)`) : ""))));

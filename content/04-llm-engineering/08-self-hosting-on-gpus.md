@@ -104,6 +104,22 @@ This is an optional extra project, next to the three in track 4b. Write the 1-pa
 - Governance: which data is allowed (not TRE data initially), logging, acceptable use, licence of model weights
 - Measurable success metrics (users, latency, utilisation, cost vs cloud) and risks with mitigations
 - Realistic phased plan with a pilot
+--- model ---
+**Problem.** Researchers want to use LLMs on their data, but they cannot send it to a public API and they have no budget for one.
+
+**Users.** Phase 1: three research groups (about 40 people) who summarise papers, write code and label text.
+
+**Scope.** In: one open-weight chat model behind an OpenAI-compatible API; a web chat page. Out: fine-tuning, data from the trusted research environment, service-level guarantees.
+
+**Architecture.** vLLM runs as a long Slurm job on 2 GPUs. A gateway gives one stable address, checks the university login, limits the rate per user and logs usage. Weights are on shared storage. Grafana shows GPU use, latency and tokens per second.
+
+**Security and governance.** Only public and internal data in phase 1. An acceptable-use page. Prompts are not stored; usage counts are. The licence of the model weights is checked and recorded.
+
+**Success after 6 weeks.** 25 weekly users; median time to first token under 1 second; GPU use over 40%; cost per million tokens under the public API price.
+
+**Risks.** Low use (start with groups that asked for it). GPUs taken from research jobs (use a small fixed share). Quality below the public models (say so at the start).
+
+**Plan.** Weeks 1–2: serving and gateway. Week 3: login and logging. Week 4: pilot with one group. Week 5: fix and add two groups. Week 6: measure, report, decide.
 :::
 
 :::quiz

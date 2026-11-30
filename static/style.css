@@ -4,9 +4,12 @@
   --code:#1e1e1e;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#141413;--panel:#1d1d1b;--ink:#ecebe6;--muted:#9c9a93;--line:#33322e;
+  :root:not([data-theme=light]){--bg:#141413;--panel:#1d1d1b;--ink:#ecebe6;--muted:#9c9a93;--line:#33322e;
   --accent:#7fb8a4;--accent-soft:#22312c;--bad:#ef8a78;--bad-soft:#3b2320;--good:#82c99f;--good-soft:#1f3328;color-scheme:dark;}
 }
+:root[data-theme=dark]{--bg:#141413;--panel:#1d1d1b;--ink:#ecebe6;--muted:#9c9a93;--line:#33322e;
+  --accent:#7fb8a4;--accent-soft:#22312c;--bad:#ef8a78;--bad-soft:#3b2320;--good:#82c99f;--good-soft:#1f3328;color-scheme:dark;}
+
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55}
@@ -34,7 +37,11 @@ a{color:var(--accent)}
 .btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-@media (prefers-color-scheme:dark){.btn.primary{color:#10201b}}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) .btn.primary{color:#10201b}
+}
+:root[data-theme=dark] .btn.primary{color:#10201b}
+
 .btn.small{padding:3px 8px;font-size:12px}
 .btn:disabled{opacity:.5;cursor:default}
 .track{margin-bottom:12px}
@@ -118,18 +125,52 @@ a.btn{text-decoration:none;display:inline-block}
 
 /* ---- editor ---- */
 .editor-hint{font-size:11px;color:var(--muted);margin-top:4px}
+/* .cm-s-default: the bundled CodeMirror style sets its light colours with this class, so a rule without it loses */
 @media (prefers-color-scheme:dark){
-  .CodeMirror{background:#1b1b1a;color:#e6e4dc}
-  .CodeMirror-gutters{background:#1f1f1d;border-right:1px solid var(--line)}
-  .CodeMirror-linenumber{color:#6f6d66}
-  .CodeMirror-cursor{border-left-color:#e6e4dc}
-  .CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:#2f4a42}
-  .CodeMirror-matchingbracket{color:#9fe3c5!important}
-  /* .cm-s-default: the bundled CodeMirror style sets its light colours with this class, so a rule without it loses */
-  .cm-s-default .cm-keyword{color:#c792ea}.cm-s-default .cm-def{color:#82aaff}.cm-s-default .cm-variable-2,.cm-s-default .cm-variable-3,.cm-s-default .cm-type{color:#f2c27b}
-  .cm-s-default .cm-string,.cm-s-default .cm-string-2{color:#a5d6a7}.cm-s-default .cm-number{color:#f78c6c}.cm-s-default .cm-comment{color:#8f9d97;font-style:italic}
-  .cm-s-default .cm-builtin{color:#89ddff}.cm-s-default .cm-operator{color:#89ddff}.cm-s-default .cm-property{color:#e6e4dc}.cm-s-default .cm-atom{color:#f78c6c}.cm-s-default .cm-meta,.cm-s-default .cm-qualifier{color:#c3b5a0}.cm-s-default .cm-tag{color:#a5d6a7}.cm-s-default .cm-attribute{color:#82aaff}.cm-s-default .cm-variable{color:#e6e4dc}.cm-s-default .cm-error{color:#ff8a80}
+  :root:not([data-theme=light]) .CodeMirror{background:#1b1b1a;color:#e6e4dc}
+  :root:not([data-theme=light]) .CodeMirror-gutters{background:#1f1f1d;border-right:1px solid var(--line)}
+  :root:not([data-theme=light]) .CodeMirror-linenumber{color:#6f6d66}
+  :root:not([data-theme=light]) .CodeMirror-cursor{border-left-color:#e6e4dc}
+  :root:not([data-theme=light]) .CodeMirror-selected,:root:not([data-theme=light]) .CodeMirror-focused .CodeMirror-selected{background:#2f4a42}
+  :root:not([data-theme=light]) .CodeMirror-matchingbracket{color:#9fe3c5!important}
+  :root:not([data-theme=light]) .cm-s-default .cm-keyword{color:#c792ea}
+  :root:not([data-theme=light]) .cm-s-default .cm-def{color:#82aaff}
+  :root:not([data-theme=light]) .cm-s-default .cm-variable-2,:root:not([data-theme=light]) .cm-s-default .cm-variable-3,:root:not([data-theme=light]) .cm-s-default .cm-type{color:#f2c27b}
+  :root:not([data-theme=light]) .cm-s-default .cm-string,:root:not([data-theme=light]) .cm-s-default .cm-string-2{color:#a5d6a7}
+  :root:not([data-theme=light]) .cm-s-default .cm-number{color:#f78c6c}
+  :root:not([data-theme=light]) .cm-s-default .cm-comment{color:#8f9d97;font-style:italic}
+  :root:not([data-theme=light]) .cm-s-default .cm-builtin{color:#89ddff}
+  :root:not([data-theme=light]) .cm-s-default .cm-operator{color:#89ddff}
+  :root:not([data-theme=light]) .cm-s-default .cm-property{color:#e6e4dc}
+  :root:not([data-theme=light]) .cm-s-default .cm-atom{color:#f78c6c}
+  :root:not([data-theme=light]) .cm-s-default .cm-meta,:root:not([data-theme=light]) .cm-s-default .cm-qualifier{color:#c3b5a0}
+  :root:not([data-theme=light]) .cm-s-default .cm-tag{color:#a5d6a7}
+  :root:not([data-theme=light]) .cm-s-default .cm-attribute{color:#82aaff}
+  :root:not([data-theme=light]) .cm-s-default .cm-variable{color:#e6e4dc}
+  :root:not([data-theme=light]) .cm-s-default .cm-error{color:#ff8a80}
 }
+:root[data-theme=dark] .CodeMirror{background:#1b1b1a;color:#e6e4dc}
+:root[data-theme=dark] .CodeMirror-gutters{background:#1f1f1d;border-right:1px solid var(--line)}
+:root[data-theme=dark] .CodeMirror-linenumber{color:#6f6d66}
+:root[data-theme=dark] .CodeMirror-cursor{border-left-color:#e6e4dc}
+:root[data-theme=dark] .CodeMirror-selected,:root[data-theme=dark] .CodeMirror-focused .CodeMirror-selected{background:#2f4a42}
+:root[data-theme=dark] .CodeMirror-matchingbracket{color:#9fe3c5!important}
+:root[data-theme=dark] .cm-s-default .cm-keyword{color:#c792ea}
+:root[data-theme=dark] .cm-s-default .cm-def{color:#82aaff}
+:root[data-theme=dark] .cm-s-default .cm-variable-2,:root[data-theme=dark] .cm-s-default .cm-variable-3,:root[data-theme=dark] .cm-s-default .cm-type{color:#f2c27b}
+:root[data-theme=dark] .cm-s-default .cm-string,:root[data-theme=dark] .cm-s-default .cm-string-2{color:#a5d6a7}
+:root[data-theme=dark] .cm-s-default .cm-number{color:#f78c6c}
+:root[data-theme=dark] .cm-s-default .cm-comment{color:#8f9d97;font-style:italic}
+:root[data-theme=dark] .cm-s-default .cm-builtin{color:#89ddff}
+:root[data-theme=dark] .cm-s-default .cm-operator{color:#89ddff}
+:root[data-theme=dark] .cm-s-default .cm-property{color:#e6e4dc}
+:root[data-theme=dark] .cm-s-default .cm-atom{color:#f78c6c}
+:root[data-theme=dark] .cm-s-default .cm-meta,:root[data-theme=dark] .cm-s-default .cm-qualifier{color:#c3b5a0}
+:root[data-theme=dark] .cm-s-default .cm-tag{color:#a5d6a7}
+:root[data-theme=dark] .cm-s-default .cm-attribute{color:#82aaff}
+:root[data-theme=dark] .cm-s-default .cm-variable{color:#e6e4dc}
+:root[data-theme=dark] .cm-s-default .cm-error{color:#ff8a80}
+
 
 /* ---- tables, usage, misc ---- */
 .result-table{border-collapse:collapse;font-size:13px;margin:6px 0;color:inherit}
@@ -155,7 +196,7 @@ a.btn{text-decoration:none;display:inline-block}
 .checklist { list-style: none; padding-left: 0; }
 .checklist li { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
 .checklist input { margin-top: 4px; }
-.flashcard { border: 1px solid var(--border, #333); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.flashcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
 .flashcard .card-front { font-weight: 600; margin-bottom: 6px; }
 .flashcard .card-back { margin: 6px 0; }
 .skill-row { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; align-items: center; margin: 8px 0; }
@@ -183,10 +224,10 @@ a.btn{text-decoration:none;display:inline-block}
 .voice-status{padding:4px 12px;color:var(--muted)}
 .voice-status:empty{display:none}
 .voice-status.bad{color:var(--bad)}
-#tutorMic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.2s ease-in-out infinite}
+#tutorMic.on,.btn.mic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.2s ease-in-out infinite}
 #tutorSpeak.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @keyframes mic-pulse{50%{opacity:.6}}
-@media (prefers-reduced-motion:reduce){#tutorMic.on{animation:none}}
+@media (prefers-reduced-motion:reduce){#tutorMic.on,.btn.mic.on{animation:none}}
 [hidden]{display:none!important}
 
 /* Settings you change in the app, and the Get started guide (static/js/setup.js) */
@@ -200,3 +241,68 @@ a.btn{text-decoration:none;display:inline-block}
 .start-steps li.done .check{background:var(--good-soft);border-color:var(--good);color:var(--good)}
 .start-steps li.done strong{color:var(--muted);font-weight:500}
 #menuBtn{min-width:44px;min-height:40px}
+
+/* Today page: the daily session as numbered steps */
+.step-card h2{margin-top:0}
+.step-card.done-step{opacity:.7}
+.step-num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;margin-right:8px}
+.done-step .step-num{background:var(--good)}
+.gap-list{list-style:none;padding:0;margin:6px 0}
+.gap-list li{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.gap-list input{margin-top:4px}
+
+/* Navigation help (static/js/nav.js): current page, theme switch, keyboard shortcuts */
+:root[data-theme=light]{color-scheme:light}
+.topbar nav a[aria-current=page]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);padding-bottom:4px}
+.side-nav a[aria-current=page]{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.icon-btn{font-size:15px;line-height:1;min-width:34px;min-height:32px}
+.main:focus{outline:none}
+dialog.shortcuts{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px 22px;max-width:420px;width:calc(100% - 32px)}
+dialog.shortcuts::backdrop{background:rgba(0,0,0,.35)}
+dialog.shortcuts h2{margin-top:0;font-size:18px}
+dialog.shortcuts table{border-collapse:collapse;width:100%;margin-bottom:14px;font-size:14px}
+dialog.shortcuts td{padding:5px 4px;border-bottom:1px solid var(--line)}
+kbd{font-family:"Cascadia Code",Consolas,monospace;font-size:12px;padding:1px 6px;margin-right:4px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg)}
+
+/* Mock room: the editor fills its column and its hint stays above the buttons */
+.mock-editor{flex:1;min-height:0;display:flex;flex-direction:column}
+.mock-editor .CodeMirror{flex:1;min-height:0}
+.room-note{margin-bottom:8px}
+@media (max-width:1000px){
+  .topbar{gap:10px}
+  .topbar .brand{flex:1}
+  .split .chat-log{min-height:45vh}
+  .mock-editor .CodeMirror{min-height:320px}
+}
+.empty-row td{color:var(--muted);text-align:center;padding:14px}
+.card-table th,.card-table td{border-color:var(--line)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.icon-btn{display:inline-grid;place-items:center}
+@media (hover:none) and (pointer:coarse){#shortcutsBtn{display:none}}
+
+/* Today: a step with nothing to do yet; weak spots; backup reminder */
+.step-card.idle-step{opacity:.75}
+.idle-step .step-num{background:var(--line);color:var(--muted)}
+.weak-list{margin:6px 0;padding-left:20px}
+.weak-list li{padding:3px 0}
+.backup-card{border-color:var(--accent);border-style:dashed}
+.track li a .side-title{flex:1}
+.track li a .part{font-size:11px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:0 6px;align-self:center;white-space:nowrap}
+.open-items:empty{display:none}
+.open-items{margin-top:12px;padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
+.open-items p{margin:0 0 4px}
+#tutorSend.stop{background:var(--bad);border-color:var(--bad)}
+
+/* Lesson search (Ctrl+K) */
+.search-btn{display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+.search-btn kbd{font-size:10.5px}
+dialog.search-dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(640px,calc(100% - 32px));margin-top:12vh}
+dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
+.search-input{width:100%;font:inherit;font-size:17px;padding:14px 16px;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);outline:none}
+.search-results{list-style:none;margin:0;padding:6px;max-height:55vh;overflow:auto}
+.search-results li{padding:8px 10px;border-radius:8px;cursor:pointer}
+.search-results li.active{background:var(--accent-soft)}
+.search-results li.empty{cursor:default}
+.search-results .snippet{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search-hint{margin:0;padding:6px 16px 10px;border-top:1px solid var(--line)}
+@media (max-width:1000px){.search-btn kbd,.search-btn .search-label{display:none}}

@@ -37,6 +37,18 @@ Brief: "Build a service that takes a PDF of a research grant application and ret
 - Handles failures (bad PDF, long documents/chunking, invalid model output with retry)
 - Tests for parsing/validation with a fake LLM, plus a small labelled eval set with field-level accuracy
 - README with run instructions, decisions, eval results and next steps
+--- model ---
+**Scope (4 hours).** One endpoint: a PDF with a text layer goes in, validated JSON comes out. Out of scope, and listed in the README: scanned PDFs (OCR), login, a user interface, async jobs, deployment.
+
+**Time.** 30 min set-up and a walking skeleton; 90 min the core path; 45 min tests and eval; 45 min failure handling; 30 min README.
+
+**Architecture.** A FastAPI endpoint `POST /summarise`. Text extraction with `pypdf`. One LLM call with a JSON schema (structured output). A Pydantic model validates the result: `applicant`, `institution`, `amount` (number and currency), `duration_months`, `topic`, `risks` (a list). Each field can be `null`: the prompt says "use null if the document does not say; do not guess".
+
+**Failures.** Not a PDF, or no text: `422` with a clear message. A long document: the first pages and the budget and risk sections, found by headings, with a note in the output if text was cut. Invalid model output: one retry with the validation error, then `502`.
+
+**Tests.** Unit tests with a fake LLM client: validation, the retry, the bad-PDF path. An eval: 8 public grant documents that I label by hand; a script prints accuracy per field.
+
+**README.** How to run it in two commands; decisions and why; eval results as a table; known limits; what I would do with more time (OCR, a quote for each field, async for large files).
 :::
 
 :::cards Take-home tests

@@ -83,6 +83,16 @@ A customer wants your AI assistant to read and summarise their ServiceNow incide
 - Permissions: respect ticket/KB visibility (ACLs, assignment groups) when retrieving
 - Failure handling: rate limits, retries with backoff, idempotent processing, watermark, monitoring
 - Write-back is limited and approved (e.g. a work note marked as AI-generated), with audit logging
+--- model ---
+**Getting the data.** Use the ServiceNow Table API. Initial load: read incidents and knowledge articles in pages, ordered by `sys_updated_on`. Ongoing: every 5 minutes, ask for records updated after the last time stamp I stored (the watermark). If the customer wants near real time, a business rule can call a webhook on each change, with the 5-minute poll as a safety net.
+
+**Auth.** OAuth client credentials for one integration user with read access to the incident and knowledge tables only. The secret is in the customer's vault and is rotated.
+
+**Permissions.** I store the assignment group and the visibility of each record with it. At search time the assistant filters by the groups of the person who asks. A summary must not show a ticket the person cannot open.
+
+**Failures.** ServiceNow limits the request rate: back off and retry on 429 and 5xx. Processing is idempotent (keyed on `sys_id` and the update time), so a repeat does no harm. The watermark moves only after success. An alert fires if no sync succeeded for 30 minutes.
+
+**Write-back.** Phase 1: nothing. Phase 2: a work note marked "AI suggestion", added only after the agent clicks approve, and logged. The assistant never changes state, priority or assignment.
 :::
 
 :::quiz

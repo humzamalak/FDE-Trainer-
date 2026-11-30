@@ -57,6 +57,22 @@ Design the third scenario: an air-gapped coding assistant for 300 engineers at a
 - Throughput estimate for 300 users (concurrency, tokens/s) and whether 16 GPUs suffice
 - Update process into the air gap: mirrored weights/containers/packages, checksums, approval, rollback
 - Evaluation on the customer's own code tasks; monitoring (GPU utilisation, latency); risks (licence of weights, code leakage between projects, quality expectations)
+--- model ---
+**Models and sizing.** Two models. Chat: an open-weight code model of about 33 billion parameters. At 16-bit, weights are about 66 GB. One replica uses 2 GPUs (160 GB) with tensor parallelism, which leaves about 90 GB for the KV cache, enough for about 20 streams with long context. Completion: a model of about 7 billion parameters (14 GB) on 1 GPU, for low latency.
+
+**Allocation.** 6 chat replicas (12 GPUs), 2 completion replicas (2 GPUs), 2 GPUs spare for evaluation and for updates with no downtime.
+
+**Throughput.** 300 engineers; assume 15% are active at one time = 45 streams. 6 replicas × 20 streams = 120. Completion: 300 users × 1 request each 10 seconds at the peak = 30 per second of short outputs; 2 replicas with batching can serve this. So 16 GPUs are enough, with room.
+
+**Serving.** vLLM with an OpenAI-compatible API. In front: a gateway that checks the company login (LDAP or the internal identity provider), limits the rate per user and logs usage by project.
+
+**IDE.** An open-source extension that takes a custom OpenAI-compatible address, installed from the internal mirror. Chat and completion point to different models.
+
+**Updates.** Weights, containers and packages are fetched outside, scanned, checked against checksums, approved, moved by the controlled transfer process, and tested on the 2 spare GPUs. The old version stays for rollback.
+
+**Evaluation and monitoring.** 100 tasks from the customer's own code, run before each model change. Dashboards for GPU use, time to first token and errors.
+
+**Risks.** The licence of the weights; code from one project shown to another (no shared retrieval index, no prompt logging across projects); engineers expect the quality of the largest public models (say so before the pilot).
 :::
 
 :::written Design: NHS policy assistant
@@ -68,6 +84,18 @@ Design the first scenario end to end in under 400 words: requirements you would 
 - Deployment choice justified (e.g. customer's Azure/AWS UK tenancy) with trade-offs
 - Evaluation plan (clinician-reviewed eval set, groundedness, refusal when unsure) and monitoring
 - Phased rollout: pilot ward/department, feedback, expand; clinical safety officer involvement (DCB0129/0160) as a bonus
+--- model ---
+**Confirm first.** Who uses it (about how many staff, which roles)? Which document sources, how many documents, how often do they change? Policy documents only, no patient data? What is success: time to find an answer, fewer calls to the policy team? Who is the clinical safety officer and the information governance lead?
+
+**Architecture.** An ingestion pipeline reads the policy library each night, splits documents on headings, and stores chunks, vectors and metadata (owner, review date, who may read it) in PostgreSQL with pgvector. A question goes through hybrid search with a permission filter, then the top passages go to the model. The answer shows citations and the review date of each source. Under a confidence threshold, it says it does not know and names the policy owner.
+
+**Data flow.** Documents, the index and the logs stay in the trust's cloud tenancy in the UK. Only the question and the passages go to the model. Patient data is out of scope, and the input box says so.
+
+**Deployment.** The trust's own Azure UK tenancy, with a model in the UK region under a no-training, no-retention contract. Reason: the trust already has the security controls there. Trade-off: less control than self-hosting, much less work. Self-hosting is the option if the contract is not accepted.
+
+**Evaluation.** 150 questions with answers approved by clinicians and policy owners. Measure correctness, groundedness and correct refusal. Run before every change. Staff can flag an answer; flags are reviewed each week.
+
+**Rollout.** Phase 1: one department, 50 staff, 4 weeks. Phase 2: fix and expand to three departments. Phase 3: the trust. The clinical safety officer signs the hazard log before each phase (DCB0129 and DCB0160).
 :::
 
 :::quiz

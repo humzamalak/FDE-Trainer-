@@ -49,6 +49,26 @@ Scenario: "A university wants AI to help researchers find the right datasets." W
 - Integration: existing catalogue/repository systems, identity provider, where it would live (portal, Teams, etc.)
 - Security: access rights per dataset, licensing restrictions, logging
 - Success: measurable outcome (time to find data, adoption, satisfaction), timeline and budget
+--- model ---
+**Users**
+1. Who looks for datasets today: PhD students, senior researchers, data stewards? How many per month?
+2. Show me the last time someone looked for a dataset. What did they do, and where did they get stuck?
+
+**Data**
+3. Where are datasets described now: one catalogue, several repositories, spreadsheets?
+4. How good is the metadata? Do most datasets have a description, keywords and an owner?
+5. Which datasets are restricted (licensed, personal, in the trusted research environment)? May a researcher know that a restricted dataset exists?
+
+**Integration**
+6. Which systems must this connect to, and do they have an API?
+7. Where must researchers find it: the research portal, Teams, the library site?
+
+**Security**
+8. How do people sign in, and who decides access to each dataset?
+
+**Success**
+9. What number shows that it works: time to find a dataset, reuse of datasets, fewer requests to the data team?
+10. What is the deadline and the budget, and who decides at the end of a pilot?
 :::
 
 :::cards Design round framework
