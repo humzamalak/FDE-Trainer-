@@ -313,3 +313,8 @@ dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
 .card .result-table td,.card .result-table th{overflow-wrap:anywhere}
 .card .select{max-width:100%}
 @media (max-width:600px){.card .result-table{display:block;overflow-x:auto}.card .result-table .toolbar{flex-direction:column;align-items:stretch}}
+/* Top bar with a wide system font (Linux) or a narrow window: the links give way, the buttons stay on screen */
+.topbar>*{flex-shrink:0}
+.topbar nav{flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.topbar nav::-webkit-scrollbar{display:none}
+@media (max-width:1200px){.topbar{gap:12px}.topbar nav{gap:10px}}

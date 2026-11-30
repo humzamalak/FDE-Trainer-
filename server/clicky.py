@@ -189,7 +189,7 @@ def _python(path: Path) -> Path | None:
 def problem() -> str | None:
     """None if Clicky can be started; otherwise one sentence that says what to do."""
     if sys.platform != "win32":
-        return "This Clicky is a Windows program. On a Mac, use the tutor panel in the app."
+        return "This Clicky is a Windows program. On macOS or Linux, use the tutor panel in the app."
     path = folder()
     if path is None:
         return "Clicky is not installed. See docs/clicky.md (or set CLICKY_PATH in .env to its folder)."

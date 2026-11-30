@@ -158,7 +158,7 @@ def test_fresh_settings_page_usage_local_model_and_clicky(page, server):
     local = ai.locator("tr").filter(has=page.get_by_role("cell", name="Local model", exact=True))
     expect(local).to_contain_text("Ollama is not running")  # conftest.py points the server at a closed port
 
-    # Clicky cannot start yet in either case: not installed, or installed but no local model is set.
+    # Clicky cannot start yet in any case: not Windows, not installed, or installed but no local model is set.
     clicky = card(page, "Clicky (desktop buddy)")
     state = clicky.locator("tr").filter(has_text="State").locator("td").nth(1)
     expect(state).to_contain_text(re.compile(r"Clicky.*(not installed|\.venv|local model)"))

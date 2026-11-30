@@ -56,7 +56,7 @@ The app does not give Clicky its API keys. This matters: with an Anthropic key, 
 - If you add an API key in Clicky's own settings, Clicky talks to that provider directly and the app's bridge is not used: Clicky then does not know your lesson.
 - A model small enough for a 10 GB graphics card reads screenshots less exactly than a large model, so the pointer can land beside the target.
 - One model answers both the app and Clicky. While it answers one, the other waits.
-- Windows only. On a Mac, use the tutor panel in the app, which also points and talks.
+- Windows only. On macOS or Linux, use the tutor panel in the app, which also points and talks.
 
 ## Troubleshooting
 
