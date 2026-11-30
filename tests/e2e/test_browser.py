@@ -437,6 +437,7 @@ def test_pass_with_the_solution_open_is_marked_and_comes_back(page, server):
 def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     lesson = "10-decomposition/01-the-decomposition-method"
     quiz_key = f"{lesson}#q-1/0"
+    start_day = time.strftime("%Y-%m-%d")  # a run that crosses midnight saves some reviews on each day
 
     def change(progress):
         progress["lessons"][lesson] = "2026-01-01T09:00:00"  # completed long ago: its cards are due
@@ -457,11 +458,11 @@ def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     quiz.locator(".explain", has_text="orrect").wait_for()
 
     # A flashcard of the completed lesson, which the learner never rated in the lesson.
-    today = time.strftime("%Y-%m-%d")
+    days = {start_day, time.strftime("%Y-%m-%d")}
 
     def reviewed_today():
         srs = json.loads((server["data"] / "progress.json").read_text())["srs"]
-        return [k for k, v in srs.items() if k.startswith(f"card:{lesson}") and v.get("last") == today]
+        return [k for k, v in srs.items() if k.startswith(f"card:{lesson}") and v.get("last") in days]
 
     before = len(reviewed_today())
     cards = page.locator(".flashcard")
@@ -469,8 +470,8 @@ def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     cards.first.get_by_role("button", name="Show answer").click()
     cards.first.get_by_role("button", name="Good").click()
     cards.first.get_by_text("Scheduled for review.").wait_for()
-    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] == today and len(reviewed_today()) == before + 1)
-    assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] == today
+    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] in days and len(reviewed_today()) == before + 1)
+    assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] in days
 
 
 def test_written_task_compares_with_a_model_answer_without_the_ai(page, server):
