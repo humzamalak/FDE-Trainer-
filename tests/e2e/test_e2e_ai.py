@@ -1159,3 +1159,75 @@ def test_read_aloud_switch_is_remembered_and_speaks_plain_words(browser, server)
         replies(page).filter(has_text="Quiet again.").wait_for()
         wait_data(page, server, "chats.json", lambda chats: len(chats[lesson]) == 8)
         assert len(page.evaluate("window.__said")) == count
+
+
+# ---------- two tabs on one chat, and saves that fail ----------
+
+
+def test_two_tabs_on_the_same_lesson_keep_both_tabs_messages(ai, server):
+    lesson = "02-maths-for-fde/01-big-o-and-logarithms"
+    other = ai.context.new_page()
+    other.route("**/api/curriculum", _ai_on)
+    for tab in (ai, other):
+        fake_tutor(tab, lambda body: f"Reply to: {last_text(body)}")
+        open_lesson(tab, server, lesson)  # both tabs load the (empty) chat before either one asks
+    ask(ai, "from tab one")
+    replies(ai).filter(has_text="Reply to: from tab one").wait_for()
+    wait_data(ai, server, "chats.json", lambda chats: len(chats[lesson]) == 2)
+
+    ask(other, "from tab two")
+    replies(other).filter(has_text="Reply to: from tab two").wait_for()
+    saved = wait_data(other, server, "chats.json", lambda chats: len(chats[lesson]) == 4)
+    assert [m["content"] for m in saved[lesson] if m["role"] == "user"] == ["from tab one", "from tab two"]
+    assert other.locator("#tutorLog .msg.user").all_inner_texts() == ["from tab one", "from tab two"]
+
+    # Back in the first tab, the next question goes after the other tab's messages.
+    ask(ai, "tab one again")
+    replies(ai).filter(has_text="Reply to: tab one again").wait_for()
+    saved = wait_data(ai, server, "chats.json", lambda chats: len(chats[lesson]) == 6)
+    assert [m["content"] for m in saved[lesson] if m["role"] == "user"] == ["from tab one", "from tab two", "tab one again"]
+
+
+def test_chat_that_could_not_be_saved_says_so_and_can_be_saved_later(ai, server):
+    lesson = "02-maths-for-fde/02-binary-powers-and-counting"
+    fake_tutor(ai, "An answer worth keeping.")
+    open_lesson(ai, server, lesson)
+    ai.route("**/api/chats/**", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    ask(ai, "keep this")
+    notice = ai.locator("#tutorLog .save-failed")
+    notice.wait_for()
+    assert "This chat is not saved" in notice.inner_text()
+    assert replies(ai).filter(has_text="An answer worth keeping.").count() == 1  # the reply itself stays
+    assert lesson not in (read_data(server, "chats.json", {}) or {})
+
+    ai.unroute("**/api/chats/**")
+    notice.get_by_role("button", name="Save it now").click()
+    notice.wait_for(state="detached")
+    saved = wait_data(ai, server, "chats.json", lambda chats: len(chats[lesson]) == 2)
+    assert saved[lesson][1]["content"] == "An answer worth keeping."
+
+
+def test_mock_that_could_not_be_saved_says_so_and_the_next_message_saves_it(ai, server):
+    fake_tutor(ai, interviewer(lambda mode: "Fine.\n\nVerdict: lean hire"))
+    before = {m["id"] for m in mocks_of(server, "client-roleplay")}
+    ai.goto(server["url"] + "/#/mock/client-roleplay")
+    ai.route("**/api/mocks/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    ai.get_by_role("button", name="Start", exact=True).click()
+    log = ai.locator("#main .chat-log")
+    log.locator(".msg.assistant", has_text="Interviewer turn 1").wait_for()
+    notice = ai.locator("#main .save-failed")
+    notice.wait_for()
+    assert notice.inner_text().startswith("Not saved")
+    assert not {m["id"] for m in mocks_of(server, "client-roleplay")} - before
+
+    ai.unroute("**/api/mocks/*")
+    ai.get_by_label("Your answer").fill("I understand the delay is a problem for you.")
+    ai.get_by_label("Your answer").press("Enter")
+    log.locator(".msg.assistant", has_text="Interviewer turn 3").wait_for()
+    notice.wait_for(state="detached")
+    wait_data(
+        ai,
+        server,
+        "mocks.json",
+        lambda d: any(m["id"] not in before and len(m["messages"]) == 4 for m in d.values() if m["mode"] == "client-roleplay"),
+    )

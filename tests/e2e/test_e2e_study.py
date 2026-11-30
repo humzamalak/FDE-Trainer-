@@ -924,3 +924,46 @@ def test_today_stops_at_the_daily_limit_and_review_shows_everything(page, server
     assert re.search(rf"DUE FOR REVIEW TODAY\s+{due}\s+0 exercises · {due} concepts · open Today", tiles)
     python = page.locator("#sidebar .track").filter(has_text="1. Python from zero")
     assert f"{len(lessons)}/17" in python.locator(".track-title").inner_text()
+
+
+def test_very_long_output_is_cut_and_says_so(page, server):
+    page.goto(server["url"] + "/#/playground")
+    editor = page.locator("#main .inner")
+    editor.locator(".CodeMirror").wait_for()
+    out = editor.locator(".output")
+    run = page.get_by_role("button", name="Run (Ctrl+Enter)")
+    set_code(editor, "print('x' * 30000)\n")
+    run.click()
+    out.filter(has_text="output cut: only the first 20,000 characters are shown").wait_for(timeout=180000)
+    assert out.inner_text().count("x") == 20000
+
+    page.get_by_label("Language").select_option("js")
+    set_code(editor, "console.log('z'.repeat(30000));\n")
+    run.click()
+    out.filter(has_text="output cut: only the first 20,000 characters are shown").wait_for()
+    assert out.inner_text().count("z") == 20000
+
+    set_code(editor, "console.log('short');\n")
+    run.click()
+    out.filter(has_text="short").wait_for()
+    assert "output cut" not in out.inner_text()
+
+
+def test_dashboard_shows_study_time_of_this_visit_without_a_reload(page, server):
+    page.clock.install()
+    page.goto(f"{server['url']}/#/lesson/{VALUES}")
+    page.reload()  # the fixture loaded the app before the clock was replaced: the timer must start with the new clock
+    page.locator("article h1").wait_for()
+    before = page.evaluate(
+        "async (id) => (await (await fetch('/api/progress', { headers: { 'X-FDE-Token': "
+        "document.querySelector('meta[name=\"fde-token\"]').content } })).json()).time?.lessons?.[id] || 0",
+        VALUES,
+    )
+    page.mouse.move(200, 200)  # the timer counts only while you use the page
+    with page.expect_response(lambda r: r.url.endswith("/api/time")) as sent:
+        page.clock.run_for(70_000)  # a report goes out after one minute of study
+    assert sent.value.json()["time"]["lessons"][VALUES] == before + 60
+    page.locator(".topbar nav a", has_text="Dashboard").click()  # no reload
+    row = page.locator(f'.lesson-list a[href="#/lesson/{VALUES}"]')
+    row.first.wait_for(state="attached")
+    assert f"{round((before + 60) / 60)} min studied" in row.first.text_content()

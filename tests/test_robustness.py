@@ -114,6 +114,15 @@ def test_damaged_data_file_is_set_aside_once_and_every_page_answers(client, data
     assert copies[0].read_bytes() == content
 
 
+def test_set_aside_file_is_still_reported_after_a_restart(client, data, monkeypatch):
+    (data / "progress.json").write_bytes(b"{cut off")
+    name = client.get("/api/stats").json()["set_aside"][0]
+    monkeypatch.setattr(config, "DAMAGED", [])  # a restart: the list in memory is empty again
+    assert client.get("/api/stats").json()["set_aside"] == [name]
+    (data / name).unlink()  # the learner looked at the file and deleted it
+    assert client.get("/api/stats").json()["set_aside"] == []
+
+
 def test_two_damaged_files_in_the_same_second_are_both_kept(data):
     path = data / "mocks.json"
     for content in (b"[1]", b"[2]"):

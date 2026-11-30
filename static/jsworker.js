@@ -48,7 +48,8 @@ onmessage = async (event) => {
   } catch (e) {
     res.error = `${e.name}: ${e.message}`;
   }
-  res.stdout = logs.join("\n").slice(0, 20000);
+  const text = logs.join("\n");
+  res.stdout = text.length <= 20000 ? text : `${text.slice(0, 20000)}\n... (output cut: only the first 20,000 characters are shown)`;
   postMessage({ type: "result", id, result: res });
 };
 // Nothing to load, so the worker is ready at once.

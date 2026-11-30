@@ -1,7 +1,7 @@
 // The tutor drawer. Each lesson (and page) has its own chat, saved in data/chats.json.
 
 import { $, el, perFrame } from "./dom.js";
-import { api, authFetch, replyFailed, streamTutor } from "./api.js";
+import { api, replyFailed, streamTutor } from "./api.js";
 import { pageTargets, pointAtFirst, renderWithPoints } from "./pointer.js";
 import { state } from "./state.js";
 import { readAloud, speak, stopSpeaking, wireVoice } from "./voice.js";
@@ -20,6 +20,27 @@ function showStop(on) {
 }
 export const stopTutor = () => running?.abort();
 
+// Two tabs can have the same chat open. Each save sends the whole chat, so a tab with an old copy
+// would delete the other tab's messages. Per chat we remember the saved chat as this tab last saw it
+// (onServer) and whether this tab has messages that are not saved yet (notSaved: chat -> the reason).
+const onServer = {};
+const notSaved = new Map();
+// The saved form of a chat, as the server keeps it: role and text only, the last 200 messages.
+const savedForm = (messages) => JSON.stringify(messages.map((m) => ({ role: m.role, content: m.content })).slice(-200));
+
+// Take the newest saved chat when another tab changed it. Not while this tab has unsaved messages
+// or a reply is being written. Returns true when the chat on this page changed.
+async function syncChat(key) {
+  if (notSaved.has(key) || running || !loadedChats.has(key)) return false;
+  let saved;
+  try { saved = (await api(`/api/chats/${encodeURIComponent(key)}`)).messages || []; } catch (e) { return false; }
+  if (notSaved.has(key) || running || savedForm(saved) === onServer[key]) return false;
+  const list = chat(key);
+  list.splice(0, list.length, ...saved); // the same list object: code that holds it sees the new messages
+  onServer[key] = savedForm(saved);
+  return true;
+}
+
 // Switch to the chat of a lesson or page; the first time, load it from the server.
 const loadedChats = new Set();
 export async function setChatKey(key) {
@@ -27,18 +48,30 @@ export async function setChatKey(key) {
   if (!loadedChats.has(key)) {
     loadedChats.add(key);
     try {
-      const saved = await api(`/api/chats/${encodeURIComponent(key)}`);
+      const saved = (await api(`/api/chats/${encodeURIComponent(key)}`)).messages || [];
+      onServer[key] = savedForm(saved);
       // The drawer may have been opened, or a question asked, while this loaded: the list exists then.
       // The saved messages go in FRONT of it, in the same list, so nothing is lost or overwritten.
-      chat(key).unshift(...(saved.messages || []));
+      chat(key).unshift(...saved);
     } catch (e) { loadedChats.delete(key); /* try again the next time this chat opens */ }
   }
   if (!$("#tutor").classList.contains("hidden")) renderTutor();
 }
 
-// Save the whole chat. A failed save is ignored: the chat is still in memory.
-function persistChat(key) {
-  authFetch(`/api/chats/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify({ messages: chat(key) }) }).catch(() => {});
+// Save the whole chat. When the save fails the chat stays on this page, the drawer says so, and the
+// next question (or "Save it now") saves it again.
+async function persistChat(key) {
+  const body = JSON.stringify({ messages: chat(key) });
+  const before = notSaved.has(key);
+  try {
+    await api(`/api/chats/${encodeURIComponent(key)}`, { method: "PUT", body });
+    onServer[key] = savedForm(chat(key));
+    notSaved.delete(key);
+  } catch (e) {
+    notSaved.set(key, e.status === 0 ? "the app server is not answering" : e.message);
+  }
+  // Draw again only when the "not saved" notice must appear or go away.
+  if (before !== notSaved.has(key) && state.chatKey === key && !running &&!$("#tutor").classList.contains("hidden")) renderTutor();
 }
 
 // Show the drawer. `prefill` puts text in the input box.
@@ -67,6 +100,12 @@ export function renderTutor() {
     renderWithPoints(m.content || "…", box);
     log.append(box);
   }
+  if (notSaved.has(state.chatKey)) {
+    const key = state.chatKey;
+    log.append(el("div", { class: "notice save-failed", role: "alert" },
+      `This chat is not saved (${notSaved.get(key)}). It stays on this page until you reload. Start the app, then `,
+      el("button", { class: "btn small", type: "button", onclick: () => persistChat(key) }, "Save it now")));
+  }
   log.scrollTop = log.scrollHeight;
 }
 
@@ -77,6 +116,7 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   // Add the question and an empty reply to the chat, then draw both. `key` stays the chat of this
   // question, also when you open another page before the reply ends.
   const key = state.chatKey;
+  await syncChat(key); // another tab may have added to this chat: the question goes after its messages
   const messages = chat(key);
   if (running) {
     running.abort(); // a new question stops the old reply
@@ -111,7 +151,8 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   draw.flush();
   if (state.chatKey === key && box.isConnected) pointAtFirst(box);
   if ((spoken || readAloud()) && state.chatKey === key && !controller.signal.aborted && !replyFailed(reply.content)) speak(reply.content);
-  persistChat(key);
+  if (running) return; // a newer question took over: it saves the chat when its reply ends
+  await persistChat(key);
 }
 
 // The small line in the drawer: which AI answers (when it is not the API) and the cost this month.
@@ -130,6 +171,12 @@ export async function refreshUsage() {
 
 // Called once at start: the buttons, voice, and the form (Enter sends, Shift+Enter is a new line).
 export function wireTutor() {
+  // Back in this tab: show what another tab added to the open chat.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    const key = state.chatKey;
+    if (key && (await syncChat(key)) && state.chatKey === key && !$("#tutor").classList.contains("hidden")) renderTutor();
+  });
   $("#tutorToggle").onclick = () => ($("#tutor").classList.contains("hidden") ? openTutor() : $("#tutor").classList.add("hidden"));
   $("#tutorClose").onclick = () => { stopSpeaking(); $("#tutor").classList.add("hidden"); };
   $("#tutorClear").onclick = () => { stopSpeaking(); stopTutor(); state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };

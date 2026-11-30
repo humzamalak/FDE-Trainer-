@@ -2,7 +2,7 @@
 
 import { $, el, perFrame, safeStorage, routeGuard } from "../dom.js";
 import { setLeaveGuard } from "../nav.js";
-import { api, authFetch, replyFailed, streamTutor } from "../api.js";
+import { api, replyFailed, streamTutor, trySave } from "../api.js";
 import { makeEditor } from "../editor.js";
 import { renderMarkdown } from "../markdown.js";
 import { runner, showResult } from "../runner.js";
@@ -116,7 +116,8 @@ export function renderMock(mode) {
   let editor = null;
   let interval = null;
 
-  const save = () => authFetch(`/api/mocks/${mockId}`, { method: "PUT", body: JSON.stringify({ mode, started, messages, scenario_id: scenario?.id || null }) }).catch(() => {});
+  // Save the whole round. A failure is shown under the conversation; the next message saves again.
+  const save = () => trySave(log, () => api(`/api/mocks/${mockId}`, { method: "PUT", body: JSON.stringify({ mode, started, messages, scenario_id: scenario?.id || null }) }));
   // Voice: a real round is spoken. Answer by microphone; hear the interviewer if you tick "Read aloud".
   const voiceStatus = el("div", { class: "voice-status small", role: "status" });
   const aloud = el("input", { type: "checkbox", id: "mockAloud" });

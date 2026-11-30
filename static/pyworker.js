@@ -89,7 +89,8 @@ async def _run(code, tests, setup=""):
         res["ok"] = res["error"] is None and bool(tests.strip()) and all(t["ok"] for t in res["tests"])
     finally:
         sys.stdout, sys.stderr = old
-        res["stdout"] = out.getvalue()[:20000]
+        text = out.getvalue()
+        res["stdout"] = text if len(text) <= 20000 else text[:20000] + "\\n... (output cut: only the first 20,000 characters are shown)"
     return json.dumps(res)
 `;
 

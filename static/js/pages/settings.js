@@ -49,7 +49,9 @@ export async function renderSettings() {
   const exportBtn = el("button", { class: "btn primary" }, "Export all my data");
   // Make the file in the browser and click a temporary link to download it.
   exportBtn.onclick = async () => {
-    const data = await api("/api/export");
+    let data;
+    try { data = await api("/api/export"); }
+    catch (e) { status.textContent = `Export failed, no file was made: ${e.message}`; return; }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const a = el("a", { href: URL.createObjectURL(blob), download: `fde-trainer-export-${data.exported}.json` });
     document.body.append(a); a.click(); a.remove();
@@ -76,7 +78,9 @@ export async function renderSettings() {
     el("p", {}, el("strong", {}, "Are you sure? "), "This removes all progress (lessons, exercises, quizzes, streak, reviews). A backup is kept as data/progress.backup.json. Chats, generated exercises and mocks are kept."),
     el("div", { class: "toolbar" },
       el("button", { class: "btn danger", onclick: async () => {
-        const fresh = await api("/api/reset", { method: "POST" });
+        let fresh;
+        try { fresh = await api("/api/reset", { method: "POST" }); }
+        catch (e) { resetStatus.textContent = `Reset failed, nothing was changed: ${e.message}`; return; }
         setProgress(fresh);
         confirmBox.style.display = "none";
         resetStatus.textContent = "Progress reset. Your browser copy was cleared too.";

@@ -7,6 +7,7 @@ import { allLessons, lessonDone, state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 import { setChatKey } from "../tutor.js";
 import { startCard } from "../setup.js";
+import { sendStudyTime } from "../timer.js";
 
 // Used until you set a study plan.
 const DEFAULT_WEEKLY_HOURS = 10;
@@ -16,6 +17,7 @@ export async function renderDashboard() {
   setChatKey("general");
   const stale = routeGuard();
   let stats = null;
+  await sendStudyTime(); // the time of the lesson you just left is in the totals below
   try { stats = await api("/api/stats"); } catch (e) { /* show the page without stats */ }
   if (stale()) return;
   // The numbers for the tiles. "Continue" goes to the lesson you opened last if it is not done,

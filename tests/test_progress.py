@@ -102,7 +102,8 @@ def test_srs_time_mocks_export_import_reset(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
     assert c.post("/api/srs", json={"item_id": "a/b#ex-x", "quality": 1}).json()["srs"]["a/b#ex-x"]["interval"] == 1
     assert c.get("/api/srs/due").json() == {"items": []}  # due tomorrow
-    assert c.post("/api/time", json={"lesson_id": "a/b", "seconds": 30}).json()["today"] == 30
+    reply = c.post("/api/time", json={"lesson_id": "a/b", "seconds": 30}).json()
+    assert reply["today"] == 30 and reply["time"]["lessons"] == {"a/b": 30}  # the page shows the totals from this
     assert c.get("/api/stats").json()["seconds_today"] == 30
 
     msgs = [{"role": "user", "content": "FEEDBACK"}, {"role": "assistant", "content": "Verdict: **Lean hire**. Good structure."}]

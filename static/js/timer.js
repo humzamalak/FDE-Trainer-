@@ -13,12 +13,26 @@ let pending = 0;
 let pendingLesson = null;
 
 // Send the counted seconds. keepalive lets the request finish while the page closes.
-function flush() {
+// The reply has the new totals, so the dashboard's "studied" times are right without a reload.
+// When the report fails (the app is stopped), the seconds are kept and sent with the next report;
+// one report can hold 5 minutes, so at most that much waits.
+const MAX_WAITING = 300;
+async function flush() {
   if (pending < 1) return;
-  const body = JSON.stringify({ lesson_id: pendingLesson, seconds: Math.round(pending) });
+  const lesson = pendingLesson;
+  const seconds = Math.round(pending);
   pending = 0;
-  authFetch("/api/time", { method: "POST", body, keepalive: true }).catch(() => {});
+  try {
+    const res = await authFetch("/api/time", { method: "POST", body: JSON.stringify({ lesson_id: lesson, seconds }), keepalive: true });
+    if (!res.ok) throw new Error(String(res.status));
+    const time = (await res.json()).time;
+    if (time && state.progress) state.progress.time = time;
+  } catch (e) {
+    if (pendingLesson === lesson) pending = Math.min(pending + seconds, MAX_WAITING);
+  }
 }
+// For a page that shows study time: send what is counted so far, then draw.
+export const sendStudyTime = () => flush().catch(() => {});
 
 // Called once at start.
 export function startStudyTimer() {

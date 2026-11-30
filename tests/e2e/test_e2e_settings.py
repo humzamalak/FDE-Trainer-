@@ -640,3 +640,39 @@ def test_import_with_a_wrong_plan_date_does_not_break_the_dashboard(page, server
     open_dashboard(page, server)
     expect(page.get_by_text("LESSONS DONE", exact=True)).to_be_visible()
     expect(page.get_by_text("Skill map")).to_be_visible(timeout=5000)
+
+
+def test_export_and_reset_say_so_when_the_server_does_not_answer(page, server):
+    open_settings(page, server)
+    page.route("**/api/export", lambda route: route.abort())
+    page.route("**/api/reset", lambda route: route.abort())
+    backup = card(page, "Back up or move your data")
+    backup.get_by_role("button", name="Export all my data").click()
+    expect(backup.get_by_role("status")).to_contain_text("Export failed, no file was made")
+
+    again = card(page, "Start again")
+    again.get_by_role("button", name="Reset progress…").click()
+    again.get_by_role("button", name="Yes, reset my progress").click()
+    expect(again.get_by_role("status")).to_contain_text("Reset failed, nothing was changed")
+    expect(again.get_by_role("button", name="Yes, reset my progress")).to_be_visible()  # still open, to try again
+
+
+def test_about_you_shows_what_another_tab_saved_unless_you_are_editing(page, server):
+    def save_in(tab, text):
+        tab.get_by_label("About you").fill(text)
+        with tab.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+            card(tab, "About you").get_by_role("button", name="Save").click()
+
+    open_settings(page, server)
+    box = page.get_by_label("About you")
+    other = page.context.new_page()
+    open_settings(other, server)
+    save_in(other, "- Goal: saved in the other tab")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(box).to_have_value(re.compile(r"^- Goal: saved in the other tab\s*$"))
+
+    box.fill("- Goal: typed here, not saved yet")
+    save_in(other, "- Goal: second save")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(500)
+    expect(box).to_have_value("- Goal: typed here, not saved yet")  # your own text is never replaced

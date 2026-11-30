@@ -148,10 +148,22 @@ export async function profileCard() {
   const box = el("textarea", { class: "answer", style: "min-height:150px", maxlength: String(s.profile_limit), "aria-label": "About you",
     placeholder: "- Current role: ...\n- Strong at: ...\n- Weak at: ...\n- Goal: ...\n- Projects I can use as examples: ...\n- How I like explanations: short and direct" });
   box.value = s.profile;
+  // Two tabs: a tab with old text would overwrite what the other tab saved. Back in this tab, the
+  // saved text is loaded again, unless you changed the text here (then yours stays, and Save keeps it).
+  let loaded = s.profile;
+  const refresh = async () => {
+    if (!card.isConnected) { window.removeEventListener("focus", refresh); return; }
+    if (box.value !== loaded) return;
+    try {
+      const now = (await api("/api/settings")).profile;
+      if (box.value === loaded) { box.value = now; loaded = now; }
+    } catch (e) { /* the old text stays */ }
+  };
+  window.addEventListener("focus", refresh);
   card.append(
     el("p", { class: "muted small" }, "The tutor reads this to choose examples and the right level. A few lines are enough. It is saved in learner_profile.md on this computer, and it is sent to the AI with your questions."),
     box,
-    el("div", { class: "toolbar" }, el("button", { class: "btn primary", onclick: () => save({ profile: box.value }, status) }, "Save")),
+    el("div", { class: "toolbar" }, el("button", { class: "btn primary", onclick: async () => { const text = box.value; if (await save({ profile: text }, status)) loaded = text; } }, "Save")),
     status);
   return card;
 }

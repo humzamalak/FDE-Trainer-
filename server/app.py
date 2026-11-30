@@ -331,12 +331,13 @@ class TimeReport(BaseModel):
 
 @app.post("/api/time")
 def report_time(body: TimeReport) -> dict:
-    """The page reports study time at intervals. Returns today's total in seconds.
+    """The page reports study time at intervals. Returns today's total in seconds and all the totals
+    ("time": per day and per lesson), so the page can show them without loading the progress again.
     One report adds at most 5 minutes (progress.add_time)."""
     with _lock:
         data = progress_mod.add_time(read_progress(), body.lesson_id, body.seconds, date.today())
         save_progress(data)
-    return {"today": data["time"]["days"].get(date.today().isoformat(), 0)}
+    return {"today": data["time"]["days"].get(date.today().isoformat(), 0), "time": data["time"]}
 
 
 # ---------- stats, streak and review queue ----------
@@ -349,8 +350,10 @@ def stats() -> dict:
     with _lock:
         data = read_progress()
         mocks = list(read_mocks().values())
-    # set_aside: damaged data files that were renamed since the app started; the dashboard says so once.
-    return {**compute_stats(live_srs(data), CONTENT, date.today(), mocks), "set_aside": list(config.DAMAGED)}
+    # set_aside: damaged data files that the app renamed and that are still in the data folder (also
+    # from before a restart). The dashboard says so until the learner clicks OK.
+    set_aside = sorted({*config.DAMAGED, *(p.name for p in DATA_DIR.glob("*.damaged-*.json"))})
+    return {**compute_stats(live_srs(data), CONTENT, date.today(), mocks), "set_aside": set_aside}
 
 
 @app.get("/api/today")
