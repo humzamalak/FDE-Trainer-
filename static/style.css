@@ -318,3 +318,4 @@ dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
 .topbar nav{flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
 .topbar nav::-webkit-scrollbar{display:none}
 @media (max-width:1200px){.topbar{gap:12px}.topbar nav{gap:10px}}
+@media (max-width:1000px){.topbar .brand{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}

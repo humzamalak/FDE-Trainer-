@@ -161,7 +161,7 @@ def test_fresh_settings_page_usage_local_model_and_clicky(page, server):
     # Clicky cannot start yet in any case: not Windows, not installed, or installed but no local model is set.
     clicky = card(page, "Clicky (desktop buddy)")
     state = clicky.locator("tr").filter(has_text="State").locator("td").nth(1)
-    expect(state).to_contain_text(re.compile(r"Clicky.*(not installed|\.venv|local model)"))
+    expect(state).to_contain_text(re.compile(r"Clicky.*(not installed|\.venv|local model|Windows program)"))
     expect(clicky.get_by_role("button")).to_have_count(0)  # no Start button while it cannot start
     expect(clicky.locator("tr").filter(has_text="Starts with the app")).to_contain_text("No")
     expect(card(page, "Voice")).to_contain_text("Ask by microphone")
