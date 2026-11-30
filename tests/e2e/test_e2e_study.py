@@ -175,9 +175,9 @@ def test_drill_due_with_nothing_due_says_so(page, server):
 
 def test_unknown_lesson_shows_a_message_and_the_app_keeps_working(page, server):
     page.goto(server["url"] + "/#/lesson/01-python-from-zero/99-no-such-lesson")
-    notice = page.locator("#main .notice")
+    # The dashboard can have a notice of its own (the AI tutor is off), so wait for this one by its text.
+    notice = page.locator("#main .notice", has_text="Lesson not found")
     notice.wait_for()
-    assert "Lesson not found" in notice.inner_text()
     assert page.get_by_role("button", name="Try again").is_visible()
     assert page.locator("#sidebar .track").count() >= 10  # the rest of the app is still there
 
