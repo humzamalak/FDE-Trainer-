@@ -6,12 +6,12 @@ FDE work is mostly moving data between systems. JSON and CSV are the most common
 ## Files
 
 ```python
-with open("hosts.txt", encoding="utf-8") as f:
+with open("hosts.txt", "w", encoding="utf-8") as f:  # "w": write a new file, or replace the old one
+    f.write("gpu-01\ngpu-02\n")
+
+with open("hosts.txt", encoding="utf-8") as f:  # no mode: read
     for line in f:
         print(line.strip())
-
-with open("report.txt", "w", encoding="utf-8") as f:
-    f.write("done\n")
 ```
 
 `with` closes the file automatically, even if there is an error. Always use it.
@@ -22,7 +22,9 @@ For paths, use `pathlib`:
 from pathlib import Path
 
 p = Path("data") / "costs.csv"
-p.exists()
+p.parent.mkdir(exist_ok=True)  # make the folder "data" if it is not there
+p.write_text("service,cost\nec2,900\n", encoding="utf-8")
+p.exists()  # True
 p.read_text(encoding="utf-8")
 p.suffix  # ".csv"
 ```

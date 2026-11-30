@@ -42,10 +42,12 @@ A grid is a graph: each cell is a node, and its neighbours are up, down, left an
 
 ```python
 DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+rows, cols = 3, 3
+r, c = 0, 0  # the top-left cell
 for dr, dc in DIRS:
     nr, nc = r + dr, c + dc
     if 0 <= nr < rows and 0 <= nc < cols:
-        ...
+        print("neighbour:", nr, nc)
 ```
 
 :::exercise Autocomplete with a trie

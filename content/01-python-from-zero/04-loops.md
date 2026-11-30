@@ -57,11 +57,14 @@ A `while` loop needs something that changes, or it runs forever. (This app stops
 - `continue` skips to the next item.
 
 ```python
+lines = ["# settings", "region=eu-west-2", "END", "never read"]
+
 for line in lines:
     if line.startswith("#"):
         continue  # skip comments
     if line == "END":
         break  # stop reading
+    print(line)  # region=eu-west-2
 ```
 
 :::exercise Sum of even numbers

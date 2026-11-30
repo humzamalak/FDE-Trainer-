@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -25,6 +27,49 @@ API_TOKEN = secrets.token_urlsafe(24)
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver"]
 
 MAX_HISTORY_MESSAGES = 30  # older chat turns are dropped before calling the API
+
+
+def replace_file(tmp: Path, path: Path) -> None:
+    """Put a finished temporary file in the place of a data file (an atomic write).
+    On Windows this fails for a moment while another program has the file open (a virus scanner,
+    a backup tool, an editor): try again for about a second before giving up."""
+    for attempt in range(20):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
+
+
+# Damaged data files that were set aside since the app started (the names of the copies).
+# The dashboard shows them, so the learner knows why something is empty and where the old file is.
+DAMAGED: list[str] = []
+
+
+def load_json(path: Path, default):
+    """Load a data file. Returns `default` when the file is missing.
+    A file that cannot be used (not UTF-8 text, not JSON, or not the same JSON type as `default`:
+    a list where an object is expected) is renamed to <name>.damaged-<date>-<time>.json first, so
+    the next save does not destroy what was in it. Then `default` is returned."""
+    if not path.exists():
+        return default
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, type(default)):
+            return data
+    except ValueError:  # UnicodeDecodeError and JSONDecodeError are both ValueError
+        pass
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    aside = path.with_name(f"{path.stem}.damaged-{stamp}.json")
+    n = 1
+    while aside.exists():  # two damaged files in the same second: keep both
+        n += 1
+        aside = path.with_name(f"{path.stem}.damaged-{stamp}-{n}.json")
+    replace_file(path, aside)
+    DAMAGED.append(aside.name)
+    return default
 
 
 def _float(name: str, default: float) -> float:

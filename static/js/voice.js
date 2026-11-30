@@ -194,7 +194,8 @@ export async function wireVoice(onQuestion) {
   const mic = $("#tutorMic");
   mic.onclick = () => (recorder ? recorder.stop() : startRecording(onQuestion));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && recorder) { recorder.cancelled = true; recorder.stop(); }
+    // preventDefault marks the key as used: this Esc cancels the recording and does not also close the tutor.
+    if (e.key === "Escape" && recorder) { e.preventDefault(); recorder.cancelled = true; recorder.stop(); }
   });
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return;
   try {

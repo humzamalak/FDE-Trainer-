@@ -9,8 +9,9 @@ import { state } from "./state.js";
 import { askTutor } from "./tutor.js";
 import { exerciseWidget } from "./widgets.js";
 
-// Examples that need packages the browser does not have stay read-only.
-const NEEDS_MACHINE = /^\s*(?:import|from)\s+(anthropic|openai|requests|httpx|fastapi|pydantic|uvicorn|pytest|mcp|numpy|pandas)\b/m;
+// Examples that need packages the browser does not have stay read-only. pandas and numpy are not in
+// this list: they are bundled, and the Python worker loads them when an example imports them.
+const NEEDS_MACHINE = /^\s*(?:import|from)\s+(anthropic|openai|requests|httpx|fastapi|pydantic|uvicorn|pytest|mcp)\b/m;
 // Fence class -> language. Only these fences become runnable.
 const LANGS = { "language-python": "python", "language-javascript": "js", "language-js": "js", "language-sql": "sql" };
 
@@ -42,14 +43,14 @@ export function makeExamplesRunnable(article) {
         el("span", { class: "muted small" }, "Edit the code and run it. Earlier examples on this page run first.")),
       host);
     pre.replaceWith(card);
-    // Python and SQL take the earlier examples as a separate setup step. JavaScript has no such
-    // step, so they go in front of the code.
+    // The earlier examples are a separate setup step in every language, so their output is not
+    // shown again with each later example.
     const run = async () => {
       output.classList.add("show");
       output.textContent = loadingText(lang); output.dataset.running = "1";
       const code = editor.getValue();
       const result = lang === "python" ? await runner.python(code, "", { setup })
-        : lang === "js" ? await runner.js(setup ? setup + "\n" + code : code, "")
+        : lang === "js" ? await runner.js(code, "", { setup })
         : await runner.sql(code, setup, "");
       showResult(output, result, false);
     };
@@ -115,7 +116,7 @@ async function generateFor(lesson, level, status, list, buttons) {
 export function practicePanel(lesson) {
   const panel = el("section", { class: "practice" }, el("h2", {}, "Practise this lesson"));
   const needKey = !state.tutorReady
-    ? el("div", { class: "notice" }, `The AI practice tools are off. ${state.tutorHelp} The examples and exercises above work without it.`)
+    ? el("div", { class: "notice" }, `The AI practice tools are off. ${state.tutorHelp} The examples and exercises above work without it. `, el("a", { href: "#/settings" }, "Open Settings"))
     : "";
   // A button that sends a ready-made prompt to the tutor.
   const ai = (label, prompt, primary = false) =>
@@ -174,6 +175,7 @@ export function practicePanel(lesson) {
   answer.value = saved?.answer || "";
   const feedback = el("div", { class: "feedback", "aria-live": "polite" });
   if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(saved.feedback, feedback); }
+  let keptGrade = saved?.feedback || ""; // the newest grade that is saved, also one from this visit
   const submit = el("button", { class: "btn primary", disabled: !state.tutorReady }, "Check my explanation");
   submit.onclick = async () => {
     if (!answer.value.trim()) return;
@@ -190,9 +192,14 @@ export function practicePanel(lesson) {
       draw.flush();
       // An error message is not a grade: it is not saved over an earlier grade.
       if (replyFailed(text)) {
-        if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
+        if (keptGrade) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {
-        saveProgress("written", key, { answer: answer.value, feedback: text });
+        try {
+          await saveProgress("written", key, { answer: answer.value, feedback: text });
+          keptGrade = text;
+        } catch (e) {
+          feedback.append(el("p", { class: "notice" }, `This grade could not be saved (${e.message}). Check it again when the app is running.`));
+        }
       }
     } finally {
       submit.disabled = false;

@@ -48,3 +48,6 @@ desktop.ini
 .idea/
 *.code-workspace
 .claude/
+
+# Copies of the data folder made before risky changes
+data.backup-*/

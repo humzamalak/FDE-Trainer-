@@ -1,6 +1,6 @@
 // FDE Trainer frontend entry point: router and start-up. Plain ES modules, no build step.
 
-import { $, el } from "./dom.js";
+import { $, el, routeGuard } from "./dom.js";
 import { api, readLocalProgress, setProgress } from "./api.js";
 import { state } from "./state.js";
 import { wireMenu } from "./sidebar.js";
@@ -20,6 +20,12 @@ import { renderReview } from "./pages/review.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderToday } from "./pages/today.js";
 
+// The lesson ID from the address. An address with a stray "%" (not a valid %XX code) is used as it
+// is: the server then answers "not found", which reads better than the browser's "URI malformed".
+function lessonId(text) {
+  try { return decodeURIComponent(text); } catch (e) { return text; }
+}
+
 let routed = false;
 // Show the page for the current #/ address. Runs at start and on every hash change.
 // An error in a page becomes a notice with a "Try again" button.
@@ -27,8 +33,9 @@ async function route() {
   if (!allowLeave()) return; // you chose to stay on a running mock
   const hash = location.hash.replace(/^#\/?/, "");
   $("#main").scrollTop = 0;
+  const stale = routeGuard();
   try {
-    if (hash.startsWith("lesson/")) await renderLesson(decodeURIComponent(hash.slice(7)));
+    if (hash.startsWith("lesson/")) await renderLesson(lessonId(hash.slice(7)));
     else if (hash === "playground") renderPlayground();
     else if (hash === "today") await renderToday();
     else if (hash === "review") await renderReview();
@@ -43,6 +50,8 @@ async function route() {
     else if (hash === "settings") await renderSettings();
     else await renderDashboard();
   } catch (err) {
+    // A slow page that fails after you opened another page: the error must not replace the new page.
+    if (stale()) return;
     $("#main").innerHTML = "";
     $("#main").append(el("div", { class: "inner" }, el("div", { class: "notice" }, err.message),
       el("button", { class: "btn", onclick: route }, "Try again")));
@@ -106,5 +115,8 @@ async function init(attempt = 0) {
   route();
 }
 
+// "Skip to content" moves the focus to the page content. As a plain link to #main it changed the
+// address, and the router then opened the dashboard in place of the page you were on.
+$(".skip").addEventListener("click", (e) => { e.preventDefault(); $("#main").focus(); });
 wireTheme(); // before the first await: no flash of the wrong theme while the server answers
 init();

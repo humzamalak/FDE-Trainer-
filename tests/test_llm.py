@@ -42,8 +42,8 @@ def test_status_says_what_to_do(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("AI_BACKEND_TUTOR", "local")
     status = llm.status()
-    assert "LOCAL_MODEL" in status["features"]["tutor"]["problem"]
-    assert "ANTHROPIC_API_KEY" in status["features"]["grading"]["problem"]
+    assert "local model" in status["features"]["tutor"]["problem"]
+    assert "API key in Settings" in status["features"]["grading"]["problem"]
     monkeypatch.setenv("LOCAL_MODEL", "tiny:1b")
     assert llm.ready("tutor") and not llm.ready("grading")
     text = "".join(llm.stream_chat("grading", "x", [{"type": "text", "text": "s"}], [{"role": "user", "content": "q"}]))

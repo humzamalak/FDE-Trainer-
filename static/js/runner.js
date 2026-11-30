@@ -94,7 +94,7 @@ export function onPythonStatus(callback) { python.onStatus = callback; }
 export const runner = {
   // opts.setup: code run quietly first (earlier examples in a lesson); opts.timeoutMs.
   python: (code, tests = "", opts = {}) => python.send({ code, tests, setup: opts.setup || "" }, opts.timeoutMs),
-  js: (code, tests = "", opts = {}) => javascript.send({ code, tests }, opts.timeoutMs),
+  js: (code, tests = "", opts = {}) => javascript.send({ code, tests, setup: opts.setup || "" }, opts.timeoutMs),
   sql: (query, schema = "", solution = "", opts = {}) => sql.send({ query, schema, solution }, opts.timeoutMs),
   // kind is an exercise kind or a language name.
   loaded: (kind) => ({ exercise: python, python, js: javascript, sql }[kind] || python).loaded,

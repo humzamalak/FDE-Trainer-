@@ -21,14 +21,17 @@ function showStop(on) {
 export const stopTutor = () => running?.abort();
 
 // Switch to the chat of a lesson or page; the first time, load it from the server.
-// The second `in` check: if a chat was started while the saved one loaded, the new one stays.
+const loadedChats = new Set();
 export async function setChatKey(key) {
   state.chatKey = key;
-  if (!(key in state.chats)) {
+  if (!loadedChats.has(key)) {
+    loadedChats.add(key);
     try {
       const saved = await api(`/api/chats/${encodeURIComponent(key)}`);
-      if (!(key in state.chats)) state.chats[key] = saved.messages;
-    } catch (e) { state.chats[key] = []; }
+      // The drawer may have been opened, or a question asked, while this loaded: the list exists then.
+      // The saved messages go in FRONT of it, in the same list, so nothing is lost or overwritten.
+      chat(key).unshift(...(saved.messages || []));
+    } catch (e) { loadedChats.delete(key); /* try again the next time this chat opens */ }
   }
   if (!$("#tutor").classList.contains("hidden")) renderTutor();
 }
@@ -52,7 +55,7 @@ export function renderTutor() {
   log.innerHTML = "";
   $("#tutorLesson").textContent = state.lesson ? state.lesson.title : "General questions";
   if (!state.tutorReady) {
-    log.append(el("div", { class: "notice" }, `Tutor not set up. ${state.tutorHelp}`));
+    log.append(el("div", { class: "notice" }, `Tutor not set up. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")));
   }
   const messages = chat(state.chatKey);
   if (!messages.length) {
@@ -75,6 +78,11 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   // question, also when you open another page before the reply ends.
   const key = state.chatKey;
   const messages = chat(key);
+  if (running) {
+    running.abort(); // a new question stops the old reply
+    const cut = messages[messages.length - 1];
+    if (cut?.role === "assistant" && !cut.content) cut.content = "_(Stopped.)_"; // else it would show "…" for ever
+  }
   messages.push({ role: "user", content: text });
   const reply = { role: "assistant", content: "" };
   messages.push(reply);
@@ -88,7 +96,6 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   });
   // In tutor mode the page lists what the tutor may point at (see pointer.js).
   const targets = mode === "tutor" ? pageTargets() : null;
-  running?.abort(); // a new question stops the old reply
   const controller = new AbortController();
   running = controller;
   showStop(true);
@@ -125,9 +132,21 @@ export async function refreshUsage() {
 export function wireTutor() {
   $("#tutorToggle").onclick = () => ($("#tutor").classList.contains("hidden") ? openTutor() : $("#tutor").classList.add("hidden"));
   $("#tutorClose").onclick = () => { stopSpeaking(); $("#tutor").classList.add("hidden"); };
-  $("#tutorLog").closest(".tutor").addEventListener("keydown", (e) => { if (e.key === "Escape" && running) { e.preventDefault(); stopTutor(); } });
   $("#tutorClear").onclick = () => { stopSpeaking(); stopTutor(); state.chats[state.chatKey] = []; persistChat(state.chatKey); renderTutor(); };
   wireVoice((words) => askTutor(words, { spoken: true }));
+  // Esc: with the focus in the drawer it first stops a reply that is being written; else it closes
+  // the drawer. Not when something else used the key (the code editor to leave the editor, a voice
+  // recording to cancel: both mark the event as handled) and not under an open dialog, which Esc closes.
+  // Added after wireVoice, so the recording sees the key first.
+  document.addEventListener("keydown", (e) => {
+    const drawer = $("#tutor");
+    if (e.key !== "Escape" || e.defaultPrevented || drawer.classList.contains("hidden") || document.querySelector("dialog[open]")) return;
+    const inside = drawer.contains(document.activeElement);
+    e.preventDefault();
+    if (running && inside) { stopTutor(); return; }
+    $("#tutorClose").click();
+    if (inside) $("#tutorToggle").focus(); // the focus must not stay in a hidden box
+  });
   $("#tutorForm").onsubmit = (e) => {
     e.preventDefault();
     if (running && e.submitter?.id === "tutorSend") { stopTutor(); return; }

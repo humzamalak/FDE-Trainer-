@@ -1,6 +1,6 @@
 // Talking to the local server. Every /api call sends the per-start token from index.html.
 
-import { safeStorage } from "./dom.js";
+import { el, safeStorage } from "./dom.js";
 import { state } from "./state.js";
 
 // The token the server put in the page. It changes each time the app starts, so a page from
@@ -81,6 +81,27 @@ export async function saveProgress(section, key, value) {
 // Spaced repetition: quality 5 easy, 4 good, 3 hard, 0-2 failed.
 export async function reviewItem(itemId, quality) {
   setProgress(await api("/api/srs", { method: "POST", body: JSON.stringify({ item_id: itemId, quality }) }));
+}
+
+// What to show when a save failed. Status 0: the server did not answer.
+export const notSavedText = (err) =>
+  `Not saved: ${err?.status === 0 ? "the app server is not answering. Start it and try again." : err?.message || "unknown error"}`;
+
+// Run a save and make a failure visible: the message goes right after the element `near`.
+// Without this, a save that failed was silent: the page showed the new value, the file did not have it.
+// Returns true when the save worked. A later try that works removes the message.
+const saveNotes = new WeakMap();
+export async function trySave(near, action) {
+  saveNotes.get(near)?.remove();
+  try {
+    await action();
+    return true;
+  } catch (err) {
+    const note = el("p", { class: "notice save-failed", role: "alert" }, notSavedText(err));
+    saveNotes.set(near, note);
+    near.after(note);
+    return false;
+  }
 }
 
 // ---------- tutor (streamed text) ----------

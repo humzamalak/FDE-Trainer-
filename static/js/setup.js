@@ -73,7 +73,7 @@ export async function aiCard() {
     }
 
     // The API key: it can be saved here, and it is never shown again.
-    const key = el("input", { type: "password", class: "select", autocomplete: "off", placeholder: s.api_key_set ? "A key is saved. Paste a new one to replace it." : "Paste your Anthropic API key", "aria-label": "Anthropic API key", style: "min-width:280px" });
+    const key = el("input", { type: "password", class: "select", autocomplete: "off", placeholder: s.api_key_set ? "A key is saved. Paste a new one to replace it." : "Paste your Anthropic API key", "aria-label": "Anthropic API key", style: "width:280px;max-width:100%" });
     const keyBtn = el("button", { class: "btn" }, "Save key");
     keyBtn.onclick = async () => {
       if (!key.value.trim()) { status.textContent = "Paste a key first."; return; }
@@ -107,7 +107,19 @@ export async function optionsCard() {
   try { s = await api("/api/settings"); } catch (e) { card.append(el("p", { class: "muted" }, e.message)); return card; }
 
   const budget = el("input", { type: "number", class: "select", min: "0", max: "10000", step: "1", value: String(s.budget), "aria-label": "Monthly budget in US dollars", style: "width:110px" });
-  budget.onchange = () => save({ changes: { MONTHLY_BUDGET_USD: budget.value || "0" } }, status);
+  let lastBudget = String(s.budget);
+  budget.onchange = async () => {
+    // An empty or half-typed number ("1e") reads as "": that must not become 0, which means "no limit".
+    if (budget.value.trim() === "" || !budget.checkValidity()) {
+      budget.value = lastBudget;
+      status.textContent = "The limit must be a number from 0 to 10000 (0 = no limit). It was not changed.";
+      status.classList.add("bad");
+      return;
+    }
+    const next = await save({ changes: { MONTHLY_BUDGET_USD: budget.value } }, status);
+    if (next && !Object.keys(next.problems || {}).length) lastBudget = budget.value;
+    else budget.value = lastBudget;
+  };
   // A checkbox that saves name=on or name=off. `after` runs after a successful save.
   const toggle = (name, on, label, hint, after) => {
     const box = el("input", { type: "checkbox", id: `opt-${name}` });

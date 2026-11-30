@@ -22,6 +22,10 @@ Python checks the conditions from the top. It runs only the **first** block that
 ## Combining conditions
 
 ```python
+env = "prod"
+approved = False
+region = "eu-west-2"
+
 if env == "prod" and not approved:
     print("Blocked: production change needs approval")
 

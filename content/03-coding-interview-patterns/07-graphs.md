@@ -45,10 +45,12 @@ Use DFS to count connected parts ("islands"), to find whether a path exists, or 
 A 2D grid: each cell's neighbours are up, down, left, right.
 
 ```python
+rows, cols = 3, 3
+r, c = 0, 1  # the cell in the top row, middle column
 for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
     r2, c2 = r + dr, c + dc
     if 0 <= r2 < rows and 0 <= c2 < cols:
-        ...
+        print("neighbour:", r2, c2)
 ```
 
 ## Topological sort: an order that respects dependencies

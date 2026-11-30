@@ -16,7 +16,7 @@ my_tool/
     └── test_client.py
 ```
 
-```python
+```py
 import json  # standard library
 from pathlib import Path  # one name from a module
 from my_tool.client import fetch  # your own code
@@ -52,8 +52,11 @@ def read_lines(path):
             yield line.rstrip("\n")  # yield: give one value, pause, continue later
 
 
+with open("huge.log", "w") as f:  # a small file here; the code is the same for a huge one
+    f.write("started\nfinished\n")
+
 for line in read_lines("huge.log"):  # never loads the whole file
-    ...
+    print(line)
 ```
 
 A generator expression is a comprehension with `()`: `sum(x * x for x in nums)`.

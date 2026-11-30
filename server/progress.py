@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import re
+import secrets
 from datetime import date, timedelta
 
 EMPTY_PROGRESS: dict = {
@@ -51,7 +52,27 @@ def normalise(data: dict) -> dict:
                 result[key] = value
         else:
             result[key] = value  # unknown keys from newer versions are kept
+    # One entry of the wrong type inside a section is left out: the pages that read the section
+    # expect an object there, and one bad entry gave error 500 on Today, Review and the dashboard.
+    for section in ("exercises", "written", "srs"):
+        result[section] = {k: v for k, v in result[section].items() if isinstance(v, dict)}
+    result["srs"] = {k: v for k, v in result["srs"].items() if isinstance(v.get("due", ""), str)}
+    result["activity"] = {k: v for k, v in result["activity"].items() if isinstance(v, int)}
+    result["applications"] = [row for row in result["applications"] if isinstance(row, dict)]
     return result
+
+
+def ensure_row_ids(progress: dict) -> bool:
+    """Give every job tracker row an "id" (rows saved by older versions have none). The page saves
+    one row by its id, so two tabs do not overwrite each other's rows. Returns True if a row changed."""
+    changed = False
+    seen: set[str] = set()
+    for row in progress["applications"]:
+        if not isinstance(row.get("id"), str) or not row["id"] or row["id"] in seen:
+            row["id"] = secrets.token_hex(6)
+            changed = True
+        seen.add(row["id"])
+    return changed
 
 
 def merge_is_safe(server: dict, local: dict) -> bool:
@@ -179,6 +200,9 @@ def review(state: dict | None, quality: int, today: date) -> dict:
     State: reps (successful reviews in a row), interval (days), ease (>= 1.3), due (ISO date), last.
     """
     quality = max(0, min(5, int(quality)))
+    # No state yet: this is the first result of the item (an exercise passed or a quiz question
+    # answered in its lesson). That starts the schedule; it is not a review of something due.
+    first = state is None
     state = dict(state or {"reps": 0, "interval": 0, "ease": 2.5})
     if quality >= 3 and state.get("last") == today.isoformat() and int(state.get("reps", 0)) > 0:
         return state  # already reviewed successfully today: keep the schedule
@@ -198,6 +222,7 @@ def review(state: dict | None, quality: int, today: date) -> dict:
         "due": (today + timedelta(days=interval)).isoformat(),
         "last": today.isoformat(),
         "quality": quality,
+        **({"first": True} if first else {}),
     }
 
 
@@ -209,15 +234,29 @@ def is_concept(key: str) -> bool:
     return key.startswith("card:") or bool(QUIZ_KEY_RE.search(key))
 
 
+def valid_plan(plan: object) -> bool:
+    """A study plan that plan_status can use: no plan, or a start date in the form 2026-11-30 and a positive number of hours."""
+    if not plan:
+        return True
+    if not isinstance(plan, dict):
+        return False
+    try:
+        if plan.get("start"):
+            date.fromisoformat(str(plan["start"]))
+        return float(plan.get("hours_per_week") or 10) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def plan_status(progress: dict, tracks: list[dict], today: date) -> dict | None:
     """Where you should be in the plan today, and how far ahead or behind you are.
 
     Each track has a week range (<!-- weeks: 2-7 --> in _track.md), set for about 10 hours per week.
     Its lessons are spread evenly over those weeks. With more or fewer hours, the plan runs faster or slower."""
     plan = progress.get("plan") or {}
-    if not plan.get("start"):
-        return None
-    start = date.fromisoformat(plan["start"])
+    if not isinstance(plan, dict) or not plan.get("start") or not valid_plan(plan):
+        return None  # a damaged plan is "no plan": the dashboard then shows the form to set it again
+    start = date.fromisoformat(str(plan["start"]))
     hours = float(plan.get("hours_per_week") or 10)
     pace = hours / 10
     days = max(0, (today - start).days)
@@ -252,7 +291,8 @@ def due_items(progress: dict, today: date) -> list[str]:
     """The IDs of the spaced-repetition items due today or earlier, the longest overdue first.
     An item with no due date is never due."""
     srs = progress.get("srs") or {}
-    return sorted((k for k, v in srs.items() if v.get("due", "9999") <= today.isoformat()), key=lambda k: srs[k]["due"])
+    due = {k: v["due"] for k, v in srs.items() if isinstance(v, dict) and isinstance(v.get("due"), str)}
+    return sorted((k for k in due if due[k] <= today.isoformat()), key=lambda k: due[k])
 
 
 # ---------- the daily session: scheduled cards and the daily cap ----------
@@ -288,8 +328,14 @@ def schedule_cards(progress: dict, card_ids_by_lesson: dict[str, list[str]], tod
 
 
 def reviewed_today(progress: dict, today: date) -> tuple[int, int]:
-    """(concepts, exercises) reviewed today, to count against the daily cap."""
-    done = [k for k, v in (progress.get("srs") or {}).items() if isinstance(v, dict) and v.get("last") == today.isoformat()]
+    """(concepts, exercises) reviewed today, to count against the daily cap. An item that got its
+    first result today (state "first", see review()) is new work, not a review: Today must not say
+    "Done: 3 drills" after three exercises in a lesson, and they must not use up the cap."""
+    done = [
+        k
+        for k, v in (progress.get("srs") or {}).items()
+        if isinstance(v, dict) and v.get("last") == today.isoformat() and not v.get("first")
+    ]
     concepts = sum(1 for k in done if is_concept(k))
     return concepts, len(done) - concepts
 

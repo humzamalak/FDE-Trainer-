@@ -202,7 +202,9 @@ a.btn{text-decoration:none;display:inline-block}
 .skill-row { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; align-items: center; margin: 8px 0; }
 .skill-row .muted { grid-column: 2; }
 .btn.opt.chosen { outline: 2px solid var(--accent, #6aa0ff); }
-.table-scroll { overflow-x: auto; }
+/* position:relative: the hidden "Actions" label (.sr-only, position:absolute) then stays inside this
+   box. Without it the label sat outside the scrolling box and made the whole page scroll sideways. */
+.table-scroll { overflow-x: auto; position: relative; }
 .jobs input, .jobs select { width: 100%; min-width: 7em; }
 @media (max-width: 700px) { .skill-row { grid-template-columns: 1fr; } .skill-row .muted { grid-column: 1; } }
 
@@ -306,3 +308,8 @@ dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
 .search-results .snippet{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .search-hint{margin:0;padding:6px 16px 10px;border-top:1px solid var(--line)}
 @media (max-width:1000px){.search-btn kbd,.search-btn .search-label{display:none}}
+/* Settings on a phone: tables and their controls stay inside the screen */
+.card .result-table{max-width:100%}
+.card .result-table td,.card .result-table th{overflow-wrap:anywhere}
+.card .select{max-width:100%}
+@media (max-width:600px){.card .result-table{display:block;overflow-x:auto}.card .result-table .toolbar{flex-direction:column;align-items:stretch}}

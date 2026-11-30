@@ -179,6 +179,8 @@ function buildSearch() {
     if (e.key === "ArrowDown" && results.length) { e.preventDefault(); active = (active + 1) % results.length; draw(); }
     else if (e.key === "ArrowUp" && results.length) { e.preventDefault(); active = (active - 1 + results.length) % results.length; draw(); }
     else if (e.key === "Enter" && results[active]) { e.preventDefault(); go(results[active]); }
+    // In a search field with text, the browser uses the first Esc to clear the text. The hint says "Esc to close".
+    else if (e.key === "Escape") { e.preventDefault(); dialog.close(); }
   });
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // a click outside the box closes it
   document.body.append(dialog);

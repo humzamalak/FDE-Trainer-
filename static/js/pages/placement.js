@@ -2,7 +2,7 @@
 // where to start, so you do not repeat what you already know.
 
 import { $, el, routeGuard } from "../dom.js";
-import { api, reviewItem, saveProgress } from "../api.js";
+import { api, reviewItem, saveProgress, trySave } from "../api.js";
 import { inlineMd } from "../markdown.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
@@ -44,9 +44,12 @@ export async function renderPlacement() {
     const scores = Object.fromEntries(Object.entries(perSkill).map(([k, v]) => [k, Math.round((100 * v.ok) / v.n)]));
     // Start at the first track (in study order) whose skill you have not shown yet.
     const start = state.curriculum.find((t) => !t.id.startsWith("00-") && (scores[t.skill] ?? 0) < PASS) || state.curriculum[0];
-    await saveProgress("placement", null, { date: new Date().toISOString().slice(0, 10), skills: scores, start_track: start.id });
-    // Wrong answers go into spaced repetition, so they come back in Review.
-    for (const [key, a] of Object.entries(answers)) if (!a.correct) await reviewItem(key, 1);
+    const ok = await trySave(result, async () => {
+      await saveProgress("placement", null, { date: new Date().toISOString().slice(0, 10), skills: scores, start_track: start.id });
+      // Wrong answers go into spaced repetition, so they come back in Review.
+      for (const [key, a] of Object.entries(answers)) if (!a.correct) await reviewItem(key, 1);
+    });
+    if (!ok) return; // your answers are still on the page: press the button again
     result.replaceChildren(el("div", { class: "card" },
       el("h2", {}, "Your result"),
       el("ul", {}, skills.map((s) => el("li", {}, `${s.name}: ${scores[s.skill]}%`, scores[s.skill] >= PASS ? " — you can move faster here" : " — study this from the start"))),

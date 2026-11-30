@@ -60,6 +60,13 @@ async def cache_headers(request: Request, call_next):
     Bundled libraries never change, so they may be cached for a day."""
     response = await call_next(request)
     path = request.url.path
+    if path == "/":
+        # The page may load pictures, sounds and data only from this app, never from the internet:
+        # text from an AI or an imported file cannot make the browser call another site.
+        response.headers["Content-Security-Policy"] = (
+            "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
+            "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        )
     if path.startswith("/static/vendor/"):
         response.headers["Cache-Control"] = "public, max-age=86400"
     elif path == "/" or path.startswith("/static/") or path.startswith("/api/"):
@@ -150,15 +157,19 @@ merge_progress = progress_mod.merge  # kept as a name for the tests
 
 
 def read_json(path: Path, default):
-    """Load a data file. Returns default if the file is missing or is not valid JSON.
-    A bad file is renamed to *.broken.json, so the next save does not destroy what was in it."""
-    if not path.exists():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        path.replace(path.with_suffix(".broken.json"))  # keep the bad file for inspection
-        return default
+    """Load a data file. Returns default if the file is missing or damaged; a damaged file is set
+    aside first as <name>.damaged-<date>-<time>.json (config.load_json)."""
+    return config.load_json(path, default)
+
+
+def read_mocks() -> dict:
+    """All saved mock interviews: {id: mock}. An entry that is not in the right form is left out,
+    so one bad entry cannot break every page that reads the mocks."""
+    return {
+        key: mock
+        for key, mock in read_json(MOCKS_FILE, {}).items()
+        if isinstance(mock, dict) and isinstance(mock.get("started"), str) and isinstance(mock.get("messages"), list)
+    }
 
 
 def write_json(path: Path, data: object) -> None:
@@ -166,7 +177,7 @@ def write_json(path: Path, data: object) -> None:
     DATA_DIR.mkdir(exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    tmp.replace(path)  # atomic write: a crash never leaves half a file
+    config.replace_file(tmp, path)  # atomic write: a crash never leaves half a file
 
 
 def save_progress(data: dict) -> None:
@@ -182,6 +193,7 @@ def read_progress() -> dict:
     data, changed = progress_mod.migrate(data, CONTENT.legacy_map())
     # Every flashcard of a completed lesson is scheduled, also the ones the learner did not rate.
     changed |= progress_mod.schedule_cards(data, CONTENT.card_ids(), date.today())
+    changed |= progress_mod.ensure_row_ids(data)
     if changed:
         save_progress(data)
     return data
@@ -189,7 +201,8 @@ def read_progress() -> dict:
 
 class ProgressUpdate(BaseModel):
     """Body of POST /api/progress: one change. A keyed section needs key; value None removes that key.
-    A whole-value section ignores key; value None puts back the empty value."""
+    A whole-value section ignores key; value None puts back the empty value.
+    applications with a key changes one row: key is the row's id, value the row, or None to delete it."""
 
     section: str  # keyed: lessons exercises quizzes written checklists; whole value: last_lesson plan placement applications
     key: str | None = None
@@ -222,11 +235,27 @@ def update_progress(update: ProgressUpdate) -> dict:
         raise HTTPException(400, "Unknown section")
     if update.section in ("plan", "placement") and not isinstance(update.value, (dict, type(None))):
         raise HTTPException(400, f"{update.section} must be an object")
-    if update.section == "applications" and not isinstance(update.value, list):
+    # The job tracker saves one row (key = the row's id). Two tabs then change different rows of the
+    # same list; with a whole-list save the second tab removed the row the first tab had added.
+    one_row = update.section == "applications" and bool(update.key)
+    if one_row and not isinstance(update.value, (dict, type(None))):
+        raise HTTPException(400, "an application must be an object")
+    if update.section == "applications" and not one_row and not isinstance(update.value, list):
         raise HTTPException(400, "applications must be a list")
     with _lock:
         data = read_progress()
-        if update.section in WHOLE_SECTIONS:
+        if one_row:
+            rows = data["applications"]
+            at = next((i for i, row in enumerate(rows) if row.get("id") == update.key), None)
+            if isinstance(update.value, dict):
+                row = {**update.value, "id": update.key}
+                if at is None:
+                    rows.append(row)
+                else:
+                    rows[at] = row
+            elif at is not None:  # value None: delete the row (already gone is not an error)
+                rows.pop(at)
+        elif update.section in WHOLE_SECTIONS:
             data[update.section] = update.value if update.value is not None else progress_mod.EMPTY_PROGRESS[update.section]
         elif update.key:
             if update.value is None:
@@ -319,8 +348,9 @@ def stats() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-        mocks = list(read_json(MOCKS_FILE, {}).values())
-    return compute_stats(live_srs(data), CONTENT, date.today(), mocks)
+        mocks = list(read_mocks().values())
+    # set_aside: damaged data files that were renamed since the app started; the dashboard says so once.
+    return {**compute_stats(live_srs(data), CONTENT, date.today(), mocks), "set_aside": list(config.DAMAGED)}
 
 
 @app.get("/api/today")
@@ -331,7 +361,7 @@ def today_session() -> dict:
     today = date.today()
     with _lock:
         data = live_srs(read_progress())
-        mocks = list(read_json(MOCKS_FILE, {}).values())
+        mocks = list(read_mocks().values())
     queue = progress_mod.daily_queue(data, today)
     wanted = set(queue["concepts"])
     items = review_items({**data, "srs": {k: v for k, v in data["srs"].items() if k in wanted}}, CONTENT, today)
@@ -397,7 +427,7 @@ def review() -> dict:
     CONTENT.reload()
     with _lock:
         data = read_progress()
-        mocks = list(read_json(MOCKS_FILE, {}).values())
+        mocks = list(read_mocks().values())
     return {**review_items(live_srs(data), CONTENT, date.today()), "gaps": mock_gaps(mocks, data)}
 
 
@@ -407,8 +437,12 @@ MAX_CHAT_MESSAGES = 200
 
 
 def read_chats() -> dict:
-    """All saved chats: {key: list of messages}."""
-    return read_json(CHATS_FILE, {})
+    """All saved chats: {key: list of messages}. A chat that is not a list of messages is left out."""
+    return {
+        key: [m for m in messages if isinstance(m, dict)]
+        for key, messages in read_json(CHATS_FILE, {}).items()
+        if isinstance(messages, list)
+    }
 
 
 class ChatSave(BaseModel):
@@ -457,8 +491,12 @@ class GenerateRequest(BaseModel):
 
 
 def read_generated() -> dict:
-    """All saved AI-written exercises: {lesson ID: list of exercises}."""
-    return read_json(GENERATED_FILE, {})
+    """All saved AI-written exercises: {lesson ID: list of exercises}. An exercise with no ID is left out."""
+    return {
+        lesson_id: [e for e in items if isinstance(e, dict) and isinstance(e.get("id"), str)]
+        for lesson_id, items in read_json(GENERATED_FILE, {}).items()
+        if isinstance(items, list)
+    }
 
 
 @app.post("/api/generate")
@@ -545,14 +583,23 @@ VERDICT_YES_NO_RE = re.compile(r"\bverdict\s*[:\-]\s*\**\s*(yes|no)\b", re.I)
 
 
 def verdict_of(messages: list[dict]) -> str | None:
-    """The last hiring verdict the interviewer gave, if any."""
-    for m in reversed(messages):
+    """The last hiring verdict the interviewer gave, if any.
+    A clear phrase ("Verdict: lean hire", "no hire", "Verdict: yes") counts anywhere. The single word
+    "hire" counts only in a reply after the candidate asked for feedback: before that it can be part of
+    a question ("Why should we hire you?"), and that is not a verdict."""
+    asked = max(
+        (i for i, m in enumerate(messages) if m.get("role") == "user" and "FEEDBACK" in str(m.get("content", ""))), default=None
+    )
+    for i in range(len(messages) - 1, -1, -1):
+        m = messages[i]
         if m.get("role") == "assistant":
             text = str(m.get("content", ""))
             line = scenarios.VERDICT_LINE_RE.findall(text)  # the fixed format: "Verdict: lean hire"
             if line:
                 return line[-1].lower()
             found = VERDICT_RE.findall(text)
+            if asked is None or i < asked:
+                found = [f for f in found if f.lower() != "hire"]
             if found:
                 return found[-1].lower()  # the final verdict, not a "to reach a hire..." earlier on
             short = VERDICT_YES_NO_RE.findall(text)
@@ -575,7 +622,7 @@ def mock_scenario(mode: str) -> dict:
     """The scenario for the next mock of this type: the one you did least recently.
     Only its id, title and level go to the page; the hidden facts and the rubric stay on the server."""
     with _lock:
-        mocks = list(read_json(MOCKS_FILE, {}).values())
+        mocks = list(read_mocks().values())
     scenario = scenarios.pick(mode, mocks)
     if scenario is None:
         return {"scenario": None}
@@ -593,7 +640,7 @@ def save_mock(mock_id: str, body: MockSave) -> dict:
         {"role": m["role"], "content": str(m.get("content", ""))} for m in body.messages if m.get("role") in ("user", "assistant")
     ][-200:]
     with _lock:
-        mocks = read_json(MOCKS_FILE, {})
+        mocks = read_mocks()
         mocks[mock_id] = {
             "id": mock_id,
             "mode": body.mode,
@@ -611,7 +658,7 @@ def save_mock(mock_id: str, body: MockSave) -> dict:
 def list_mocks() -> dict:
     """The mock interview history, newest first. Each item has "turns" (the number of messages), not the messages."""
     with _lock:
-        mocks = read_json(MOCKS_FILE, {})
+        mocks = read_mocks()
     items = [{k: v for k, v in m.items() if k != "messages"} | {"turns": len(m["messages"])} for m in mocks.values()]
     return {"items": sorted(items, key=lambda m: m["started"], reverse=True)}
 
@@ -620,7 +667,7 @@ def list_mocks() -> dict:
 def get_mock(mock_id: str) -> dict:
     """One saved mock interview with all its messages. 404 if there is no such interview."""
     with _lock:
-        mock = read_json(MOCKS_FILE, {}).get(mock_id)
+        mock = read_mocks().get(mock_id)
     if mock is None:
         raise HTTPException(404, "Mock not found")
     return mock
@@ -639,9 +686,9 @@ def export_all() -> dict:
             "version": 1,
             "exported": date.today().isoformat(),
             "progress": read_progress(),
-            "chats": read_json(CHATS_FILE, {}),
-            "generated": read_json(GENERATED_FILE, {}),
-            "mocks": read_json(MOCKS_FILE, {}),
+            "chats": read_chats(),
+            "generated": read_generated(),
+            "mocks": read_mocks(),
         }
 
 
@@ -657,18 +704,25 @@ def import_all(body: ImportBody) -> dict:
     data = body.data
     if data.get("app") != "fde-trainer":
         raise HTTPException(400, "This is not an FDE Trainer export file.")
+    # Check the shape of every part BEFORE anything is merged: a damaged file must change nothing.
+    for part in ("progress", "chats", "generated", "mocks"):
+        if not isinstance(data.get(part) or {}, dict):
+            raise HTTPException(400, f"This export file is damaged: its '{part}' part is not in the right form.")
+    plan = (data.get("progress") or {}).get("plan")
+    if plan is not None and not progress_mod.valid_plan(plan):
+        raise HTTPException(400, "This export file is damaged: the study plan's start date is not a date.")
     added = {"chats": 0, "generated": 0, "mocks": 0}
     with _lock:
         local, _ = progress_mod.migrate(progress_mod.normalise(data.get("progress") or {}), CONTENT.legacy_map())
         save_progress(progress_mod.merge(read_progress(), local))
-        chats = read_json(CHATS_FILE, {})
+        chats = read_chats()
         for key, messages in (data.get("chats") or {}).items():
             if key not in chats and isinstance(messages, list):
                 chats[key] = messages
                 added["chats"] += 1
         write_json(CHATS_FILE, chats)
         # The file can come from anywhere: take only exercises that pass the same static checks as a new one.
-        generated = read_json(GENERATED_FILE, {})
+        generated = read_generated()
         known = {e["id"] for items in generated.values() for e in items}
         for lesson_id, items in (data.get("generated") or {}).items():
             for e in items if isinstance(items, list) else []:
@@ -678,7 +732,7 @@ def import_all(body: ImportBody) -> dict:
                     known.add(e["id"])
                     added["generated"] += 1
         write_json(GENERATED_FILE, generated)
-        mocks = read_json(MOCKS_FILE, {})
+        mocks = read_mocks()
         for key, mock in (data.get("mocks") or {}).items():
             if (
                 key not in mocks

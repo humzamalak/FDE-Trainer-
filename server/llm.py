@@ -55,10 +55,16 @@ def claude_code_path() -> str | None:
 def backend_problem(backend: str) -> str | None:
     """None if the backend is set up; otherwise one sentence that says what to do."""
     if backend == "api":
-        return None if config.api_key_present() else "Add ANTHROPIC_API_KEY to the .env file and restart the app."
+        return (
+            None
+            if config.api_key_present()
+            else "Add an Anthropic API key in Settings (Which AI answers), or choose another AI there."
+        )
     if backend == "local":
         return (
-            None if config.local_model() else "Set LOCAL_MODEL in the .env file (for example LOCAL_MODEL=qwen3.5:9b) and restart."
+            None
+            if config.local_model()
+            else "Choose a local model in Settings (Which AI answers). It needs Ollama: see Setup, Local model."
         )
     if backend == "claude-code":
         return None if claude_code_path() else "Install Claude Code and sign in (run `claude`, then /login)."

@@ -1,7 +1,7 @@
 // A lesson page: the text, runnable examples, the exercise blocks, the practice panel, and the
 // buttons at the end.
 import { $, el, plural, routeGuard } from "../dom.js";
-import { api, saveProgress } from "../api.js";
+import { api, saveProgress, trySave } from "../api.js";
 import { refreshEditors } from "../editor.js";
 import { renderMarkdown } from "../markdown.js";
 import { makeExamplesRunnable, practicePanel } from "../practice.js";
@@ -45,7 +45,8 @@ export async function renderLesson(id) {
   const check = el("div", { class: "open-items", role: "status" });
   const mark = async () => {
     check.innerHTML = "";
-    await saveProgress("lessons", id, lessonDone(id) ? null : new Date().toISOString());
+    // The button shows what is saved; a save that failed leaves its message under the button.
+    await trySave(check, () => saveProgress("lessons", id, lessonDone(id) ? null : new Date().toISOString()));
     doneBtn.textContent = label();
   };
   doneBtn.onclick = async () => {

@@ -3,7 +3,7 @@
 // for exercises you solve easily, and back to 1 day for those you could not solve.
 
 import { $, el, plural, safeStorage } from "../dom.js";
-import { api, reviewItem } from "../api.js";
+import { api, reviewItem, trySave } from "../api.js";
 import { refreshEditors } from "../editor.js";
 import { allLessons, state, studiedLessons } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
@@ -56,6 +56,12 @@ export async function renderDrill(initialScope = null) {
       el("p", { style: "margin-top:0" }, "Drill brings back exercises from lessons you studied, so you solve them from memory. You have not studied a lesson yet."),
       el("div", { class: "toolbar" }, el("a", { class: "btn primary", href: "#/today" }, "Go to Today"),
         el("span", { class: "muted small" }, "Or choose a track below to try its exercises now."))));
+  }
+  // You asked for the due exercises (a link, a reload, or "Next exercise" after the last due one)
+  // and none is due: say so. The drill below is the normal one.
+  if (initialScope === "due" && !dueIds.length) {
+    inner.append(el("div", { class: "card", role: "status" },
+      "Nothing is due today. Well done. You can still practise: the exercise below is from the choice in the list."));
   }
   scope.onchange = () => { try { storage?.setItem("drillScope", scope.value); } catch (e) { /* ignore */ } drawDrill(scope.value, area, dueIds); };
   inner.append(el("div", { class: "toolbar" }, el("label", { class: "muted small" }, "Exercises from: "), scope), area);
@@ -133,7 +139,7 @@ async function drawDrill(scopeValue, area, dueIds) {
     result.className = `pass-banner ${good ? "ok" : "bad"}`;
     result.textContent = message;
     next.style.display = "";
-    await reviewItem(pick.block.id, quality);
+    if (!(await trySave(result, () => reviewItem(pick.block.id, quality)))) { finished = false; return; } // not recorded: try again
     const s = state.progress.srs?.[pick.block.id];
     if (s) result.textContent += ` Next review: in ${plural(s.interval, "day")} (${s.due}).`;
   };

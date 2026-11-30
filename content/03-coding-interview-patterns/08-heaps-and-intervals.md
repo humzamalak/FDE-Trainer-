@@ -12,7 +12,9 @@ h = []
 heapq.heappush(h, (5, "low"))
 heapq.heappush(h, (1, "urgent"))
 heapq.heappop(h)  # (1, "urgent")
-heapq.nlargest(3, nums)  # top 3
+
+nums = [4, 9, 1, 7, 3]
+heapq.nlargest(3, nums)  # [9, 7, 4]: the top 3
 ```
 
 For a max-heap, push negative values: `heappush(h, -priority)`.

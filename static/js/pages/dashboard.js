@@ -1,7 +1,7 @@
 // Dashboard (the start page): the numbers for today, the Get started guide, the study plan,
 // the skill map, and every track with its lessons.
 import { $, el, formatDuration, plural, routeGuard, safeStorage } from "../dom.js";
-import { api, saveProgress } from "../api.js";
+import { api, saveProgress, trySave } from "../api.js";
 import { renderMarkdown } from "../markdown.js";
 import { allLessons, lessonDone, state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
@@ -45,6 +45,7 @@ export async function renderDashboard() {
   inner.append(
     el("h1", {}, "Zero to interview-ready"),
     el("p", { class: "muted" }, "Each day, open Today: it gives you the reviews that are due, then the next lesson. Work through the tracks in order. Do one customer practice each week from week 1, and the mock interviews from track 6 onwards."),
+    setAsideNotice(stats?.set_aside),
     await startCard(),
     !state.tutorReady ? el("div", { class: "notice" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
     el("div", { class: "card" },
@@ -128,6 +129,26 @@ export async function renderDashboard() {
   main.append(inner);
 }
 
+// A data file could not be read, so the app started without it and kept the file under a new name.
+// Say so once: "OK" hides the notice for these files in this browser (the names have the date and time in them).
+const SET_ASIDE_KEY = "fde-set-aside-seen";
+function setAsideNotice(names) {
+  const storage = safeStorage();
+  let seen = [];
+  try { seen = JSON.parse(storage?.getItem(SET_ASIDE_KEY) || "[]"); } catch (e) { /* show it */ }
+  const fresh = (names || []).filter((name) => !seen.includes(name));
+  if (!fresh.length) return "";
+  const box = el("div", { class: "notice", role: "alert" },
+    el("strong", {}, "A damaged data file was set aside. "),
+    `The app could not read ${fresh.length === 1 ? "a data file" : `${fresh.length} data files`}, so it started without ${fresh.length === 1 ? "it" : "them"}. Nothing was deleted: `,
+    `the old ${fresh.length === 1 ? "file is" : "files are"} in the data folder as ${fresh.join(", ")}. If you have a backup (Settings → Export), import it now. `,
+    el("button", { class: "btn small", onclick: () => {
+      try { storage?.setItem(SET_ASIDE_KEY, JSON.stringify([...seen, ...fresh])); } catch (e) { /* it shows again */ }
+      box.remove();
+    } }, "OK"));
+  return box;
+}
+
 // 24-week plan: where you should be today at your hours per week, and whether you are ahead or behind.
 function planCard(plan) {
   if (!plan) {
@@ -136,10 +157,10 @@ function planCard(plan) {
     return el("div", { class: "card", id: "planCard" }, el("h2", {}, "Your study plan"),
       el("p", { class: "small" }, "The tracks are planned for 24 weeks at about 10 hours per week. Set your start date and your real hours per week. The dashboard then shows where you should be and whether you are ahead or behind."),
       el("div", { class: "toolbar" }, el("label", {}, "Start ", start), el("label", {}, "Hours per week ", hours),
-        el("button", { class: "btn primary", onclick: async () => {
+        el("button", { class: "btn primary", onclick: async (e) => {
           const stale = routeGuard();
-          await saveProgress("plan", null, { start: start.value, hours_per_week: Math.max(1, Number(hours.value) || DEFAULT_WEEKLY_HOURS) });
-          if (!stale()) renderDashboard();
+          const ok = await trySave(e.target.parentNode, () => saveProgress("plan", null, { start: start.value, hours_per_week: Math.max(1, Number(hours.value) || DEFAULT_WEEKLY_HOURS) }));
+          if (ok && !stale()) renderDashboard();
         } }, "Save plan")));
   }
   const d = plan.difference;
@@ -151,7 +172,7 @@ function planCard(plan) {
     el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })),
     el("p", {}, `${plan.done_lessons} lessons done; the plan expects ${plan.expected_lessons} by today. `, el("strong", {}, verdict)),
     plan.should_be_in ? el("p", { class: "small muted" }, `This week the plan has you in: ${plan.should_be_in}.`) : "",
-    el("button", { class: "btn small", onclick: async () => { const stale = routeGuard(); await saveProgress("plan", null, null); if (!stale()) renderDashboard(); } }, "Change plan"));
+    el("button", { class: "btn small", onclick: async (e) => { const stale = routeGuard(); const ok = await trySave(e.target, () => saveProgress("plan", null, null)); if (ok && !stale()) renderDashboard(); } }, "Change plan"));
 }
 
 // Skill map: one bar per skill, from exercises passed, quiz accuracy and written grades.

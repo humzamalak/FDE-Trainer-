@@ -37,14 +37,14 @@ def cost_of(usage: Any) -> float:
 
 
 def _read() -> dict:
-    """The usage file: {"YYYY-MM": {"cost", "calls", "by_feature", ...}}. {} when it is missing or is not JSON."""
-    path = usage_file()
-    if not path.exists():
-        return {}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
+    """The usage file: {"YYYY-MM": {"cost", "calls", "by_feature", ...}}. {} when it is missing.
+    A damaged file is set aside (config.load_json); a month whose entry is not in the right form is left out."""
+    data = config.load_json(usage_file(), {})
+    return {
+        month: {**entry, "by_feature": entry["by_feature"] if isinstance(entry.get("by_feature"), dict) else {}}
+        for month, entry in data.items()
+        if isinstance(entry, dict)
+    }
 
 
 def record(usage: Any, feature: str, today: date | None = None) -> float:
@@ -55,15 +55,15 @@ def record(usage: Any, feature: str, today: date | None = None) -> float:
     with _lock:
         data = _read()
         entry = data.setdefault(month, {"cost": 0.0, "calls": 0, "by_feature": {}})
-        entry["cost"] = round(entry["cost"] + cost, 6)
-        entry["calls"] += 1
+        entry["cost"] = round(entry.get("cost", 0.0) + cost, 6)
+        entry["calls"] = entry.get("calls", 0) + 1
         entry["by_feature"][feature] = round(entry["by_feature"].get(feature, 0.0) + cost, 6)
         entry["last_call_cost"] = round(cost, 6)
         config.DATA_DIR.mkdir(exist_ok=True)
         # Write a temporary file, then put it in place of the old one: a crash cannot leave half a file.
         tmp = usage_file().with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        tmp.replace(usage_file())
+        config.replace_file(tmp, usage_file())
     return cost
 
 

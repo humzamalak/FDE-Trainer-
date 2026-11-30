@@ -2,7 +2,7 @@
 // checklists (project milestones) and flashcards.
 
 import { el, perFrame, safeStorage } from "./dom.js";
-import { replyFailed, reviewItem, saveProgress, streamTutor } from "./api.js";
+import { replyFailed, reviewItem, saveProgress, streamTutor, trySave } from "./api.js";
 import { makeEditor } from "./editor.js";
 import { inlineMd, renderMarkdown } from "./markdown.js";
 import { loadingText, runner, showResult } from "./runner.js";
@@ -80,11 +80,16 @@ export function exerciseWidget(block, opts = {}) {
     const passed = result.ok || !!before?.passed;
     const next = { passed, code, ...(passed && assisted ? { assisted: true } : {}) };
     if (result.ok) status.textContent = passLabel(next);
-    await saveProgress("exercises", block.id, next);
-    if (!opts.fresh) writeDraft(block.id, null); // the saved code is now the latest
-    // First pass outside a drill: schedule it for spaced repetition (due tomorrow).
-    // Solution open = not solved (1); a hint or tutor help = hard (3); no help = good (4).
-    if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, sawSolution ? 1 : usedHint ? 3 : 4);
+    // If the save fails, the message is under the banner, the card goes back to what is saved, and
+    // the draft of your code stays: Check again when the app is running.
+    const kept = await trySave(banner, async () => {
+      await saveProgress("exercises", block.id, next);
+      // First pass outside a drill: schedule it for spaced repetition (due tomorrow).
+      // Solution open = not solved (1); a hint or tutor help = hard (3); no help = good (4).
+      if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, sawSolution ? 1 : usedHint ? 3 : 4);
+    });
+    if (!kept) status.textContent = passLabel(state.progress.exercises[block.id]);
+    else if (!opts.fresh) writeDraft(block.id, null); // the saved code is now the latest
     if (opts.onCheck) opts.onCheck(result);
   };
   const draft = opts.fresh ? null : readDraft(block.id);
@@ -155,8 +160,10 @@ export function quizWidget(block) {
     // Every answer is also a spaced-repetition review, so concepts come back in Review when they are due.
     buttons.forEach((b, oi) => (b.onclick = async () => {
       reveal(oi);
-      await saveProgress("quizzes", key, oi === q.answer);
-      await reviewItem(key, oi === q.answer ? 4 : 1);
+      await trySave(explain, async () => {
+        await saveProgress("quizzes", key, oi === q.answer);
+        await reviewItem(key, oi === q.answer ? 4 : 1);
+      });
     }));
     if (prev !== undefined) explain.textContent = prev ? "You answered this correctly before." : "You got this wrong before. Try again.";
     box.append(...buttons, explain);
@@ -193,7 +200,7 @@ export function writtenWidget(block) {
   const selfGrade = el("div", { class: "toolbar", style: "display:none" }, el("span", { class: "muted small" }, "Grade yourself against the model answer: "),
     ...[3, 5, 7, 9].map((n) => el("button", { class: "btn small", onclick: async () => {
       const text = `Score: ${n}/10 (your own grade, against the model answer)`;
-      await saveProgress("written", block.id, { answer: answer.value, feedback: text });
+      if (!(await trySave(selfGrade, () => saveProgress("written", block.id, { answer: answer.value, feedback: text })))) return;
       writeDraft(block.id, null);
       feedback.classList.add("show"); feedback.textContent = text;
     } }, `${n}/10`)));
@@ -202,6 +209,7 @@ export function writtenWidget(block) {
     showModel(); model.open = true;
     if (!state.tutorReady) selfGrade.style.display = "";
   } }, "Compare with the model answer") : "";
+  let keptGrade = saved?.feedback || ""; // the newest grade that is saved, also one from this visit
   const submit = el("button", { class: "btn primary", disabled: !state.tutorReady }, "Submit for grading");
   submit.onclick = async () => {
     if (!answer.value.trim()) return;
@@ -219,10 +227,15 @@ export function writtenWidget(block) {
       draw.flush();
       // An error message is not a grade: it is not saved over an earlier grade.
       if (replyFailed(text)) {
-        if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
+        if (keptGrade) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {
-        saveProgress("written", block.id, { answer: answer.value, feedback: text });
-        writeDraft(block.id, null);
+        try {
+          await saveProgress("written", block.id, { answer: answer.value, feedback: text });
+          keptGrade = text;
+          writeDraft(block.id, null);
+        } catch (e) {
+          feedback.append(el("p", { class: "notice" }, `This grade could not be saved (${e.message}). Your answer is kept as a draft: submit it again when the app is running.`));
+        }
         showModel();
       }
     } finally {
@@ -246,7 +259,11 @@ export function checklistWidget(block) {
     const key = `${block.id}/${i}`;
     const box = el("input", { type: "checkbox", id: `cl-${block.id}-${i}`.replace(/[^\w-]/g, "_") });
     box.checked = !!state.progress.checklists?.[key];
-    box.onchange = async () => { await saveProgress("checklists", key, box.checked ? true : null); update(); };
+    box.onchange = async () => {
+      const ok = await trySave(box.closest("ul"), () => saveProgress("checklists", key, box.checked ? true : null));
+      if (!ok) box.checked = !box.checked; // the box shows what is saved, not what you clicked
+      update();
+    };
     return el("li", {}, box, el("label", { for: box.id }, inlineMd(item)));
   }));
   update();
@@ -262,7 +279,7 @@ export function flashcard(card, key, onRated) {
   const rate = el("div", { class: "toolbar", style: "display:none" },
     ...[["Again", 1], ["Hard", 3], ["Good", 4], ["Easy", 5]].map(([label, q]) =>
       el("button", { class: "btn small", onclick: async () => {
-        await reviewItem(key, q);
+        if (!(await trySave(rate, () => reviewItem(key, q)))) return; // the buttons stay: rate it again
         rate.replaceChildren(el("span", { class: "muted small" }, q < 3 ? "It comes back tomorrow." : "Scheduled for review."));
         if (onRated) onRated(q);
       } }, label)));

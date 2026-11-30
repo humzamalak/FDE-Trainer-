@@ -4,8 +4,11 @@ Run:  python -m pytest
 """
 
 import ast
+import json
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -168,3 +171,122 @@ def test_js_solution_passes_and_starter_fails(exercise):
     ok = _run_js(exercise["solution"], exercise["tests"])
     assert ok.returncode == 0, ok.stderr
     assert _run_js(exercise.get("starter") or "", exercise["tests"]).returncode != 0, "the starter already passes"
+
+
+# ---------- the runnable examples in the lesson text ----------
+# The lesson page turns every ```python, ```javascript and ```sql example into an editor with a Run
+# button (static/js/practice.js). The examples before it on the page run first, with their output
+# hidden. So each example must run, without a change, after the examples before it.
+
+EXAMPLE_FENCE = re.compile(r"^([ \t]*)```(python|javascript|js|sql)[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.S | re.M)
+PRACTICE_JS = (ROOT / "static" / "js" / "practice.js").read_text(encoding="utf-8")
+# The page keeps a Python example read-only when it needs a package the browser does not have.
+# The list is read from the page's own code, so this test and the page cannot disagree.
+NEEDS_MACHINE = re.compile(re.search(r"const NEEDS_MACHINE = /(.+)/m;", PRACTICE_JS).group(1), re.M)  # type: ignore[union-attr]
+
+
+def lesson_examples(lesson_id: str) -> dict[str, list[str]]:
+    """The runnable examples of a lesson per language, in page order."""
+    found: dict[str, list[str]] = {"python": [], "js": [], "sql": []}
+    for indent, fence, code in EXAMPLE_FENCE.findall(CONTENT.lesson_data(lesson_id)["markdown"]):
+        code = "\n".join(line.removeprefix(indent) for line in code.rstrip("\n").split("\n"))
+        lang = "js" if fence == "javascript" else fence
+        if not (lang == "python" and NEEDS_MACHINE.search(code)):
+            found[lang].append(code)
+    return found
+
+
+EXAMPLES = {lesson_id: lesson_examples(lesson_id) for lesson_id in CONTENT.lessons}
+
+# Runs in its own Python process, in an empty folder: an example may write a file or change a module.
+# It follows static/pyworker.js: the earlier examples run one statement at a time with errors ignored
+# and output hidden, then the example runs in the same namespace. Top-level await is allowed.
+PYTHON_EXAMPLE_RUNNER = r"""
+import ast, asyncio, contextlib, inspect, io, json, sys
+
+async def run(source, filename, namespace):
+    result = eval(compile(source, filename, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), namespace)
+    if inspect.iscoroutine(result):
+        await result
+
+async def main(examples):
+    failures = []
+    for i, code in enumerate(examples):
+        namespace = {"__name__": "__main__"}
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                for node in ast.parse("\n\n".join(examples[:i])).body:
+                    try:
+                        await run(ast.Module([node], []), "setup.py", namespace)
+                    except BaseException:
+                        pass
+            except SyntaxError:
+                pass
+            try:
+                await run(code, "example.py", namespace)
+            except BaseException as error:
+                failures.append(f"example {i + 1}: {type(error).__name__}: {error}\n{code}")
+    return failures
+
+print(json.dumps(asyncio.run(main(json.load(sys.stdin)))))
+"""
+
+
+@pytest.mark.parametrize("lesson_id", [k for k, v in EXAMPLES.items() if v["python"]])
+def test_python_examples_run_as_written(lesson_id, tmp_path):
+    done = subprocess.run(
+        [sys.executable, "-c", PYTHON_EXAMPLE_RUNNER],
+        input=json.dumps(EXAMPLES[lesson_id]["python"]),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr
+    failures = json.loads(done.stdout.strip().splitlines()[-1])
+    assert not failures, "\n\n".join(failures)
+
+
+@pytest.mark.parametrize("lesson_id", [k for k, v in EXAMPLES.items() if v["sql"]])
+def test_sql_examples_run_as_written(lesson_id):
+    import sqlite3
+
+    examples = EXAMPLES[lesson_id]["sql"]
+    for i, query in enumerate(examples):
+        db = sqlite3.connect(":memory:")  # like static/sqlworker.js: a new database, the earlier examples first
+        try:
+            db.executescript(";\n".join(examples[:i]))
+            db.executescript(query)
+        except sqlite3.Error as error:
+            pytest.fail(f"example {i + 1}: {error}\n{query}")
+
+
+# Like static/jsworker.js: the earlier examples and the example are one async function body.
+JS_EXAMPLE_HARNESS = r"""
+const examples = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const AsyncFunction = (async () => {}).constructor;
+(async () => {
+  const failures = [];
+  const quiet = { log() {}, info() {}, warn() {}, error() {} };
+  for (let i = 0; i < examples.length; i++) {
+    try { await new AsyncFunction("console", examples.slice(0, i + 1).join("\n;\n"))(quiet); }
+    catch (e) { failures.push(`example ${i + 1}: ${e.name}: ${e.message}\n${examples[i]}`); }
+  }
+  process.stdout.write(JSON.stringify(failures));
+})();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
+@pytest.mark.parametrize("lesson_id", [k for k, v in EXAMPLES.items() if v["js"]])
+def test_js_examples_run_as_written(lesson_id):
+    done = subprocess.run(
+        ["node", "-e", JS_EXAMPLE_HARNESS],
+        input=json.dumps(EXAMPLES[lesson_id]["js"]),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert done.returncode == 0, done.stderr
+    failures = json.loads(done.stdout)
+    assert not failures, "\n\n".join(failures)

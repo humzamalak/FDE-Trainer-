@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -86,7 +87,21 @@ def save(changes: dict) -> dict[str, str]:
     return {}
 
 
+_models_cache: tuple[float, str, list[dict] | None] = (0.0, "", None)
+MODELS_FRESH_SECONDS = 4  # the Settings page asks three times while it loads, and a closed port takes 2 s to refuse on Windows
+
+
 def local_models() -> list[dict] | None:
+    """The answer of _ask_ollama, kept for a few seconds per Ollama address."""
+    global _models_cache
+    at, url, models = _models_cache
+    if url != config.local_url() or time.monotonic() - at > MODELS_FRESH_SECONDS:
+        models = _ask_ollama()
+        _models_cache = (time.monotonic(), config.local_url(), models)
+    return models
+
+
+def _ask_ollama() -> list[dict] | None:
     """The models Ollama has on this computer: [{"name", "gb"}]. None when Ollama does not answer."""
     try:
         with urllib.request.urlopen(config.local_url().rstrip("/") + "/api/tags", timeout=2) as response:
@@ -109,11 +124,22 @@ def save_profile(text: str) -> None:
 def read() -> dict:
     """Everything the Settings page and the first-run guide show. No secret values."""
     ai = llm.status()
+    models = local_models()
+    backends = {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS}
+    # A model name alone does not make the local backend ready: Ollama must answer and have that model.
+    if backends["local"]["problem"] is None:
+        if models is None:
+            backends["local"]["problem"] = "Ollama is not running. Start it, then reload this page."
+        elif config.local_model() not in {m["name"] for m in models}:
+            backends["local"]["problem"] = f"The model {config.local_model()} is not downloaded. Choose one from the list."
+    for feature in ai["features"].values():
+        if feature["backend"] == "local":
+            feature["problem"] = backends["local"]["problem"]
     return {
         "features": ai["features"],
-        "backends": {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS},
+        "backends": backends,
         "local_model": config.local_model(),
-        "local_models": local_models(),
+        "local_models": models,
         "api_model": config.model(),
         "api_key_set": config.api_key_present(),
         "budget": config.monthly_budget_usd(),

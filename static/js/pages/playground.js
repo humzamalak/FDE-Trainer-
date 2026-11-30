@@ -41,11 +41,13 @@ export function renderPlayground() {
     el("p", { class: "muted" }, "Try ideas safely. Nothing here is graded. Your code is kept in this browser."),
     el("div", { class: "toolbar" }, el("label", { class: "muted small" }, "Language: "), picker), host);
   main.append(inner);
-  // The code of each language has its own storage key. It is saved on Run and when you change language.
+  // The code of each language has its own storage key. It is saved on every change, so code you
+  // did not run is still there when you come back.
   const key = () => `playground:${lang}`;
   const load = () => storage?.getItem(key()) || START[lang];
+  const save = () => { try { storage?.setItem(key(), editor.getValue()); } catch (e) { /* storage full or blocked */ } };
   const run = async () => {
-    try { storage?.setItem(key(), editor.getValue()); } catch (e) { /* ignore */ }
+    save();
     output.textContent = loadingText(lang); output.dataset.running = "1";
     const code = editor.getValue();
     const result = lang === "sql" ? await runner.sql(code) : lang === "js" ? await runner.js(code) : await runner.python(code);
@@ -53,13 +55,16 @@ export function renderPlayground() {
   };
   let editor = makeEditor(host, load(), { kind: lang, onRun: run });
   editor.setSize(null, 360);
+  editor.on("change", save);
   // Another language gets a new editor: the mode and the saved code are different.
   picker.onchange = () => {
-    try { storage?.setItem(key(), editor.getValue()); storage?.setItem("playground-lang", picker.value); } catch (e) { /* ignore */ }
+    save();
+    try { storage?.setItem("playground-lang", picker.value); } catch (e) { /* ignore */ }
     lang = picker.value;
     host.innerHTML = "";
     editor = makeEditor(host, load(), { kind: lang, onRun: run });
     editor.setSize(null, 360);
+    editor.on("change", save);
   };
   inner.append(el("div", { class: "toolbar" },
     el("button", { class: "btn primary", onclick: run }, "Run (Ctrl+Enter)"),

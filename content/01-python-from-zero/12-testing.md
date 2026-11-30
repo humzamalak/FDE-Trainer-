@@ -57,7 +57,7 @@ def test_alert_sends_on_high_cpu():
 
 A fixture creates shared setup for tests:
 
-```python
+```py
 @pytest.fixture
 def sample_config(tmp_path):
     p = tmp_path / "config.json"

@@ -5,7 +5,7 @@
 
 You describe tools with a name, a description and a JSON schema. The model does **not** run tools. It replies with a request: "call `get_job_status` with `{"job_id": "123"}`". **Your code** runs the tool and sends back the result. Then the model continues.
 
-```python
+```py
 tools = [
     {
         "name": "get_job_status",

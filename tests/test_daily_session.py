@@ -285,3 +285,19 @@ def test_every_written_task_has_a_rubric_and_a_model_answer():
     for block in CONTENT.all_exercises("written"):
         assert block.get("rubric"), block["id"]
         assert len(block.get("model") or "") > 150, block["id"]
+
+
+def test_first_result_in_a_lesson_is_not_a_review_done_today():
+    """Three exercises passed in a lesson are not "3 drills done": the due drill still shows today."""
+    progress = _due(0, 1)
+    for i in range(3):  # passed in a lesson today: each gets its first review date
+        progress["srs"][f"a/b#ex-new-{i}"] = P.review(None, 4, TODAY)
+    progress["srs"]["a/b#q-1/0"] = P.review(None, 1, TODAY)  # a quiz question answered in a lesson
+    queue = P.daily_queue(progress, TODAY)
+    assert (queue["done_concepts"], queue["done_drills"]) == (0, 0)
+    assert len(queue["drills"]) == 1 and queue["waiting_drills"] == 0
+    # The next result of the same item is a review, and counts.
+    again = P.review({**progress["srs"]["a/b#q-1/0"], "last": "2026-01-01"}, 4, TODAY)
+    assert "first" not in again
+    progress["srs"]["a/b#q-1/0"] = again
+    assert P.daily_queue(progress, TODAY)["done_concepts"] == 1

@@ -85,3 +85,98 @@ def test_due_list_ignores_items_that_no_longer_exist(client):
 )
 def test_mock_verdict_is_the_final_one(text, verdict):
     assert app_module.verdict_of([{"role": "assistant", "content": text}]) == verdict
+
+
+# ---------- damaged data files (the e2e review of November 2026) ----------
+
+
+@pytest.fixture
+def data(client, tmp_path, monkeypatch):
+    """The data folder of `client`, also for usage.json, with an empty list of set-aside files."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DAMAGED", [])
+    return tmp_path
+
+
+@pytest.mark.parametrize("content", [b"{cut off", b"", b"[1, 2]", b"\xff\xfe\x00not text", b'"a string"'])
+@pytest.mark.parametrize("name", ["progress.json", "chats.json", "generated.json", "mocks.json", "usage.json"])
+def test_damaged_data_file_is_set_aside_once_and_every_page_answers(client, data, name, content):
+    (data / name).write_bytes(content)
+    for path in ("/api/progress", "/api/stats", "/api/today", "/api/review", "/api/mocks", "/api/chats/general"):
+        assert client.get(path).status_code == 200, path
+    assert client.get("/api/usage").json()["cost"] == 0
+    assert client.get("/api/export").status_code == 200
+    copies = [p for p in data.iterdir() if p.name.startswith(name.removesuffix(".json") + ".damaged-")]
+    assert len(copies) == 1 and copies[0].read_bytes() == content  # nothing is lost, and it is copied once
+    assert client.get("/api/stats").json()["set_aside"] == [copies[0].name]  # the dashboard shows this
+    # The next save writes a new file; the copy stays.
+    assert client.post("/api/progress", json={"section": "lessons", "key": "a/b", "value": "2026-11-30"}).status_code == 200
+    assert copies[0].read_bytes() == content
+
+
+def test_two_damaged_files_in_the_same_second_are_both_kept(data):
+    path = data / "mocks.json"
+    for content in (b"[1]", b"[2]"):
+        path.write_bytes(content)
+        assert config.load_json(path, {}) == {}
+    assert sorted(p.read_bytes() for p in data.iterdir()) == [b"[1]", b"[2]"]
+    assert len(config.DAMAGED) == 2
+
+
+def test_wrong_types_inside_good_files_are_left_out_not_fatal(client, data):
+    real = next(iter(sorted(app_module.CONTENT.srs_ids())))
+    progress = {
+        "lessons": {"a/b": "2026-11-01"},
+        "srs": {real: "tomorrow", "x": {"due": 5}, "ok": {"due": "2026-01-01"}},
+        "exercises": {real: "yes"},
+        "written": {"w": 3},
+        "activity": {"2026-11-01": "many"},
+        "applications": ["not a row", {"company": "Acme"}],
+    }
+    app_module.write_json(app_module.PROGRESS_FILE, progress)
+    app_module.write_json(app_module.MOCKS_FILE, {"m1": 7, "m2": {"started": 5}, "m3": {"started": "2026-11-01", "messages": []}})
+    app_module.write_json(app_module.GENERATED_FILE, {"a/b": "x", "c/d": [1, {"title": "no id"}]})
+    (data / "usage.json").write_text('{"2026-11": 5}', encoding="utf-8")
+    for path in (
+        "/api/progress",
+        "/api/stats",
+        "/api/today",
+        "/api/review",
+        "/api/srs/due",
+        "/api/mocks",
+        "/api/generated",
+        "/api/usage",
+    ):
+        assert client.get(path).status_code == 200, path
+    saved = client.get("/api/progress").json()
+    assert saved["lessons"] == {"a/b": "2026-11-01"} and list(saved["srs"]) == ["ok"]
+    assert [row["company"] for row in saved["applications"]] == ["Acme"]
+    assert [m["started"] for m in client.get("/api/mocks").json()["items"]] == ["2026-11-01"]  # only the good mock
+    assert not config.DAMAGED  # the files are good JSON objects: nothing is set aside
+
+
+# ---------- the job tracker: one row per save ----------
+
+
+def test_job_tracker_rows_are_saved_one_by_one_so_two_tabs_keep_both(client):
+    save(client, "applications", "row-a", {"company": "Tab A", "stage": "To apply"})
+    rows = save(client, "applications", "row-b", {"company": "Tab B"})["applications"]  # a tab that never saw row-a
+    assert [(r["id"], r["company"]) for r in rows] == [("row-a", "Tab A"), ("row-b", "Tab B")]
+    rows = save(client, "applications", "row-a", {"company": "Tab A Ltd"})["applications"]
+    assert [r["company"] for r in rows] == ["Tab A Ltd", "Tab B"]  # changed in place, the order stays
+    rows = save(client, "applications", "row-a", None)["applications"]
+    assert [r["id"] for r in rows] == ["row-b"]
+    assert save(client, "applications", "no-such-row", None)["applications"] == rows  # deleted in another tab: not an error
+    bad = client.post("/api/progress", json={"section": "applications", "key": "row-c", "value": ["a list"]})
+    assert bad.status_code == 400
+
+
+def test_job_tracker_rows_from_an_older_version_get_an_id(client):
+    rows = save(client, "applications", None, [{"company": "Old 1"}, {"company": "Old 2", "id": "keep"}, {"id": "keep"}])[
+        "applications"
+    ]
+    again = client.get("/api/progress").json()["applications"]
+    ids = [r["id"] for r in again]
+    assert len(set(ids)) == 3 and ids[1] == "keep" and all(ids)
+    assert [r["id"] for r in client.get("/api/progress").json()["applications"]] == ids  # the ids do not change again
+    assert len(rows) == 3

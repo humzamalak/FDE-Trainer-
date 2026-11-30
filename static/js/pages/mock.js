@@ -2,7 +2,7 @@
 
 import { $, el, perFrame, safeStorage, routeGuard } from "../dom.js";
 import { setLeaveGuard } from "../nav.js";
-import { api, authFetch, streamTutor } from "../api.js";
+import { api, authFetch, replyFailed, streamTutor } from "../api.js";
 import { makeEditor } from "../editor.js";
 import { renderMarkdown } from "../markdown.js";
 import { runner, showResult } from "../runner.js";
@@ -163,14 +163,27 @@ export function renderMock(mode) {
   const form = el("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t && begun && !finished) { input.value = ""; send(t, true); } } },
     input, el("div", { class: "chat-buttons" }, sendBtn, mic));
   const feedbackBtn = el("button", { class: "btn", disabled: true, onclick: () => finish("") }, "Get feedback");
-  const finish = (why) => {
+  // True when the last thing in the chat is a feedback request whose reply is an error or empty.
+  const feedbackFailed = () => {
+    const [asked, last] = messages.slice(-2);
+    return asked?.role === "user" && asked.content.startsWith("FEEDBACK:") && last?.role === "assistant" && (replyFailed(last.content) || !last.content.trim());
+  };
+  const finish = async (why) => {
     if (finished || !begun) return;
     finished = true;
     clearInterval(interval);
     stopSpeaking();
+    // A second try: the request that failed and its error are not part of the interview.
+    if (feedbackFailed()) messages.splice(-2);
     input.disabled = true; sendBtn.disabled = true; mic.disabled = true; feedbackBtn.disabled = true;
     input.placeholder = "This mock is finished. Read the feedback, then start a new one.";
-    send(`FEEDBACK: ${why} Please stop the interview now and give me full, honest feedback, ending with a verdict: hire, lean hire, lean no or no hire.`.replace("  ", " "), true);
+    await send(`FEEDBACK: ${why} Please stop the interview now and give me full, honest feedback, ending with a verdict: hire, lean hire, lean no or no hire.`.replace("  ", " "), true);
+    // The feedback did not arrive (no connection, budget, model error): the round must not end without a verdict.
+    if (feedbackFailed()) {
+      finished = false;
+      feedbackBtn.disabled = false;
+      note.textContent = "The feedback did not arrive (see the last message). Click \"Get feedback\" to ask again.";
+    }
   };
   const note = el("div", { class: "muted small", role: "status" });
   const begin = async (e) => {
@@ -280,7 +293,9 @@ export async function renderLoopDay() {
     const fails = rounds.filter((r) => !passed(r.mock.verdict)).map((r) => titleOf(r.mode));
     const hires = rounds.filter((r) => (VERDICT_SCORE[r.mock.verdict] || 0) === 4).length;
     // Real hiring committees usually need no clear "no" and at least one strong signal.
-    const outcome = !fails.length && hires >= 1 ? "Likely offer." : fails.length === 1 ? `Borderline: one weak round (${fails[0]}).` : `Likely no offer. Weak rounds: ${fails.join(", ")}.`;
+    const outcome = !fails.length && hires >= 1 ? "Likely offer."
+      : !fails.length ? "Borderline: no weak round, but no clear \"hire\" either. A committee wants at least one strong round."
+      : fails.length === 1 ? `Borderline: one weak round (${fails[0]}).` : `Likely no offer. Weak rounds: ${fails.join(", ")}.`;
     inner.append(el("div", { class: "card" }, el("div", { class: "muted small" }, "LOOP RESULT"), el("div", { class: "stat" }, `${pct}%`),
       el("p", {}, outcome), el("p", { class: "small muted" }, "Next: write down the top gap from each round, fix the weakest round first, and run another loop day in 2–3 weeks.")));
   } else {

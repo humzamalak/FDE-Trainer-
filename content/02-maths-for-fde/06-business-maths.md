@@ -8,7 +8,7 @@ Customers buy outcomes, and their budget holders think in money. An FDE must tur
 $$\text{annual value} = \text{tasks per year} \times \text{minutes saved per task} \div 60 \times \text{cost per hour}$$
 
 Example: 40 staff each handle 25 tickets a day, 220 working days. The assistant saves 3 minutes per ticket. A loaded staff cost (salary plus overheads) is £35 per hour.
-$40 \times 25 \times 220 = 220{,}000$ tickets; $220{,}000 \times 3 / 60 = 11{,}000$ hours; $11{,}000 \times 35 = $ **£385,000 per year**.
+$40 \times 25 \times 220 = 220{,}000$ tickets; $220{,}000 \times 3 / 60 = 11{,}000$ hours; $11{,}000 \times 35 =$ **£385,000 per year**.
 
 Be honest about this number: time saved is only value if the staff do something useful with it (handle more tickets, shorter queues, less overtime). Say so.
 
