@@ -68,11 +68,14 @@ export async function reviewItem(itemId, quality) {
 }
 
 // ---------- tutor (streamed text) ----------
-export async function streamTutor({ mode = "tutor", messages, lessonId = null, context = null, targets = null, spoken = false, scenarioId = null }, onText) {
+const STOPPED = "_(Stopped.)_";
+// signal: an AbortSignal; abort it to stop the reply (the Stop button). The text so far is kept.
+export async function streamTutor({ mode = "tutor", messages, lessonId = null, context = null, targets = null, spoken = false, scenarioId = null, signal = null }, onText) {
   let res;
   try {
-    res = await authFetch("/api/tutor", { method: "POST", body: JSON.stringify({ mode, messages, lesson_id: lessonId, context, targets, spoken, scenario_id: scenarioId }) });
+    res = await authFetch("/api/tutor", { method: "POST", signal, body: JSON.stringify({ mode, messages, lesson_id: lessonId, context, targets, spoken, scenario_id: scenarioId }) });
   } catch (e) {
+    if (signal?.aborted) { onText(STOPPED); return STOPPED; }
     const text = "**Cannot reach the app server.** Is the terminal window still open?";
     onText(text);
     return text;
@@ -93,7 +96,7 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
       onText(full);
     }
   } catch (e) {
-    full += "\n\n**Connection lost.** The reply stopped. Check that the app is still running, then try again.";
+    full += signal?.aborted ? `\n\n${STOPPED}` : "\n\n**Connection lost.** The reply stopped. Check that the app is still running, then try again.";
     onText(full);
   }
   document.dispatchEvent(new CustomEvent("usage-changed"));

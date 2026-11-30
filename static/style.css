@@ -279,3 +279,30 @@ kbd{font-family:"Cascadia Code",Consolas,monospace;font-size:12px;padding:1px 6p
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .icon-btn{display:inline-grid;place-items:center}
 @media (hover:none) and (pointer:coarse){#shortcutsBtn{display:none}}
+
+/* Today: a step with nothing to do yet; weak spots; backup reminder */
+.step-card.idle-step{opacity:.75}
+.idle-step .step-num{background:var(--line);color:var(--muted)}
+.weak-list{margin:6px 0;padding-left:20px}
+.weak-list li{padding:3px 0}
+.backup-card{border-color:var(--accent);border-style:dashed}
+.track li a .side-title{flex:1}
+.track li a .part{font-size:11px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:0 6px;align-self:center;white-space:nowrap}
+.open-items:empty{display:none}
+.open-items{margin-top:12px;padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
+.open-items p{margin:0 0 4px}
+#tutorSend.stop{background:var(--bad);border-color:var(--bad)}
+
+/* Lesson search (Ctrl+K) */
+.search-btn{display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+.search-btn kbd{font-size:10.5px}
+dialog.search-dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(640px,calc(100% - 32px));margin-top:12vh}
+dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
+.search-input{width:100%;font:inherit;font-size:17px;padding:14px 16px;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);outline:none}
+.search-results{list-style:none;margin:0;padding:6px;max-height:55vh;overflow:auto}
+.search-results li{padding:8px 10px;border-radius:8px;cursor:pointer}
+.search-results li.active{background:var(--accent-soft)}
+.search-results li.empty{cursor:default}
+.search-results .snippet{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search-hint{margin:0;padding:6px 16px 10px;border-top:1px solid var(--line)}
+@media (max-width:1000px){.search-btn kbd,.search-btn .search-label{display:none}}

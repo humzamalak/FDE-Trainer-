@@ -26,6 +26,7 @@
     <a href="#/jobs">Job search</a>
     <a href="#/settings">Settings</a>
   </nav>
+  <button id="searchBtn" class="btn search-btn" type="button" title="Search all lessons (Ctrl+K)" aria-label="Search lessons"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.8"/><path d="m10.5 10.5 3.8 3.8"/></svg><span class="search-label">Search</span> <kbd>Ctrl K</kbd></button>
   <button id="shortcutsBtn" class="btn small icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</button>
   <button id="themeToggle" class="btn small icon-btn" type="button" title="Theme" aria-label="Theme">◐</button>
   <button id="tutorToggle" class="btn primary" title="Ask the tutor (/)">Ask tutor</button>
@@ -48,7 +49,7 @@
     <form id="tutorForm" class="chat-form">
       <textarea id="tutorInput" rows="3" aria-label="Question for the tutor" placeholder="Ask a question about this lesson. Enter to send, Shift+Enter for a new line."></textarea>
       <div class="chat-buttons">
-        <button class="btn primary" type="submit">Send</button>
+        <button id="tutorSend" class="btn primary" type="submit">Send</button>
         <button id="tutorMic" class="btn" type="button" aria-pressed="false" aria-label="Ask by voice" title="Ask by voice" hidden>🎤</button>
       </div>
     </form>

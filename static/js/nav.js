@@ -2,6 +2,7 @@
 // a guard that asks before you leave a running mock, keyboard shortcuts and the light/dark switch.
 
 import { $, el, safeStorage } from "./dom.js";
+import { api } from "./api.js";
 import { allLessons, state } from "./state.js";
 import { openTutor } from "./tutor.js";
 
@@ -109,6 +110,7 @@ function showHelp() {
       el("table", {}, el("tbody", {},
         Object.entries(GO).map(([key, [, name]]) => row(["g", key], `Go to ${name}`)),
         row(["["], "Previous lesson"), row(["]"], "Next lesson"),
+        row(["Ctrl", "K"], "Search all lessons (Cmd+K on a Mac)"),
         row(["/"], "Ask the tutor"), row(["?"], "Show this list"),
         row(["Ctrl", "Enter"], "Run the code (in an editor)"), row(["Esc"], "Leave the editor, or close this list"))),
       el("form", { method: "dialog" }, el("button", { class: "btn primary" }, "Close")));
@@ -117,8 +119,78 @@ function showHelp() {
   if (!helpDialog.open) helpDialog.showModal();
 }
 
+// ---------- lesson search (Ctrl+K) ----------
+let searchDialog = null;
+export function openSearch() {
+  if (!searchDialog) searchDialog = buildSearch();
+  if (!searchDialog.open) searchDialog.showModal();
+  const input = searchDialog.querySelector("input");
+  input.select();
+  input.dispatchEvent(new Event("input"));
+}
+
+function buildSearch() {
+  const input = el("input", { type: "search", class: "search-input", placeholder: "Search all lessons: a topic, a word, a function…",
+    "aria-label": "Search lessons", role: "combobox", "aria-controls": "searchResults", "aria-expanded": "true", autocomplete: "off" });
+  const list = el("ul", { id: "searchResults", class: "search-results", role: "listbox", "aria-label": "Lessons" });
+  const hint = el("p", { class: "muted small search-hint" }, "↑ ↓ to choose · Enter to open · Esc to close");
+  const dialog = el("dialog", { class: "search-dialog", "aria-label": "Search lessons" }, input, list, hint);
+  let results = [];
+  let active = 0;
+  let seq = 0;
+  let timer = 0;
+  const go = (r) => { dialog.close(); location.hash = `#/lesson/${r.id}`; };
+  const draw = () => {
+    list.innerHTML = "";
+    results.forEach((r, i) => {
+      const item = el("li", { role: "option", id: `sr-${i}`, "aria-selected": String(i === active), class: i === active ? "active" : "",
+        onclick: () => go(r), onmousemove: () => { if (active !== i) { active = i; draw(); } } },
+      el("div", {}, el("strong", {}, r.title), el("span", { class: "muted small" }, ` · ${r.track}`)),
+      r.snippet ? el("div", { class: "muted small snippet" }, r.snippet) : "");
+      list.append(item);
+    });
+    if (results.length) input.setAttribute("aria-activedescendant", `sr-${active}`);
+    else input.removeAttribute("aria-activedescendant");
+    list.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+  };
+  const recent = () => {
+    // With no words typed: the lesson you are on and your last lesson.
+    const ids = [state.lesson?.id, state.progress.last_lesson].filter(Boolean);
+    const tracks = Object.fromEntries(state.curriculum.map((t) => [t.id, t.title]));
+    return [...new Set(ids)].map((id) => allLessons().find((l) => l.id === id)).filter(Boolean)
+      .map((l) => ({ id: l.id, title: l.title, track: tracks[l.id.split("/")[0]] || "", snippet: "" }));
+  };
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { results = recent(); active = 0; draw(); return; }
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      try {
+        const data = await api(`/api/search?q=${encodeURIComponent(q)}`);
+        if (mine !== seq) return; // a newer search already answered
+        results = data.results; active = 0;
+        draw();
+        if (!results.length) list.append(el("li", { class: "muted small empty" }, "No lesson matches. Try fewer or other words."));
+      } catch (err) { list.innerHTML = ""; list.append(el("li", { class: "bad-text small" }, err.message)); }
+    }, 120);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && results.length) { e.preventDefault(); active = (active + 1) % results.length; draw(); }
+    else if (e.key === "ArrowUp" && results.length) { e.preventDefault(); active = (active - 1 + results.length) % results.length; draw(); }
+    else if (e.key === "Enter" && results[active]) { e.preventDefault(); go(results[active]); }
+  });
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // a click outside the box closes it
+  document.body.append(dialog);
+  return dialog;
+}
+
 export function wireShortcuts() {
   let pendingG = 0;
+  // Ctrl+K (Cmd+K on a Mac) searches from anywhere, also from inside an editor.
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); }
+  }, true);
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
     if (document.querySelector("dialog[open]") && e.key !== "?") return;
@@ -133,4 +205,5 @@ export function wireShortcuts() {
     else if (e.key === "]") lessonStep(1);
   });
   $("#shortcutsBtn").onclick = showHelp;
+  $("#searchBtn").onclick = openSearch;
 }
