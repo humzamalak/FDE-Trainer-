@@ -11,9 +11,13 @@ export const state = {
   chatKey: "general",
 };
 
+// True when the lesson is marked complete.
 export const lessonDone = (id) => !!state.progress.lessons[id];
+// Every lesson of every track, in study order.
 export const allLessons = () => state.curriculum.flatMap((t) => t.lessons);
 
+// Lessons that are complete or have at least one passed exercise.
+// An exercise id starts with "<lesson id>#".
 export function studiedLessons() {
   return allLessons().filter((l) =>
     lessonDone(l.id) || Object.entries(state.progress.exercises).some(([k, v]) => k.startsWith(l.id + "#") && v?.passed));

@@ -6,8 +6,11 @@ import { pageTargets, pointAtFirst, renderWithPoints } from "./pointer.js";
 import { state } from "./state.js";
 import { readAloud, speak, stopSpeaking, wireVoice } from "./voice.js";
 
+// The messages of one chat. Makes an empty list the first time.
 const chat = (key) => (state.chats[key] ||= []);
 
+// Switch to the chat of a lesson or page; the first time, load it from the server.
+// The second `in` check: if a chat was started while the saved one loaded, the new one stays.
 export async function setChatKey(key) {
   state.chatKey = key;
   if (!(key in state.chats)) {
@@ -19,10 +22,12 @@ export async function setChatKey(key) {
   if (!$("#tutor").classList.contains("hidden")) renderTutor();
 }
 
+// Save the whole chat. A failed save is ignored: the chat is still in memory.
 function persistChat(key) {
   authFetch(`/api/chats/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify({ messages: chat(key) }) }).catch(() => {});
 }
 
+// Show the drawer. `prefill` puts text in the input box.
 export function openTutor(prefill) {
   $("#tutor").classList.remove("hidden");
   renderTutor();
@@ -30,6 +35,7 @@ export function openTutor(prefill) {
   if (prefill) { $("#tutorInput").value = prefill; $("#tutorInput").focus(); }
 }
 
+// Draw the whole current chat again from the state.
 export function renderTutor() {
   const log = $("#tutorLog");
   log.innerHTML = "";
@@ -54,6 +60,8 @@ export function renderTutor() {
 export async function askTutor(text, { context = null, mode = "tutor", spoken = false } = {}) {
   openTutor();
   stopSpeaking();
+  // Add the question and an empty reply to the chat, then draw both. `key` stays the chat of this
+  // question, also when you open another page before the reply ends.
   const key = state.chatKey;
   const messages = chat(key);
   messages.push({ role: "user", content: text });
@@ -61,6 +69,7 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   messages.push(reply);
   renderTutor();
   const box = $("#tutorLog").lastElementChild;
+  // The reply is drawn as it streams, but only while its chat is still the open one.
   const draw = perFrame((t) => {
     if (state.chatKey !== key) return;
     renderWithPoints(t, box);
@@ -68,16 +77,19 @@ export async function askTutor(text, { context = null, mode = "tutor", spoken = 
   });
   // In tutor mode the page lists what the tutor may point at (see pointer.js).
   const targets = mode === "tutor" ? pageTargets() : null;
+  // The server gets every message but the empty reply.
   await streamTutor({ mode, messages: messages.slice(0, -1), lessonId: state.lesson?.id, context, targets, spoken }, (t) => {
     reply.content = t;
     draw(t);
   });
+  // The reply is complete: point at the first part it names, read it aloud if wanted, save the chat.
   draw.flush();
   if (state.chatKey === key && box.isConnected) pointAtFirst(box);
   if ((spoken || readAloud()) && state.chatKey === key && !replyFailed(reply.content)) speak(reply.content);
   persistChat(key);
 }
 
+// The small line in the drawer: which AI answers (when it is not the API) and the cost this month.
 export async function refreshUsage() {
   const target = $("#tutorUsage");
   if (!target || !state.tutorReady) return;
@@ -91,6 +103,7 @@ export async function refreshUsage() {
   } catch (e) { target.textContent = ""; }
 }
 
+// Called once at start: the buttons, voice, and the form (Enter sends, Shift+Enter is a new line).
 export function wireTutor() {
   $("#tutorToggle").onclick = () => ($("#tutor").classList.contains("hidden") ? openTutor() : $("#tutor").classList.add("hidden"));
   $("#tutorClose").onclick = () => { stopSpeaking(); $("#tutor").classList.add("hidden"); };

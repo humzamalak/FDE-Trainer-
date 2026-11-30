@@ -1,4 +1,6 @@
 // Settings: AI usage and budget, export / import all data, reset progress.
+// The cards for the AI backends, options and profile (setup.js), voice (voice.js) and Clicky
+// (clicky.js) are drawn here too.
 
 import { $, el } from "../dom.js";
 import { api, readLocalProgress, setProgress } from "../api.js";
@@ -16,6 +18,7 @@ function usageName(key) {
   return where ? `${label} (${where === "local" ? "local model" : "subscription"})` : label;
 }
 
+// Draw the page card by card, top to bottom.
 export async function renderSettings() {
   state.lesson = null; renderSidebar();
   const main = $("#main");
@@ -44,6 +47,7 @@ export async function renderSettings() {
   const status = el("p", { class: "muted small", role: "status" });
   const file = el("input", { type: "file", accept: "application/json,.json", "aria-label": "Choose an export file" });
   const exportBtn = el("button", { class: "btn primary" }, "Export all my data");
+  // Make the file in the browser and click a temporary link to download it.
   exportBtn.onclick = async () => {
     const data = await api("/api/export");
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });

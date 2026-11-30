@@ -48,6 +48,7 @@ def backend_for(feature: str) -> str:
 
 
 def claude_code_path() -> str | None:
+    """The full path of the Claude Code program (CLAUDE_CODE_PATH, or `claude` on PATH). None when it is not found."""
     return shutil.which(os.environ.get("CLAUDE_CODE_PATH") or "claude")
 
 
@@ -80,6 +81,7 @@ def status() -> dict:
 
 
 def ready(feature: str = "tutor") -> bool:
+    """True when the backend chosen for this feature is set up."""
     return backend_problem(backend_for(feature)) is None
 
 
@@ -144,6 +146,8 @@ def stream_chat(
 
 
 def _api_stream(label: str, system: list[dict], messages: list[dict]) -> Iterator[str]:
+    """Stream a reply from the Claude API. When the monthly budget is spent, it yields the budget notice and
+    makes no call. The cost of each call is recorded under `label`."""
     over = usage.budget_message()
     if over:
         yield over
@@ -182,6 +186,7 @@ _capabilities: dict[str, list[str]] = {}
 
 
 def _ollama(path: str, body: dict) -> urllib.request.Request:
+    """A POST request to Ollama with `body` as JSON. The caller sends it."""
     return urllib.request.Request(
         config.local_url().rstrip("/") + path,
         data=json.dumps(body).encode("utf-8"),
@@ -202,6 +207,8 @@ def local_capabilities(model: str) -> list[str]:
 
 
 def _local_body(system: str, messages: list[dict], stream: bool, temperature: float | None = None) -> dict:
+    """The body of an Ollama chat request: the model, the system prompt and messages, and the context window
+    and reply limit from .env. `think` is set only for a model that can think."""
     model = config.local_model()
     body: dict = {
         "model": model,
@@ -217,6 +224,7 @@ def _local_body(system: str, messages: list[dict], stream: bool, temperature: fl
 
 
 def _local_error(exc: Exception) -> str:
+    """A failed call to Ollama as a message for the learner, with what to do about it."""
     model = config.local_model()
     if isinstance(exc, urllib.error.HTTPError):
         detail = exc.read().decode("utf-8", "replace")[:300]
@@ -230,6 +238,8 @@ def _local_error(exc: Exception) -> str:
 
 
 def _local_stream(label: str, system: str, messages: list[dict], temperature: float | None = None) -> Iterator[str]:
+    """Stream a reply from the local model. Ollama sends one JSON object per line; the last one has "done".
+    The call is counted in the usage file at no cost."""
     request = _ollama("/api/chat", _local_body(system, messages, stream=True, temperature=temperature))
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
@@ -281,6 +291,8 @@ CLAUDE_CODE_HINT = " If your login has expired: open a terminal, run `claude`, t
 
 
 def _claude_code_command(system: str, extra: list[str]) -> tuple[list[str], dict[str, str]]:
+    """The command line and the environment to run Claude Code once, with no tools: it can only write text.
+    `extra` holds the output options of the caller."""
     command = [
         claude_code_path() or "claude",
         "-p",
@@ -325,6 +337,8 @@ def split_system(system: str, limit: int = 6000) -> tuple[str, str]:
 
 
 def _claude_code_stream(label: str, system: str, messages: list[dict]) -> Iterator[str]:
+    """Stream a reply from Claude Code. The helper runs in an empty temporary folder, gets the conversation
+    on its standard input, and writes one JSON event per line. The call is counted in the usage file at no cost."""
     instructions, material = split_system(system)
     command, env = _claude_code_command(
         instructions, ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
@@ -357,7 +371,7 @@ def _claude_code_stream(label: str, system: str, messages: list[dict]) -> Iterat
                     result = str(event.get("result") or "")
                     if event.get("is_error"):
                         yield f"\n\n**Claude Code error:** {result}.{CLAUDE_CODE_HINT}"
-                    elif not got_text and result:
+                    elif not got_text and result:  # nothing was streamed: the result event has the whole reply
                         yield result
                     usage.record({}, f"{label} (subscription)")
         finally:

@@ -14,6 +14,7 @@ _lock = threading.Lock()
 
 
 def usage_file() -> Path:
+    """Where the spend is stored. Read from config on each call: the benchmark changes DATA_DIR while it runs."""
     return config.DATA_DIR / "usage.json"
 
 
@@ -21,6 +22,7 @@ def cost_of(usage: Any) -> float:
     """Cost in USD of one API response's usage object (or dict)."""
 
     def get(name: str) -> int:
+        """One token count, from a dict or from the SDK's usage object. 0 when it is missing or None."""
         value = usage.get(name, 0) if isinstance(usage, dict) else getattr(usage, name, 0)
         return int(value or 0)
 
@@ -35,6 +37,7 @@ def cost_of(usage: Any) -> float:
 
 
 def _read() -> dict:
+    """The usage file: {"YYYY-MM": {"cost", "calls", "by_feature", ...}}. {} when it is missing or is not JSON."""
     path = usage_file()
     if not path.exists():
         return {}
@@ -45,6 +48,8 @@ def _read() -> dict:
 
 
 def record(usage: Any, feature: str, today: date | None = None) -> float:
+    """Add one call to this month's totals and save the file. Returns the cost of the call in USD.
+    Calls to the local model and to Claude Code pass {} as usage: they are counted, and cost 0."""
     cost = cost_of(usage)
     month = (today or date.today()).strftime("%Y-%m")
     with _lock:
@@ -55,6 +60,7 @@ def record(usage: Any, feature: str, today: date | None = None) -> float:
         entry["by_feature"][feature] = round(entry["by_feature"].get(feature, 0.0) + cost, 6)
         entry["last_call_cost"] = round(cost, 6)
         config.DATA_DIR.mkdir(exist_ok=True)
+        # Write a temporary file, then put it in place of the old one: a crash cannot leave half a file.
         tmp = usage_file().with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         tmp.replace(usage_file())
@@ -62,6 +68,7 @@ def record(usage: Any, feature: str, today: date | None = None) -> float:
 
 
 def this_month(today: date | None = None) -> dict:
+    """This month's cost, number of calls and cost per feature, with the budget and whether it is reached."""
     month = (today or date.today()).strftime("%Y-%m")
     with _lock:
         entry = _read().get(month, {"cost": 0.0, "calls": 0, "by_feature": {}})
@@ -78,10 +85,11 @@ def this_month(today: date | None = None) -> dict:
 
 
 def budget_message() -> str | None:
+    """The notice to show in place of a reply when the monthly budget is reached; otherwise None."""
     state = this_month()
     if state["over_budget"]:
         return (
             f"**Monthly budget reached** (\\${state['cost']:.2f} of \\${state['budget']:.2f}). "
-            "Raise MONTHLY_BUDGET_USD in .env and restart the app to continue."
+            "To continue, raise the monthly limit in Settings → Options."
         )
     return None

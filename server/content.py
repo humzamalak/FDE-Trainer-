@@ -53,6 +53,8 @@ NAME_RE = re.compile(r"^(\d+)-(.+)$")
 
 @dataclass
 class Lesson:
+    """One lesson file. `id` is "<track folder>/<file name without .md>"."""
+
     id: str
     track_id: str
     title: str
@@ -60,11 +62,14 @@ class Lesson:
     minutes: int = 20
 
     def summary(self) -> dict:
+        """What the curriculum list shows for one lesson."""
         return {"id": self.id, "title": self.title, "minutes": self.minutes}
 
 
 @dataclass
 class Track:
+    """One track folder with its lessons in order. `id` is the folder name."""
+
     id: str
     title: str
     description: str
@@ -74,6 +79,7 @@ class Track:
 
 
 def _title_from_markdown(text: str, fallback: str) -> str:
+    """The text of the first "# " line, or `fallback` when there is none."""
     for line in text.splitlines():
         if line.startswith("# "):
             return line[2:].strip()
@@ -81,11 +87,13 @@ def _title_from_markdown(text: str, fallback: str) -> str:
 
 
 def _minutes_from_markdown(text: str) -> int:
+    """The study time from <!-- minutes: N -->, or 20 when the lesson does not say."""
     match = re.search(r"<!--\s*minutes:\s*(\d+)\s*-->", text)
     return int(match.group(1)) if match else 20
 
 
 def _comment(text: str, name: str) -> str | None:
+    """The value of the first <!-- name: value --> in the text, or None."""
     match = re.search(rf"<!--\s*{name}:\s*([^>]+?)\s*-->", text)
     return match.group(1) if match else None
 
@@ -103,6 +111,7 @@ def load_curriculum(root: Path) -> list[Track]:
     tracks: list[Track] = []
 
     def order(folder: Path) -> tuple[float, str]:
+        """The sort key of a track folder. Its <!-- order: N --> comment, if any, is in _track.md."""
         track_md = folder / "_track.md"
         return _order_key(folder, track_md.read_text(encoding="utf-8") if track_md.exists() else "")
 
@@ -119,7 +128,7 @@ def load_curriculum(root: Path) -> list[Track]:
             title=title,
             description=description,
             skill=_comment(track_text, "skill") or "coding",
-            weeks=tuple(int(w) for w in weeks.split("-")) if weeks else None,  # type: ignore[arg-type]
+            weeks=(lambda w: (w[0], w[-1]))([int(w) for w in weeks.split("-")]) if weeks else None,  # "5" means weeks 5 to 5
         )
         files = [f for f in folder.glob("*.md") if not f.name.startswith("_") and NAME_RE.match(f.stem)]
         texts = {f: f.read_text(encoding="utf-8") for f in files}
@@ -148,6 +157,9 @@ def _split_sections(body: str) -> dict[str, str]:
 
 
 def _parse_quiz(body: str) -> list[dict]:
+    """The questions of a quiz block: [{"question", "options", "answer", "explanation"}].
+    `answer` is the index of the option marked [x], or None when no option is marked.
+    Lines that start with ">" are the explanation; lines before the first "Q:" are ignored."""
     questions: list[dict] = []
     current: dict | None = None
     for raw in body.splitlines():
@@ -165,6 +177,8 @@ def _parse_quiz(body: str) -> list[dict]:
 
 
 def slugify(text: str) -> str:
+    """A title as part of a block ID: lower-case letters and digits joined by "-", at most 60 characters.
+    "block" when nothing is left."""
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return slug[:60] or "block"
 
@@ -181,6 +195,7 @@ def parse_lesson(text: str, lesson_id: str) -> dict:
     quiz_count = 0
 
     def replace(match: re.Match) -> str:
+        """Add one ::: block to `blocks`. Returns the placeholder that takes its place in the Markdown."""
         nonlocal quiz_count
         kind, title, body = match.group(1), match.group(2).strip(), match.group(3)
         index = len(blocks)
@@ -235,6 +250,7 @@ class Content:
     """
 
     def __init__(self, root: Path):
+        """Read the curriculum under `root` (the content/ folder)."""
         self.root = root
         self._signature: tuple = ()
         self._parsed: dict[str, tuple[float, dict]] = {}
@@ -243,9 +259,11 @@ class Content:
         self.reload()
 
     def _current_signature(self) -> tuple:
+        """The path and modification time of every Markdown file. It changes when a file is added, removed or edited."""
         return tuple(sorted((str(p), p.stat().st_mtime) for p in self.root.glob("*/*.md")))
 
     def reload(self) -> None:
+        """Build the track list and the lesson index again, but only when a Markdown file changed."""
         signature = self._current_signature()
         if signature == self._signature:
             return
@@ -254,6 +272,7 @@ class Content:
         self.lessons = {lesson.id: lesson for t in self.tracks for lesson in t.lessons}
 
     def curriculum(self) -> list[dict]:
+        """Every track with the summaries of its lessons, as plain dicts (for the page and for plan tracking)."""
         return [
             {
                 "id": t.id,
@@ -267,6 +286,8 @@ class Content:
         ]
 
     def lesson(self, lesson_id: str) -> dict | None:
+        """One parsed lesson: its summary plus "track_id", "markdown", "blocks" and "raw" (the file's text).
+        None for an unknown ID. The file is read again only when its modification time changed."""
         lesson = self.lessons.get(lesson_id)  # only ids from the index: no path traversal
         if lesson is None:
             return None
@@ -287,6 +308,7 @@ class Content:
         return data
 
     def block(self, block_id: str) -> dict | None:
+        """One block by its ID ("<lesson id>#<prefix>-<suffix>"), or None when the lesson or the block does not exist."""
         lesson_id = block_id.split("#", 1)[0]
         data = self.lesson(lesson_id)
         if data is None:
@@ -294,6 +316,7 @@ class Content:
         return next((b for b in data["blocks"] if b["id"] == block_id), None)
 
     def all_blocks(self) -> list[dict]:
+        """Every block of every lesson. Each one also has "lesson": the ID of its lesson."""
         return [{"lesson": lid, **b} for lid in self.lessons for b in self.lesson_data(lid)["blocks"]]
 
     def srs_ids(self) -> set[str]:

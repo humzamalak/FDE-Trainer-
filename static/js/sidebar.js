@@ -3,6 +3,8 @@
 import { $, el } from "./dom.js";
 import { lessonDone, state } from "./state.js";
 
+// Draw the sidebar again from the state: the page links, then one folding list per track with
+// done/total. The track of the open lesson starts open.
 export function renderSidebar() {
   const side = $("#sidebar");
   side.innerHTML = "";
@@ -28,6 +30,8 @@ export function renderSidebar() {
   }
 }
 
+// Called once at start: the ☰ button, closing the menu after a choice or a page change, and
+// a new sidebar when the progress changes.
 export function wireMenu() {
   const side = $("#sidebar");
   const button = $("#menuToggle");

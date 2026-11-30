@@ -1,4 +1,5 @@
 // Review queue: wrong quiz answers, exercises you tried but did not pass, low-scored written tasks.
+// Above them: the quiz questions and flashcards that are due for spaced repetition.
 
 import { $, el, plural, routeGuard } from "../dom.js";
 import { api, reviewItem, saveProgress } from "../api.js";
@@ -9,6 +10,7 @@ import { renderSidebar } from "../sidebar.js";
 import { setChatKey } from "../tutor.js";
 import { exerciseWidget, flashcard } from "../widgets.js";
 
+// Draw the page, one section per kind of item. A section with no items is left out.
 export async function renderReview() {
   state.lesson = null; renderSidebar(); setChatKey("review");
   const stale = routeGuard();
@@ -23,8 +25,10 @@ export async function renderReview() {
     inner.append(el("div", { class: "card" }, "Nothing to review. Well done. Do a Drill, or answer more quizzes in the lessons."));
     return;
   }
+  // The "From: <lesson>" link above an item.
   const from = (item) => el("div", { class: "muted small" }, "From: ", el("a", { href: `#/lesson/${item.lesson_id}` }, item.lesson_title));
 
+  // A due quiz question. The answer is saved and the question is scheduled again.
   const quizCard = (item, onAnswer) => {
     const explain = el("div", { class: "explain", role: "status" });
     const card = el("div", { class: "card quiz-q" }, from(item), el("div", { style: "margin:6px 0" }, el("strong", {}, inlineMd(item.question))));
@@ -49,6 +53,7 @@ export async function renderReview() {
     for (const item of dueCards) inner.append(el("div", { class: "card" }, from(item), flashcard(item, item.key)));
     for (const item of dueQuizzes) inner.append(quizCard(item));
   }
+  // Questions you got wrong. A right answer takes one out of the queue; nothing is scheduled here.
   if (quizzes.length) {
     const count = el("span", { class: "muted small" }, ` (${quizzes.length})`);
     inner.append(el("h2", {}, "Quiz questions", count));

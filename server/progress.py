@@ -27,6 +27,7 @@ LEGACY_RE = re.compile(r"#(exercise|quiz|written)-\d+")
 
 
 def empty() -> dict:
+    """A new progress document. A deep copy, so a change to it does not change EMPTY_PROGRESS."""
     return copy.deepcopy(EMPTY_PROGRESS)
 
 
@@ -65,6 +66,8 @@ def merge_is_safe(server: dict, local: dict) -> bool:
 
 
 def _migrate_key(key: str, mapping: dict[str, str]) -> str:
+    """One key with its old block ID replaced by the stable one. The text after the block ID
+    (the "/<question index>" of a quiz key) stays. A key with no old ID, or one not in `mapping`, comes back unchanged."""
     match = LEGACY_RE.search(key)
     if not match:
         return key
@@ -148,6 +151,7 @@ def merge(server: dict, local: dict) -> dict:
 
 
 def add_time(progress: dict, lesson_id: str | None, seconds: int, today: date) -> dict:
+    """Add study time to today's total and, with a lesson ID, to that lesson's total. Returns a new document."""
     seconds = max(0, min(int(seconds), 300))  # one report covers at most 5 minutes
     out = normalise(progress)
     day = today.isoformat()
@@ -243,5 +247,7 @@ def plan_status(progress: dict, tracks: list[dict], today: date) -> dict | None:
 
 
 def due_items(progress: dict, today: date) -> list[str]:
+    """The IDs of the spaced-repetition items due today or earlier, the longest overdue first.
+    An item with no due date is never due."""
     srs = progress.get("srs") or {}
     return sorted((k for k, v in srs.items() if v.get("due", "9999") <= today.isoformat()), key=lambda k: srs[k]["due"])

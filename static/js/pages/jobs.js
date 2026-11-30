@@ -7,11 +7,14 @@ import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 
 export const STAGES = ["To apply", "Applied", "Recruiter call", "Technical rounds", "Onsite / loop", "Offer", "Rejected", "Withdrawn"];
+// The table columns: [key in a saved row, label].
 const FIELDS = [
   ["company", "Company"], ["role", "Role"], ["source", "Source (referral, LinkedIn…)"], ["stage", "Stage"],
   ["applied", "Date applied"], ["next", "Next step and date"], ["notes", "Notes (salary range, contacts, feedback)"],
 ];
 
+// Draw the table from a copy of the saved rows. Every change saves the whole list.
+// Add and Delete draw the page again.
 export function renderJobs() {
   state.lesson = null; renderSidebar();
   const rows = (state.progress.applications || []).map((r) => ({ ...r }));

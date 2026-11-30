@@ -27,6 +27,7 @@ CHARS_PER_TOKEN = 3  # a careful estimate: code and symbols need more tokens tha
 
 
 def words(text: str) -> set[str]:
+    """The words used to match a question to a lesson piece: lower case, 3 or more characters, no common words (STOP)."""
     return {w for w in WORD_RE.findall(text.lower()) if w not in STOP}
 
 
@@ -36,6 +37,7 @@ def split(raw: str) -> list[dict]:
     pieces: list[dict] = []
 
     def add_text(text: str) -> None:
+        """Add the text between two blocks as one piece per heading. Text before the first heading is a piece too."""
         starts = [m.start() for m in HEADING_RE.finditer(text)]
         if not starts or starts[0] != 0:
             starts.insert(0, 0)

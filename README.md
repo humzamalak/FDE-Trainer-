@@ -3,10 +3,12 @@
 A local, self-contained learning app that takes you from **"I cannot code"** to **interview-ready for Forward Deployed Engineer (FDE) roles**.
 
 - **14 tracks, 87 lessons**: Python from zero (including asyncio, messy data, regex and pandas), the maths interviews use (including business maths), coding interview patterns (including DP, backtracking, linked lists, tries, union-find), debugging unfamiliar code, SQL, JavaScript/TypeScript, LLM engineering (including fine-tuning trade-offs, latency and cost), guided portfolio projects, system design (including compliance architecture), decomposition, engineering practice (Git, code review, Docker, CI/CD, writing), customer skills (including hard conversations), and interview and job-search preparation.
-- **192 coding exercises** (Python, SQL, JavaScript) that run in your browser with tests, hints and solutions. Every code example in a lesson is live and editable. pandas is bundled and works offline.
-- **AI tutor** (Claude API) that knows the lesson you are on, **unlimited new exercises** tested before you see them, quizzes, written tasks graded against rubrics, and **8 kinds of mock interview** with verdicts, a readiness score and a full **loop day**.
+- **195 coding exercises** (Python, SQL, JavaScript) that run in your browser with tests, hints and solutions. Every code example in a lesson is live and editable. pandas is bundled and works offline.
+- **AI tutor** that knows the lesson you are on, **unlimited new exercises** tested before you see them, quizzes, written tasks graded against rubrics, and **8 kinds of mock interview** with verdicts, a readiness score and a full **loop day**.
+- **You choose where the AI runs**, per feature, on the Settings page: a **local model** on your own graphics card or Apple Silicon Mac (free, private, through Ollama), the **Claude API** (pay per use, best grading), or a **Claude subscription** through Claude Code. A script picks and benchmarks local models for your computer.
+- The tutor can **point** at the line or button it talks about, and you can **ask by microphone** and **hear replies**; speech runs on your computer. On Windows, the optional **Clicky** desktop buddy sits next to your cursor, sees your screen, talks and points, and knows the open lesson and your code.
 - **Spaced repetition** for exercises, quiz questions and flashcards; a review queue; a **placement test** and **skill map**; a **24-week plan** that shows whether you are ahead or behind; project milestone checklists; a **job search tracker**; study streak and time. Progress is saved on disk and in the browser.
-- Works **offline**: Python (Pyodide with pandas), SQLite, the editor and the maths renderer are bundled. Only the AI features use the internet.
+- Works **offline**: Python (Pyodide with pandas), SQLite, the editor and the maths renderer are bundled. Only the AI features use the internet, and with a local model they do not need it either.
 
 ## Quick start (Windows)
 
@@ -16,9 +18,9 @@ A local, self-contained learning app that takes you from **"I cannot code"** to 
    cd $HOME\Documents\Code
    git clone https://github.com/humzamalak/FDE-Trainer-.git fde-trainer
    ```
-3. Double-click **`start.cmd`** in the `fde-trainer` folder. The first run installs everything and creates `.env`.
-4. For the AI features, put your key in `.env` (`ANTHROPIC_API_KEY=sk-ant-...`, from https://console.anthropic.com/), close the terminal window and double-click `start.cmd` again.
-5. Study at **http://127.0.0.1:8765**. Start with **0. Start here → How to use this app**, then take the **placement test** and set your **study plan** on the dashboard.
+3. Double-click **`start.cmd`** in the `fde-trainer` folder. The first run installs everything and opens the app at **http://127.0.0.1:8765**.
+4. Follow **Get started** on the dashboard. Its first step sets up the AI in **Settings → Which AI answers**: paste an Anthropic API key (from https://console.anthropic.com/), or choose a local model. No file to edit and no restart. The lessons and exercises work without any AI.
+5. Then tell the tutor about you, take the **placement test**, set your **study plan**, and start with **0. Start here → How to use this app**.
 
 macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To run the AI on your own graphics card or Apple Silicon Mac at no cost, see "Choose where the AI runs" in the setup guide. Details, manual setup and settings: [docs/setup.md](docs/setup.md).
 
@@ -26,7 +28,7 @@ macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To ru
 
 | Document | Read it to… |
 |---|---|
-| [Setup](docs/setup.md) | install, run, update, and change settings (`.env`) |
+| [Setup](docs/setup.md) | install, run, update, choose where the AI runs (local model, API or subscription), voice, and every setting |
 | [Using the app](docs/using-the-app.md) | learn every page and button |
 | [Clicky](docs/clicky.md) | add the desktop buddy that sees your screen, talks and points (Windows, optional) |
 | [How to study](docs/studying.md) | follow the daily routine and the 24-week plan, and know when you are interview-ready |
@@ -38,4 +40,4 @@ macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To ru
 
 ## Your data
 
-Progress, chats, generated exercises, mock interviews and usage are in `data/` (ignored by git) and progress is also copied to your browser. **Settings → Export all my data** makes a backup file. `.env` and `learner_profile.md` are ignored by git too — never commit your API key.
+Progress, chats, generated exercises, mock interviews and usage are in `data/` (ignored by git) and progress is also copied to your browser. **Settings → Export all my data** makes a backup file. `.env` (your settings and API key) and `learner_profile.md` (what you told the tutor about you) are ignored by git too — never commit your API key.

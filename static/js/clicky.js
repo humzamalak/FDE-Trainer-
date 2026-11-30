@@ -9,16 +9,22 @@ import { $, el } from "./dom.js";
 import { api } from "./api.js";
 import { state } from "./state.js";
 
+// How often the page looks at what you are studying.
 const EVERY_MS = 4000;
 const AGAIN_MS = 5 * 60 * 1000; // say it again when nothing changed: the server forgets study older than 15 minutes
+// The exercise or example you last clicked or typed in.
 let focusCard = null;
+// The last report and when it went, so the same report is not sent every 4 seconds.
 let lastSent = "";
 let sentAt = 0;
 
+// What you are studying now: { lesson_id, context }. The context is the card's title, its task,
+// your code and its last result. The task and the result are cut to 1500 characters.
 function studyNow() {
   const main = $("#main");
   const onLesson = location.hash.startsWith("#/lesson/");
   const editors = main ? main.querySelectorAll(".CodeMirror") : [];
+  // With no card in use, a page with one editor (the playground) uses that one.
   const card = focusCard && main?.contains(focusCard) ? focusCard : editors.length === 1 ? editors[0].closest(".block-card, .try-card, .inner") : null;
   let context = "";
   if (card) {
@@ -31,6 +37,7 @@ function studyNow() {
   return { lesson_id: onLesson ? state.lesson?.id || null : null, context };
 }
 
+// Send it to the server, but only when this tab is visible and something changed (or AGAIN_MS passed).
 async function report() {
   if (document.hidden) return;
   const now = studyNow();
@@ -48,12 +55,14 @@ export async function wireClicky() {
   let status;
   try { status = await api("/api/clicky"); } catch (e) { return; }
   if (!status.folder) return;
+  // Remember the card on every click and focus change (capture phase, so the page sees the event first).
   const track = (e) => {
     const card = e.target.closest?.("#main .block-card, #main .try-card");
     if (card) focusCard = card;
   };
   document.addEventListener("pointerdown", track, true);
   document.addEventListener("focusin", track, true);
+  // A new page needs a moment to draw before it can be described.
   window.addEventListener("hashchange", () => setTimeout(report, 800));
   setInterval(report, EVERY_MS);
   report();
@@ -64,9 +73,11 @@ export async function clickyCard() {
   const card = el("div", { class: "card" }, el("h2", {}, "Clicky (desktop buddy)"));
   const body = el("div", {});
   card.append(body);
+  // Draw the card from the server's current status. Also runs after Start or Stop.
   const draw = async () => {
     let s;
     try { s = await api("/api/clicky"); } catch (e) { body.replaceChildren(el("p", { class: "muted" }, e.message)); return; }
+    // Start or stop Clicky, then draw again when it has had time to start or stop.
     const act = async (path) => {
       const res = await api(path, { method: "POST" });
       if (res.problem) alert(res.problem);

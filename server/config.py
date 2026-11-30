@@ -28,6 +28,7 @@ MAX_HISTORY_MESSAGES = 30  # older chat turns are dropped before calling the API
 
 
 def _float(name: str, default: float) -> float:
+    """A number from the environment. `default` when the name is not set or its value is not a number."""
     try:
         return float(os.environ.get(name, default))
     except ValueError:
@@ -35,10 +36,12 @@ def _float(name: str, default: float) -> float:
 
 
 def model() -> str:
+    """The Claude model for the API backend (ANTHROPIC_MODEL)."""
     return os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
 
 
 def max_tokens() -> int:
+    """The longest reply the API backend may write, in tokens (TUTOR_MAX_TOKENS)."""
     return int(_float("TUTOR_MAX_TOKENS", 8000))  # thinking counts toward it; you pay only for tokens used
 
 
@@ -58,6 +61,7 @@ def prices() -> dict[str, float]:
 
 
 def api_key_present() -> bool:
+    """True when ANTHROPIC_API_KEY has a value. The key itself is not returned."""
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
@@ -65,10 +69,12 @@ def api_key_present() -> bool:
 
 
 def local_url() -> str:
+    """The address of Ollama (LOCAL_BASE_URL). The default is Ollama's own default, on this computer."""
     return os.environ.get("LOCAL_BASE_URL") or "http://127.0.0.1:11434"
 
 
 def local_model() -> str:
+    """The name of the Ollama model (LOCAL_MODEL). Empty = the local backend is not set up."""
     return (os.environ.get("LOCAL_MODEL") or "").strip()
 
 
@@ -78,6 +84,7 @@ def local_context() -> int:
 
 
 def local_max_tokens() -> int:
+    """The longest reply a local model may write, in tokens (LOCAL_MAX_TOKENS)."""
     return int(_float("LOCAL_MAX_TOKENS", 1500))
 
 

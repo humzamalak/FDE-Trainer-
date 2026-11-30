@@ -131,8 +131,15 @@ def test_python_exercise_passes_and_is_saved(page, server):
     }""")
     card.get_by_role("button", name="Check").click()
     card.locator(".pass-banner.ok").wait_for(timeout=60000)
-    progress = json.loads((server["data"] / "progress.json").read_text())
-    assert progress["exercises"]["01-python-from-zero/04-loops#ex-sum-of-even-numbers"]["passed"] is True
+    # The banner shows before the two saves (the result, then the review date) reach the disk: wait for them.
+    key = "01-python-from-zero/04-loops#ex-sum-of-even-numbers"
+    progress: dict = {}
+    for _ in range(50):
+        progress = json.loads((server["data"] / "progress.json").read_text())
+        if key in progress.get("srs", {}):
+            break
+        page.wait_for_timeout(200)
+    assert progress["exercises"][key]["passed"] is True
     assert "01-python-from-zero/04-loops#ex-sum-of-even-numbers" in progress["srs"]  # scheduled for review
 
 

@@ -1,3 +1,5 @@
+// Dashboard (the start page): the numbers for today, the Get started guide, the study plan,
+// the skill map, and every track with its lessons.
 import { $, el, formatDuration, plural, routeGuard, safeStorage } from "../dom.js";
 import { api, saveProgress } from "../api.js";
 import { renderMarkdown } from "../markdown.js";
@@ -6,6 +8,7 @@ import { renderSidebar } from "../sidebar.js";
 import { setChatKey } from "../tutor.js";
 import { startCard } from "../setup.js";
 
+// Used until you set a study plan.
 const DEFAULT_WEEKLY_HOURS = 10;
 
 export async function renderDashboard() {
@@ -15,6 +18,8 @@ export async function renderDashboard() {
   let stats = null;
   try { stats = await api("/api/stats"); } catch (e) { /* show the page without stats */ }
   if (stale()) return;
+  // The numbers for the tiles. "Continue" goes to the lesson you opened last if it is not done,
+  // else to the first lesson that is not done.
   const lessons = allLessons();
   const done = lessons.filter((l) => lessonDone(l.id)).length;
   const next = lessons.find((l) => !lessonDone(l.id));
@@ -29,6 +34,7 @@ export async function renderDashboard() {
   const WEEKLY_TARGET_HOURS = Number(state.progress.plan?.hours_per_week) || DEFAULT_WEEKLY_HOURS;
   const weekPct = stats ? Math.min(100, Math.round((stats.seconds_week / (WEEKLY_TARGET_HOURS * 3600)) * 100)) : 0;
 
+  // One tile. With href the whole tile is a link.
   const tile = (label, value, extra, href) => el(href ? "a" : "div", { class: href ? "tile link-tile" : "tile", href: href || false },
     el("div", { class: "muted small" }, label), el("div", { class: "stat" }, value), extra || "");
   const main = $("#main");
@@ -62,6 +68,7 @@ export async function renderDashboard() {
 
   if (stats) inner.append(planCard(stats.plan), skillCard(stats.skills, stats.placement));
 
+  // Which tracks are open is remembered in this browser.
   const storage = safeStorage();
   let openTracks = [];
   try { openTracks = JSON.parse(storage?.getItem("fde-open-tracks") || "[]"); } catch (e) { /* ignore */ }
@@ -69,6 +76,7 @@ export async function renderDashboard() {
     openTracks = openTracks.includes(id) ? openTracks.filter((x) => x !== id) : [...openTracks, id];
     try { storage?.setItem("fde-open-tracks", JSON.stringify(openTracks)); } catch (e) { /* ignore */ }
   };
+  // One card per track: progress bar, description, and a lesson list that folds.
   for (const track of state.curriculum) {
     const d = track.lessons.filter((l) => lessonDone(l.id)).length;
     const ts = stats?.tracks.find((x) => x.id === track.id);
@@ -91,6 +99,7 @@ export async function renderDashboard() {
     const showBtn = el("button", { class: "btn", "aria-expanded": String(open) }, open ? "Hide lessons" : "Show lessons");
     const head = el("div", { class: "track-head", role: "button", tabindex: "0", "aria-expanded": String(open) },
       arrow, el("strong", { style: "flex:1" }, track.title), el("span", { class: "muted small" }, meta));
+    // Open or close the lesson list. The head of the card and the button both do it.
     const flip = () => {
       toggleTrack(track.id);
       const nowOpen = list.style.display === "none";

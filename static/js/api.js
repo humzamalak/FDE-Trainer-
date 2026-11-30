@@ -3,12 +3,16 @@
 import { safeStorage } from "./dom.js";
 import { state } from "./state.js";
 
+// The token the server put in the page. It changes each time the app starts, so a page from
+// before a restart gets 403.
 const TOKEN = document.querySelector('meta[name="fde-token"]')?.content || "";
 
+// An error with the HTTP status. Status 0 means the server did not answer at all.
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
+// What to tell the learner for each HTTP status, in plain words.
 const STATUS_HELP = {
   400: "The app sent a request the server did not accept",
   403: "The page is out of date or the app restarted. Reload the page (F5)",
@@ -19,11 +23,15 @@ const STATUS_HELP = {
   503: "The server is busy or stopping",
 };
 
+// fetch() with the token. A body is sent as JSON unless options.headers says otherwise (voice sends
+// a WAV file). Returns the raw response: the caller checks res.ok.
 export function authFetch(path, options = {}) {
   const headers = { "X-FDE-Token": TOKEN, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
   return fetch(path, { ...options, headers });
 }
 
+// Call the server and return the parsed JSON. Throws an ApiError with a message the page can show
+// as it is.
 export async function api(path, options = {}) {
   let res;
   try {
@@ -31,6 +39,8 @@ export async function api(path, options = {}) {
   } catch (e) {
     throw new ApiError(0, "Cannot reach the app server. Is the black terminal window still open? If not, double-click start.cmd.");
   }
+  // Add the server's reason to the message: the "detail" field, or the start of the body if it
+  // is not JSON.
   if (!res.ok) {
     let detail = "";
     try { const body = await res.json(); detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || body); }
@@ -45,19 +55,25 @@ export async function api(path, options = {}) {
 // On start-up the two are merged, so progress survives a lost file or a fresh clone.
 const LOCAL_PROGRESS_KEY = "fde-trainer-progress";
 
+// The browser copy. Storage can be full or blocked; then the server file is the only copy.
 export function saveLocalProgress(progress) {
   try { safeStorage()?.setItem(LOCAL_PROGRESS_KEY, JSON.stringify(progress)); } catch (e) { /* storage full */ }
 }
+// Returns null when there is no browser copy or it cannot be read.
 export function readLocalProgress() {
   try { return JSON.parse(safeStorage()?.getItem(LOCAL_PROGRESS_KEY) || "null"); } catch (e) { return null; }
 }
 
+// The one place that replaces state.progress. It also updates the browser copy and tells the page
+// (the sidebar listens for "progress-changed").
 export function setProgress(progress) {
   state.progress = progress;
   saveLocalProgress(progress);
   document.dispatchEvent(new CustomEvent("progress-changed"));
 }
 
+// Save one value. The server replies with the whole progress, which replaces the local state.
+// Callers send null to clear a value.
 export async function saveProgress(section, key, value) {
   setProgress(await api("/api/progress", { method: "POST", body: JSON.stringify({ section, key, value }) }));
 }
@@ -68,6 +84,9 @@ export async function reviewItem(itemId, quality) {
 }
 
 // ---------- tutor (streamed text) ----------
+// Ask the tutor and read the reply as it arrives. onText(text) gets the whole reply so far each time.
+// It does not throw when the server fails: the failure becomes the reply text, in bold, so
+// replyFailed() can find it. Returns the full reply.
 export async function streamTutor({ mode = "tutor", messages, lessonId = null, context = null, targets = null, spoken = false }, onText) {
   let res;
   try {
@@ -82,6 +101,8 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
     onText(text);
     return text;
   }
+  // Read the stream chunk by chunk. { stream: true } keeps a character whole when it is split
+  // across two chunks.
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let full = "";
@@ -96,6 +117,7 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
     full += "\n\n**Connection lost.** The reply stopped. Check that the app is still running, then try again.";
     onText(full);
   }
+  // The reply may have cost money: the usage line in the tutor updates.
   document.dispatchEvent(new CustomEvent("usage-changed"));
   return full;
 }
@@ -103,4 +125,5 @@ export async function streamTutor({ mode = "tutor", messages, lessonId = null, c
 // Error messages from the app or server (see server/tutor.py), not a real answer: a failed
 // grading must not replace a saved grade.
 const FAILED_REPLY = /^\*\*(No API key found|The [a-zA-Z ]+ is not set up|Monthly budget reached|Cannot reach the app server|Error \d+)|\*\*(API error|Local model error|Claude Code error|The API key was rejected|Connection lost)[.:]?\*\*/;
+// True when a reply is one of these error messages.
 export const replyFailed = (text) => FAILED_REPLY.test(text || "");

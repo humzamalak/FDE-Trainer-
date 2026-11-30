@@ -5,7 +5,12 @@
 |---|---|
 | `run.ps1 cannot be loaded because running scripts is disabled` | Use `powershell -ExecutionPolicy Bypass -File .\run.ps1` |
 | `python` is not recognised | Reinstall Python and select "Add python.exe to PATH", or use `py` instead of `python` |
-| The page shows "The AI tutor is off" | Add `ANTHROPIC_API_KEY` to `.env`, then stop (`Ctrl+C`) and start the app again |
+| The page shows "The AI tutor is off" | Open **Settings → Which AI answers**. Paste an API key, or choose a local model. The Status column says what is missing |
+| "Local model error: cannot reach Ollama" | Start Ollama (it has an icon in the system tray on Windows), then ask again |
+| The local tutor is very slow (a few words per second) | Another program is using the graphics card. Close games, 3D tools and animated wallpapers. A model that does not fit the card's memory is slow too: choose a smaller one in Settings |
+| The local tutor forgets the start of a long chat | A local model sees less text at once. Click **Clear** in the tutor when you change topic |
+| No microphone button in the tutor | Install the speech package (Setup, Voice), check **Settings → Options**, and allow the microphone for the page in the browser |
+| Clicky does not start, or does not know the lesson | See [Clicky, Troubleshooting](clicky.md#troubleshooting) |
 | Tutor says "The API key was rejected" | The key is wrong or deleted. Create a new key and paste it again, with no spaces or quotes |
 | Tutor says "API error" | Check your internet connection and your Anthropic credit balance. A `429` error means rate limit: wait and try again |
 | The page says "The app server is not answering" | The terminal window from `start.cmd` is closed or crashed. Double-click `start.cmd`. The page retries by itself |

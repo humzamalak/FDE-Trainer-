@@ -160,6 +160,7 @@ LONG_CASES = [
 
 
 def ollama(path: str, body: dict | None = None, timeout: float = 600):
+    """Call Ollama: POST `body` as JSON, or GET when there is no body. Returns the open response."""
     url = config.local_url().rstrip("/") + path
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
@@ -167,10 +168,12 @@ def ollama(path: str, body: dict | None = None, timeout: float = 600):
 
 
 def reply_text(system: list[dict], user: str) -> str:
+    """The local model's whole reply to one message, through the app's own streaming code."""
     return "".join(llm._local_stream("bench", llm.flatten(system), [{"role": "user", "content": user}]))
 
 
 def unload(model: str) -> None:
+    """Ask Ollama to take the model out of memory now (keep_alive 0). A failure is ignored."""
     try:
         ollama("/api/generate", {"model": model, "keep_alive": 0}, 60).read()
     except OSError:
@@ -181,6 +184,8 @@ def unload(model: str) -> None:
 
 
 def measure_speed(model: str) -> dict:
+    """Speed and memory, on a real tutor question about a real lesson: tokens per second, seconds to the
+    first word, seconds to load the model, prompt size, graphics memory in use and the percent of the model on the GPU."""
     lesson = CONTENT.lesson("01-python-from-zero/04-loops")
     system = llm.flatten(tutor.build_system("tutor", lesson, None, max(2000, config.local_context() * 4 // 3)))
     question = "Explain the accumulator pattern with one short example, then ask me one check question."
@@ -224,6 +229,8 @@ def measure_speed(model: str) -> dict:
 
 
 def sandbox_check(exercise: dict) -> dict:
+    """Run one generated exercise in the Pyodide sandbox (scripts/sandbox_check.cjs, needs Node).
+    Returns a dict with "solution_passes" and "starter_fails", and "error" when something went wrong."""
     node = shutil.which("node")
     if not node:
         return {"solution_passes": False, "starter_fails": False, "error": "node is not installed"}
@@ -240,6 +247,8 @@ def sandbox_check(exercise: dict) -> dict:
 
 
 def measure_exercises(count: int) -> dict:
+    """Generate `count` exercises (the first ones of EXERCISE_PLAN) and count the ones that work:
+    the solution passes the tests and the starter does not."""
     working, details, seconds = 0, [], []
     for lesson_id, level in EXERCISE_PLAN[:count]:
         start = time.time()
@@ -257,6 +266,8 @@ def measure_exercises(count: int) -> dict:
 
 
 def measure_pointing() -> dict:
+    """Ask each question of POINT_CASES and check the [POINT:id:label] tags in the reply: one to three tags,
+    only IDs from the list of targets, and at least one of the expected IDs."""
     good, details = 0, []
     for targets, question, expected in POINT_CASES:
         system = tutor.build_system("tutor", None, None)
@@ -271,6 +282,8 @@ def measure_pointing() -> dict:
 
 
 def measure_grading() -> dict:
+    """Let the model grade the prepared answers. Counts the replies with a readable score and the scores inside
+    the band of their answer (BANDS), and checks that the mean scores are in the order strong > medium > poor."""
     scores: dict[str, list[float]] = {"strong": [], "medium": [], "poor": []}
     in_band = parsed = 0
     for band, answer in GRADING_ANSWERS:
@@ -362,6 +375,8 @@ def overall(r: dict) -> float:
 
 
 def bench(model: str, exercises: int) -> dict:
+    """Run every measurement for one model and print each result. Returns the results with the overall score.
+    The model is unloaded at the end."""
     os.environ["LOCAL_MODEL"] = model
     print(f"\n=== {model}", flush=True)
     result: dict = {"model": model}
@@ -382,6 +397,7 @@ def bench(model: str, exercises: int) -> dict:
 
 
 def write_env(model: str) -> None:
+    """Set LOCAL_MODEL in the project's .env file. Every other line stays."""
     path = ROOT / ".env"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     lines = [line for line in lines if not line.startswith("LOCAL_MODEL=")] + [f"LOCAL_MODEL={model}"]
@@ -389,11 +405,14 @@ def write_env(model: str) -> None:
 
 
 def main() -> None:
+    """Test each model given on the command line, print the table (best first) and save the results
+    to data/bench_local.json. With --write, the best model goes into .env."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("models", nargs="+", help="Ollama model names, for example qwen3.5:9b")
     parser.add_argument("--exercises", type=int, default=6, help="exercises to generate per model (1-6)")
     parser.add_argument("--write", action="store_true", help="write the best model to .env as LOCAL_MODEL")
     args = parser.parse_args()
+    # Every feature uses the local model in this run, also when .env sends a feature to another backend.
     os.environ.update({"AI_BACKEND": "local"})
     for feature in llm.FEATURES:
         os.environ.pop(f"AI_BACKEND_{feature.upper()}", None)

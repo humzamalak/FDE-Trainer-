@@ -20,6 +20,7 @@ export async function renderPlacement() {
   const inner = el("div", { class: "inner" }, el("h1", {}, "Placement test"),
     el("p", {}, `${total} questions, about 15 minutes. Answer honestly: if you do not know, pick "skip" instead of guessing. The result shows your skill map and the first track to study.`));
   main.append(inner);
+  // answers: question key -> { skill, track, correct }. "Skip" is saved as a wrong answer.
   const answers = {};
   for (const skill of skills) {
     inner.append(el("h2", {}, skill.name));
@@ -35,6 +36,8 @@ export async function renderPlacement() {
   }
   const result = el("div", { "aria-live": "polite" });
   inner.append(el("div", { class: "toolbar" }, el("button", { class: "btn primary", onclick: async () => {
+    // Score per skill = right answers / all questions of the skill, so a question with no answer
+    // counts against the score.
     const perSkill = {};
     for (const s of skills) perSkill[s.skill] = { ok: 0, n: s.questions.length };
     for (const a of Object.values(answers)) if (a.correct) perSkill[a.skill].ok += 1;

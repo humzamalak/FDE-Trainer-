@@ -9,9 +9,12 @@ import { loadingText, runner, showResult } from "./runner.js";
 import { state } from "./state.js";
 import { askTutor } from "./tutor.js";
 
+// Block kind -> fence language (to draw the solution), and block kind -> label on the card.
 const LANG = { exercise: "python", sql: "sql", js: "javascript" };
 const TAG = { exercise: "Exercise", sql: "SQL exercise", js: "JavaScript exercise" };
 
+// Run the code in the worker for its language. withTests false is a plain Run; true is a Check.
+// For SQL the "test" is the model solution: the worker compares the two results.
 async function check(block, code, withTests) {
   if (block.kind === "sql") return runner.sql(code, block.schema || "", withTests ? block.solution : "");
   if (block.kind === "js") return runner.js(code, withTests ? block.tests : "");
@@ -43,6 +46,7 @@ export function exerciseWidget(block, opts = {}) {
       opts.onDelete ? el("button", { class: "btn small", title: "Delete this exercise", onclick: () => opts.onDelete(card) }, "Delete") : ""), body);
   let lastResult = null;
 
+  // Run or Check. Only a Check shows the banner and saves the result.
   const run = async (withTests) => {
     output.classList.add("show");
     output.textContent = loadingText(kind); output.dataset.running = "1";
@@ -52,6 +56,7 @@ export function exerciseWidget(block, opts = {}) {
     if (!withTests) return;
     banner.className = `pass-banner ${result.ok ? "ok" : "bad"}`;
     banner.textContent = result.ok ? "All checks pass. Well done." : "Not yet. Read the first ✗ line, fix it, and try again.";
+    // "passed" stays true after it was true once: a later failed Check does not take it away.
     const before = state.progress.exercises[block.id];
     if (result.ok) status.textContent = "✓ passed";
     const code = opts.fresh ? before?.code || "" : editor.getValue(); // a drill attempt keeps the lesson's saved code
@@ -62,11 +67,14 @@ export function exerciseWidget(block, opts = {}) {
   };
   const editor = makeEditor(editorHost, (!opts.fresh && saved?.code) || block.starter || "", { kind, onRun: () => run(false) });
 
+  // What the tutor gets with Hint, Explain and Review: the task, the tests or the schema, the
+  // code as it is now, and the last result.
   const context = () => `${TAG[kind]}: ${block.title}\n${block.prompt}\n\n${kind === "sql" ? `Schema:\n${block.schema}` : `Tests:\n${block.tests}`}\n\nMy code:\n${editor.getValue()}\n\nLast result:\n${lastResult ? JSON.stringify(lastResult, null, 1).slice(0, 4000) : "not run yet"}`;
   const hintBox = el("div", { class: "explain", style: "display:none" });
   const solution = el("div", { style: "display:none" });
   if (block.solution) renderMarkdown("```" + LANG[kind] + "\n" + block.solution + "\n```", solution);
 
+  // The toolbar. Hint shows the written hint first; the next click asks the tutor.
   body.append(
     el("div", { class: "toolbar" },
       el("button", { class: "btn", onclick: () => run(false) }, "Run"),
@@ -89,6 +97,8 @@ export function exerciseWidget(block, opts = {}) {
   return card;
 }
 
+// Multiple-choice questions. An answer is saved under "<block id>/<question number>";
+// you can answer again.
 export function quizWidget(block) {
   const body = el("div", { class: "block-body" });
   block.questions.forEach((q, qi) => {
@@ -97,6 +107,7 @@ export function quizWidget(block) {
     const explain = el("div", { class: "explain", role: "status" });
     const box = el("div", { class: "quiz-q" }, el("div", {}, el("strong", {}, `${qi + 1}. `), inlineMd(q.question)));
     const buttons = q.options.map((opt) => el("button", { class: "btn opt" }, inlineMd(opt)));
+    // Colour the buttons and show the explanation.
     const reveal = (choice) => {
       buttons.forEach((b, bi) => {
         b.classList.toggle("right", bi === q.answer);
@@ -118,6 +129,8 @@ export function quizWidget(block) {
   return el("div", { class: "block-card" }, el("div", { class: "block-head" }, el("span", { class: "tag" }, "Quiz"), "Check your understanding"), body);
 }
 
+// A free-text answer that the tutor grades against the block's rubric.
+// The answer and the grade are saved together.
 export function writtenWidget(block) {
   const saved = state.progress.written[block.id];
   const prompt = el("div");
@@ -141,6 +154,7 @@ export function writtenWidget(block) {
         messages: [{ role: "user", content: `Grade my answer. Start with a line "Score: N/10".\n\n${answer.value}` }],
       }, draw);
       draw.flush();
+      // An error message is not a grade: it is not saved over an earlier grade.
       if (replyFailed(text)) {
         if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {
@@ -155,6 +169,8 @@ export function writtenWidget(block) {
     el("div", { class: "block-body" }, prompt, answer, el("div", { class: "toolbar" }, submit), feedback));
 }
 
+// Tick boxes (project milestones) with a done / total count. To untick sends null, which clears
+// the saved value.
 export function checklistWidget(block) {
   const ticked = () => block.items.filter((_, i) => state.progress.checklists?.[`${block.id}/${i}`]).length;
   const count = el("span", { class: "state" });
@@ -189,6 +205,7 @@ export function flashcard(card, key, onRated) {
   return el("div", { class: "flashcard" }, el("div", { class: "card-front" }, inlineMd(card.front)), show, back, rate);
 }
 
+// A set of flashcards. Each card is reviewed under the key "card:<block id>/<number>".
 export function cardsWidget(block) {
   const body = el("div", { class: "block-body" },
     el("p", { class: "muted small" }, "Say the answer out loud first, then check. Your rating decides when the card comes back in Review."));
@@ -197,6 +214,7 @@ export function cardsWidget(block) {
     el("div", { class: "block-head" }, el("span", { class: "tag" }, "Flashcards"), block.title, el("span", { class: "state" }, `${block.cards.length} cards`)), body);
 }
 
+// The widget for a lesson block. Any other kind is an exercise (Python, SQL or JavaScript).
 export function blockWidget(block) {
   if (block.kind === "quiz") return quizWidget(block);
   if (block.kind === "written") return writtenWidget(block);

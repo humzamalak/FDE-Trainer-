@@ -5,12 +5,14 @@ import { el, safeStorage } from "./dom.js";
 import { api } from "./api.js";
 import { state } from "./state.js";
 
+// The AI features you can move between backends: key -> label. The .env name is AI_BACKEND_<KEY>.
 const FEATURES = {
   tutor: "Tutor, hints and explanations",
   grading: "Grading written answers",
   mock: "Mock interviews",
   generate: "New exercises",
 };
+// localStorage key: "1" when you hid the Get started guide.
 const HIDE_KEY = "fde-setup-hidden";
 
 // Save changes; returns the new settings. `status` is the line that says "Saved." or what was wrong.
@@ -32,18 +34,22 @@ async function save(body, status) {
   }
 }
 
+// The line under a card for "Saved." or the problem.
 const statusLine = () => el("p", { class: "muted small save-status", role: "status" });
 
 // ---------- Settings page: which AI answers ----------
 
+// The card where you choose a backend for each feature, the local model and the API key.
 export async function aiCard() {
   const card = el("div", { class: "card" }, el("h2", {}, "Which AI answers"));
   const body = el("div", {});
   const status = statusLine();
   card.append(body, status);
 
+  // Draw the card from the settings `s`. After each successful save it is drawn again from the reply.
   const draw = (s) => {
     const option = (name) => el("option", { value: name }, s.backends[name].name + (s.backends[name].problem ? " (not set up)" : ""));
+    // One row per feature: the backend picker, and whether that backend is ready.
     const rows = Object.entries(FEATURES).map(([key, label]) => {
       const f = s.features[key];
       const pick = el("select", { class: "select", "aria-label": `${label} runs on` }, Object.keys(s.backends).map(option));
@@ -93,6 +99,7 @@ export async function aiCard() {
 
 // ---------- Settings page: budget and switches ----------
 
+// The card with the monthly budget and the on/off switches.
 export async function optionsCard() {
   const card = el("div", { class: "card" }, el("h2", {}, "Options"));
   const status = statusLine();
@@ -101,6 +108,7 @@ export async function optionsCard() {
 
   const budget = el("input", { type: "number", class: "select", min: "0", max: "10000", step: "1", value: String(s.budget), "aria-label": "Monthly budget in US dollars", style: "width:110px" });
   budget.onchange = () => save({ changes: { MONTHLY_BUDGET_USD: budget.value || "0" } }, status);
+  // A checkbox that saves name=on or name=off. `after` runs after a successful save.
   const toggle = (name, on, label, hint, after) => {
     const box = el("input", { type: "checkbox", id: `opt-${name}` });
     box.checked = on;
@@ -119,6 +127,7 @@ export async function optionsCard() {
 
 // ---------- Settings page: about you ----------
 
+// The card with the free text that the tutor reads about you.
 export async function profileCard() {
   const card = el("div", { class: "card", id: "profile" }, el("h2", {}, "About you"));
   const status = statusLine();
@@ -138,6 +147,8 @@ export async function profileCard() {
 // ---------- Dashboard: the first steps ----------
 
 // The guide shows until every step is done or you hide it.
+// Returns "" (nothing to show) when it is hidden, when all steps are done, or when the server
+// does not answer. A step is done when the settings or the saved progress say so.
 export async function startCard() {
   const storage = safeStorage();
   try { if (storage?.getItem(HIDE_KEY) === "1") return ""; } catch (e) { /* show it */ }
@@ -172,6 +183,7 @@ export async function startCard() {
   return card;
 }
 
+// Undo "Hide this guide" (a button on the Settings page).
 export function showGuideAgain() {
   try { safeStorage()?.removeItem(HIDE_KEY); } catch (e) { /* no storage */ }
 }

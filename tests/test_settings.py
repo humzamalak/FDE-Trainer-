@@ -43,7 +43,7 @@ def test_a_change_is_written_in_place_and_used_at_once(env_file):
     [
         ({"AI_BACKEND_TUTOR": "gpt"}, "one of"),
         ({"LOCAL_MODEL": "x; rm -rf"}, "model name"),
-        ({"LOCAL_MODEL": "a\nANTHROPIC_API_KEY=stolen"}, "empty"),  # no second line can get into the file
+        ({"LOCAL_MODEL": "a\nANTHROPIC_API_KEY=stolen"}, "one line"),  # no second line can get into the file
         ({"MONTHLY_BUDGET_USD": "lots"}, "number"),
         ({"MONTHLY_BUDGET_USD": "-5"}, "between"),
         ({"VOICE_INPUT": "maybe"}, "one of"),

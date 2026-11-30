@@ -10,15 +10,20 @@ import { renderSidebar } from "../sidebar.js";
 import { setChatKey } from "../tutor.js";
 import { exerciseWidget } from "../widgets.js";
 
+// LIMIT: the time for one exercise, in seconds. lessonCache: lessons already fetched, by id.
 const LIMIT = 20 * 60;
 const lessonCache = {};
 const getLesson = async (id) => (lessonCache[id] ||= await api(`/api/lesson/${id}`));
+// lastDrillId: the last exercise shown, so a random pick is not the same one twice in a row.
+// CODE_KINDS: the block kinds that can be drilled.
 let lastDrillId = null;
 const CODE_KINDS = new Set(["exercise", "sql", "js"]);
 
 // Quality for SM-2 from the time taken: fast = easy, inside the limit = good, over = hard.
 const qualityFor = (secs) => (secs <= LIMIT / 2 ? 5 : secs <= LIMIT ? 4 : 3);
 
+// Draw the page: the list for where exercises come from, then one exercise.
+// initialScope is "due" for #/drill/due, and the current choice after "Next exercise".
 export async function renderDrill(initialScope = null) {
   state.lesson = null; renderSidebar(); setChatKey("drill");
   const main = $("#main");
@@ -29,6 +34,7 @@ export async function renderDrill(initialScope = null) {
 
   // Drill shows exercises only; due quiz questions and flashcards are in Review.
   const { items: allDue } = await api("/api/srs/due");
+  // A flashcard id starts with "card:". A quiz id has "/<number>" after the "#".
   const dueIds = allDue.filter((id) => !id.startsWith("card:") && !(id.split("#")[1] || "").includes("/"));
   const studied = studiedLessons();
   const scope = el("select", { class: "select", "aria-label": "Where the exercises come from" });
@@ -36,6 +42,8 @@ export async function renderDrill(initialScope = null) {
   if (studied.length) scope.append(el("option", { value: "studied" }, `Lessons I studied (${studied.length})`));
   state.curriculum.forEach((t) => { if (t.lessons.length) scope.append(el("option", { value: `track:${t.id}` }, t.title)); });
   scope.append(el("option", { value: "all" }, "All tracks"));
+  // Which choice is selected: the one asked for; else "due" when something is due; else your last
+  // choice; else the lessons you studied; else a track.
   const storage = safeStorage();
   let saved = null;
   try { saved = storage?.getItem("drillScope"); } catch (e) { /* ignore */ }
@@ -48,6 +56,7 @@ export async function renderDrill(initialScope = null) {
   await drawDrill(scope.value, area, dueIds);
 }
 
+// The exercises to pick from, as [{ lesson, block }]. AI-written exercises count with their lesson.
 async function buildPool(scopeValue, dueIds) {
   const generated = (await api("/api/generated")).items;
   const pool = [];
@@ -73,6 +82,8 @@ async function buildPool(scopeValue, dueIds) {
   return pool;
 }
 
+// Pick one exercise from the pool and draw it with the timer. The attempt ends with the first of:
+// a Check that passes, opening the solution, or "I could not solve it".
 async function drawDrill(scopeValue, area, dueIds) {
   area.innerHTML = "";
   area.append(el("p", { class: "muted small" }, "Loading exercises…"));
@@ -89,6 +100,7 @@ async function drawDrill(scopeValue, area, dueIds) {
   const pick = scopeValue === "due" ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
   lastDrillId = pick.block.id;
 
+  // The timer. It stops by itself when the attempt ends or the page changes.
   const startedAt = Date.now();
   const timer = el("span", { class: "timer", role: "timer" }, "20:00");
   let finished = false;
@@ -100,6 +112,7 @@ async function drawDrill(scopeValue, area, dueIds) {
   const result = el("div", { role: "status" });
   const next = el("button", { class: "btn primary", style: "display:none", onclick: () => renderDrill(scopeValue) }, "Next exercise");
 
+  // End the attempt (once only): show the message, record the review, say when it comes back.
   const finish = async (quality, message, good) => {
     if (finished) return;
     finished = true;

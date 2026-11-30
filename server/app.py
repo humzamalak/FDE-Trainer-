@@ -71,11 +71,13 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 
 @app.get("/api/health")
 def health() -> dict:
+    """Tells a caller that the server is up. The only /api address that needs no token (see require_token)."""
     return {"ok": True}
 
 
 @app.get("/api/usage")
 def get_usage() -> dict:
+    """What the AI calls cost this month (server/usage.py), plus which AI backend each feature uses under "ai"."""
     return {**usage.this_month(), "ai": llm.status()}
 
 
@@ -83,12 +85,15 @@ def get_usage() -> dict:
 
 
 class SettingsChange(BaseModel):
+    """Body of POST /api/settings. changes: setting name to new value. profile: the new profile text; None = keep it."""
+
     changes: dict[str, str | int | float] = {}
     profile: str | None = None
 
 
 @app.get("/api/settings")
 def get_settings() -> dict:
+    """Everything the Settings page and the Get started guide show. It contains no secret values."""
     return settings.read()
 
 
@@ -107,6 +112,8 @@ def save_settings(req: SettingsChange) -> dict:
 
 @app.get("/api/curriculum")
 def curriculum() -> dict:
+    """The list of tracks and lessons for the menu, the tutor modes, and whether the tutor can be used.
+    tutor_help is the sentence to show when it cannot (empty when it can)."""
     CONTENT.reload()  # pick up edits to the Markdown files without a restart
     ai = llm.status()
     problem = ai["features"]["tutor"]["problem"]
@@ -121,6 +128,7 @@ def curriculum() -> dict:
 
 @app.get("/api/lesson/{lesson_id:path}")
 def lesson(lesson_id: str) -> dict:
+    """One lesson with its blocks, for the lesson page. The ID may contain "/". 404 if there is no such lesson."""
     data = CONTENT.lesson(lesson_id)
     if data is None:
         raise HTTPException(404, "Lesson not found")
@@ -134,6 +142,8 @@ merge_progress = progress_mod.merge  # kept as a name for the tests
 
 
 def read_json(path: Path, default):
+    """Load a data file. Returns default if the file is missing or is not valid JSON.
+    A bad file is renamed to *.broken.json, so the next save does not destroy what was in it."""
     if not path.exists():
         return default
     try:
@@ -144,6 +154,7 @@ def read_json(path: Path, default):
 
 
 def write_json(path: Path, data: object) -> None:
+    """Save a data file: write a temporary file next to it, then put that in its place."""
     DATA_DIR.mkdir(exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -151,6 +162,8 @@ def write_json(path: Path, data: object) -> None:
 
 
 def save_progress(data: dict) -> None:
+    """Save progress and add 1 to its revision number ("rev", changed in place).
+    The merge uses rev to see that a browser copy is older than the file (progress.merge_is_safe)."""
     data["rev"] = int(data.get("rev") or 0) + 1
     write_json(PROGRESS_FILE, data)
 
@@ -165,6 +178,9 @@ def read_progress() -> dict:
 
 
 class ProgressUpdate(BaseModel):
+    """Body of POST /api/progress: one change. A keyed section needs key; value None removes that key.
+    A whole-value section ignores key; value None puts back the empty value."""
+
     section: str  # keyed: lessons exercises quizzes written checklists; whole value: last_lesson plan placement applications
     key: str | None = None
     value: object = None
@@ -172,11 +188,13 @@ class ProgressUpdate(BaseModel):
 
 @app.get("/api/progress")
 def get_progress() -> dict:
+    """All saved progress of the learner, for the page to show at start-up."""
     with _lock:
         return read_progress()
 
 
 def _count_activity(data: dict) -> None:
+    """Add 1 to today's count of saved results and reviews (changes data in place; the caller saves)."""
     today = date.today().isoformat()
     data["activity"][today] = data["activity"].get(today, 0) + 1
 
@@ -187,6 +205,9 @@ WHOLE_SECTIONS = {"last_lesson", "plan", "placement", "applications"}
 
 @app.post("/api/progress")
 def update_progress(update: ProgressUpdate) -> dict:
+    """Save one change to progress (a lesson done, a quiz answer, the plan...). Returns all progress.
+    400 for an unknown section, or for a plan, placement or applications value of the wrong type.
+    Only a new or changed keyed entry counts as activity; a removal does not."""
     if update.section not in KEYED_SECTIONS | WHOLE_SECTIONS:
         raise HTTPException(400, "Unknown section")
     if update.section in ("plan", "placement") and not isinstance(update.value, (dict, type(None))):
@@ -208,6 +229,8 @@ def update_progress(update: ProgressUpdate) -> dict:
 
 
 class ProgressMerge(BaseModel):
+    """Body of POST /api/progress/merge: the browser's own copy of the progress."""
+
     progress: dict
 
 
@@ -228,12 +251,16 @@ def merge_local_progress(body: ProgressMerge) -> dict:
 
 
 class SrsReview(BaseModel):
+    """Body of POST /api/srs: how well the learner did on one review item."""
+
     item_id: str
     quality: int  # 5 easy, 4 good, 3 hard, 0-2 failed
 
 
 @app.post("/api/srs")
 def srs_review(body: SrsReview) -> dict:
+    """Record one review and set the item's next due date (SM-2, progress.review). Returns all progress.
+    A first review of an item starts its schedule. Counts as activity for today."""
     with _lock:
         data = read_progress()
         data["srs"][body.item_id] = progress_mod.review(data["srs"].get(body.item_id), body.quality, date.today())
@@ -250,18 +277,23 @@ def live_srs(data: dict) -> dict:
 
 @app.get("/api/srs/due")
 def srs_due() -> dict:
+    """IDs of the items to review today or earlier, the longest overdue first. Items that no longer exist are left out."""
     with _lock:
         data = live_srs(read_progress())
     return {"items": progress_mod.due_items(data, date.today())}
 
 
 class TimeReport(BaseModel):
+    """Body of POST /api/time: seconds studied since the last report, and on which lesson (None = no lesson open)."""
+
     lesson_id: str | None = None
     seconds: int
 
 
 @app.post("/api/time")
 def report_time(body: TimeReport) -> dict:
+    """The page reports study time at intervals. Returns today's total in seconds.
+    One report adds at most 5 minutes (progress.add_time)."""
     with _lock:
         data = progress_mod.add_time(read_progress(), body.lesson_id, body.seconds, date.today())
         save_progress(data)
@@ -273,6 +305,7 @@ def report_time(body: TimeReport) -> dict:
 
 @app.get("/api/stats")
 def stats() -> dict:
+    """Numbers for the progress page (server/stats.py), computed from the current lessons and the saved progress."""
     CONTENT.reload()
     with _lock:
         data = read_progress()
@@ -288,6 +321,7 @@ def placement() -> dict:
     for track in CONTENT.tracks:
         if track.id.startswith("00-"):
             continue
+        # One candidate per lesson: the first question of its first quiz that has questions.
         pool = []
         for lesson in track.lessons:
             for block in CONTENT.lesson_data(lesson.id)["blocks"]:
@@ -295,6 +329,7 @@ def placement() -> dict:
                     q = block["questions"][0]
                     pool.append({"key": f"{block['id']}/0", "track_id": track.id, "track_title": track.title, **q})
                     break
+        # At most 2 per track: the first, and one from about the middle of the track.
         step = max(1, len(pool) // 2)
         questions.setdefault(track.skill, []).extend(pool[::step][:2])
     return {
@@ -308,6 +343,7 @@ def placement() -> dict:
 
 @app.get("/api/review")
 def review() -> dict:
+    """The review queue: what needs another look (stats.review_items)."""
     CONTENT.reload()
     with _lock:
         data = read_progress()
@@ -320,21 +356,28 @@ MAX_CHAT_MESSAGES = 200
 
 
 def read_chats() -> dict:
+    """All saved chats: {key: list of messages}."""
     return read_json(CHATS_FILE, {})
 
 
 class ChatSave(BaseModel):
+    """Body of PUT /api/chats/{key}: the full chat, each message a {"role", "content"} object."""
+
     messages: list[dict]
 
 
 @app.get("/api/chats/{key:path}")
 def get_chat(key: str) -> dict:
+    """The saved tutor chat for one key (the page chooses the key). An empty list if there is none."""
     with _lock:
         return {"messages": read_chats().get(key, [])}
 
 
 @app.put("/api/chats/{key:path}")
 def save_chat(key: str, body: ChatSave) -> dict:
+    """Replace the saved chat for one key. An empty list deletes the chat. Returns how many messages were saved.
+    Keeps only user and assistant messages, only their role and text, and only the last MAX_CHAT_MESSAGES.
+    400 if the key is longer than 200 characters."""
     if len(key) > 200:
         raise HTTPException(400, "Key too long")
     clean = [
@@ -354,17 +397,23 @@ def save_chat(key: str, body: ChatSave) -> dict:
 
 
 class GenerateRequest(BaseModel):
+    """Body of POST /api/generate. lesson_id None = a general exercise. level: difficulty compared with the lesson.
+    feedback: what the learner said about an earlier attempt, if any."""
+
     lesson_id: str | None = None
     level: str = "same"
     feedback: str | None = None
 
 
 def read_generated() -> dict:
+    """All saved AI-written exercises: {lesson ID: list of exercises}."""
     return read_json(GENERATED_FILE, {})
 
 
 @app.post("/api/generate")
 def generate(req: GenerateRequest) -> dict:
+    """Ask the AI for a new practice exercise. Returns {"exercise": {...}} or {"error": "..."}; nothing is saved here.
+    The AI gets the titles of the lesson's exercises and of the ones saved before, so it does not repeat them."""
     lesson_data = CONTENT.lesson(req.lesson_id) if req.lesson_id else None
     with _lock:
         avoid = [e["title"] for e in read_generated().get(req.lesson_id or "general", [])]
@@ -374,6 +423,8 @@ def generate(req: GenerateRequest) -> dict:
 
 
 class SaveGenerated(BaseModel):
+    """Body of POST /api/generated: an exercise from /api/generate that the browser has checked."""
+
     lesson_id: str
     exercise: dict
     verified: bool = False  # the browser ran the solution (passes) and the starter (fails) in Pyodide
@@ -381,6 +432,8 @@ class SaveGenerated(BaseModel):
 
 @app.post("/api/generated")
 def save_generated(body: SaveGenerated) -> dict:
+    """Keep a generated exercise with its lesson. Returns the saved exercise, with its new ID.
+    400 if the browser did not check it, or if a part is missing or wrong (generate.validate_exercise)."""
     # AI-written code is never run on this computer's Python: it runs only in the browser sandbox.
     # So the server needs the browser's confirmation that both checks passed.
     if not body.verified:
@@ -409,6 +462,7 @@ def save_generated(body: SaveGenerated) -> dict:
 
 @app.get("/api/generated")
 def list_generated(lesson_id: str | None = None) -> dict:
+    """The saved generated exercises of one lesson, or of all lessons when lesson_id is not given."""
     with _lock:
         data = read_generated()
     if lesson_id is not None:
@@ -418,6 +472,7 @@ def list_generated(lesson_id: str | None = None) -> dict:
 
 @app.delete("/api/generated")
 def delete_generated(id: str) -> dict:
+    """Delete one generated exercise (query parameter id). An unknown ID is not an error."""
     with _lock:
         data = read_generated()
         for lesson_id, items in data.items():
@@ -433,6 +488,7 @@ def delete_generated(id: str) -> dict:
 
 # ---------- mock interview history (data/mocks.json) ----------
 
+# Longer phrases come first, so "lean no hire" is not read as "no hire" or "hire".
 VERDICT_RE = re.compile(r"\b(strong hire|lean hire|lean no hire|lean no|no hire|hire)\b", re.I)
 VERDICT_YES_NO_RE = re.compile(r"\bverdict\s*[:\-]\s*\**\s*(yes|no)\b", re.I)
 
@@ -452,6 +508,8 @@ def verdict_of(messages: list[dict]) -> str | None:
 
 
 class MockSave(BaseModel):
+    """Body of PUT /api/mocks/{mock_id}: the interview so far. started is the start time; the list is sorted by it."""
+
     mode: str
     started: str
     messages: list[dict]
@@ -459,6 +517,9 @@ class MockSave(BaseModel):
 
 @app.put("/api/mocks/{mock_id}")
 def save_mock(mock_id: str, body: MockSave) -> dict:
+    """Save or replace one mock interview. Returns its ID and the verdict found in it (None if there is none yet).
+    Keeps only user and assistant messages, and only the last 200.
+    400 if the ID is not 1 to 64 letters, digits, "_" or "-"."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", mock_id):
         raise HTTPException(400, "Bad mock id")
     messages = [
@@ -479,6 +540,7 @@ def save_mock(mock_id: str, body: MockSave) -> dict:
 
 @app.get("/api/mocks")
 def list_mocks() -> dict:
+    """The mock interview history, newest first. Each item has "turns" (the number of messages), not the messages."""
     with _lock:
         mocks = read_json(MOCKS_FILE, {})
     items = [{k: v for k, v in m.items() if k != "messages"} | {"turns": len(m["messages"])} for m in mocks.values()]
@@ -487,6 +549,7 @@ def list_mocks() -> dict:
 
 @app.get("/api/mocks/{mock_id}")
 def get_mock(mock_id: str) -> dict:
+    """One saved mock interview with all its messages. 404 if there is no such interview."""
     with _lock:
         mock = read_json(MOCKS_FILE, {}).get(mock_id)
     if mock is None:
@@ -499,6 +562,8 @@ def get_mock(mock_id: str) -> dict:
 
 @app.get("/api/export")
 def export_all() -> dict:
+    """All the learner's data in one object, for the page to save as a backup file: progress, chats,
+    generated exercises and mock interviews. /api/import reads this format. Settings and .env are not in it."""
     with _lock:
         return {
             "app": "fde-trainer",
@@ -512,6 +577,8 @@ def export_all() -> dict:
 
 
 class ImportBody(BaseModel):
+    """Body of POST /api/import: the contents of a file made by /api/export."""
+
     data: dict
 
 
@@ -531,12 +598,15 @@ def import_all(body: ImportBody) -> dict:
                 chats[key] = messages
                 added["chats"] += 1
         write_json(CHATS_FILE, chats)
+        # The file can come from anywhere: take only exercises that pass the same static checks as a new one.
         generated = read_json(GENERATED_FILE, {})
         known = {e["id"] for items in generated.values() for e in items}
         for lesson_id, items in (data.get("generated") or {}).items():
             for e in items if isinstance(items, list) else []:
-                if isinstance(e, dict) and e.get("id") not in known and not validate_exercise(e):
+                # An id is needed (the page finds and deletes an exercise by it), and each id is taken once.
+                if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] not in known and not validate_exercise(e):
                     generated.setdefault(lesson_id, []).append(e)
+                    known.add(e["id"])
                     added["generated"] += 1
         write_json(GENERATED_FILE, generated)
         mocks = read_json(MOCKS_FILE, {})
@@ -571,6 +641,9 @@ def reset_progress() -> dict:
 
 
 class TutorRequest(BaseModel):
+    """Body of POST /api/tutor. mode: one of tutor.MODES. messages: the chat so far, the new question last.
+    lesson_id and context: the lesson that is open and what the page adds about it (for example the learner's code)."""
+
     mode: str = "tutor"
     messages: list[dict]
     lesson_id: str | None = None
@@ -581,6 +654,7 @@ class TutorRequest(BaseModel):
 
 @app.post("/api/tutor")
 def tutor(req: TutorRequest) -> StreamingResponse:
+    """Ask the tutor. The answer comes back as plain text, piece by piece, so the page can show it while it is written."""
     lesson_data = CONTENT.lesson(req.lesson_id) if req.lesson_id else None
     return StreamingResponse(
         stream_reply(req.mode, req.messages, lesson_data, req.context, req.targets, req.spoken),
@@ -593,6 +667,8 @@ def tutor(req: TutorRequest) -> StreamingResponse:
 
 @app.get("/api/voice")
 def voice_status() -> dict:
+    """Can the page show the microphone? Gives ready, problem (what to do if not ready), the model name,
+    and downloaded (False = the first use downloads the model)."""
     return voice.status()
 
 
@@ -602,7 +678,9 @@ async def voice_transcribe(request: Request) -> dict:
     problem = voice.status()["problem"]
     if problem:
         raise HTTPException(503, problem)
-    if int(request.headers.get("content-length") or 0) > voice.MAX_BYTES:
+    # Checked twice: the header lets us refuse before we read a large body, but a client can leave it out or lie.
+    length = request.headers.get("content-length") or "0"
+    if length.isdigit() and int(length) > voice.MAX_BYTES:  # a wrong header is caught by the size check below
         raise HTTPException(413, f"The recording is longer than {voice.MAX_SECONDS} seconds.")
     data = await request.body()
     if len(data) > voice.MAX_BYTES:
@@ -620,12 +698,15 @@ async def voice_transcribe(request: Request) -> dict:
 
 
 class StudyNote(BaseModel):
+    """Body of POST /api/clicky/study: the lesson that is open and what the page adds about it."""
+
     lesson_id: str | None = None
     context: str | None = None
 
 
 @app.get("/api/clicky")
 def clicky_status() -> dict:
+    """The state of Clicky for the page (clicky.status). "problem" is None if Clicky can be started."""
     return clicky.status()
 
 
@@ -638,11 +719,14 @@ def clicky_study(note: StudyNote) -> dict:
 
 @app.post("/api/clicky/start")
 def clicky_start(request: Request) -> dict:
+    """Start the Clicky program. "problem" is None, or a sentence that says why it did not start.
+    Clicky gets the port of this request, so it calls back to the server the page is using."""
     return {"problem": clicky.start(request.url.port or config.port())}
 
 
 @app.post("/api/clicky/stop")
 def clicky_stop() -> dict:
+    """Stop the Clicky that this run of the app started. Does nothing if this run started none."""
     clicky.stop()
     return {"problem": None}
 
@@ -661,6 +745,8 @@ async def clicky_bridge(path: str, request: Request) -> StreamingResponse:
 
 
 def clicky_autostart() -> None:
+    """At server start-up: start Clicky if CLICKY_AUTOSTART is on and Clicky can be started.
+    Runs in a background thread, so the server does not wait for it."""
     if config.clicky_autostart() and clicky.problem() is None:
         threading.Thread(target=clicky.start, args=(config.port(),), daemon=True).start()
 
@@ -675,5 +761,6 @@ app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
+    """The page itself. The app token is written into the HTML here, so only this page can call /api (see require_token)."""
     html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
     return html.replace("__API_TOKEN__", config.API_TOKEN)

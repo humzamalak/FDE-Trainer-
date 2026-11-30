@@ -9,12 +9,15 @@
 import { $, el, safeStorage } from "./dom.js";
 import { api, authFetch } from "./api.js";
 
+// RATE: samples per second of the WAV file. A recording stops by itself at MAX_RECORD_MS.
+// READ_ALOUD_KEY: localStorage key, "1" when replies are read aloud.
 const RATE = 16000;
 const MAX_RECORD_MS = 60000;
 const READ_ALOUD_KEY = "fde-trainer-read-aloud";
 
 // ---------- hearing ----------
 
+// The browser's speech engine, or null.
 const synth = () => window.speechSynthesis || null;
 
 // Only voices on this computer. Best match: English, then a "Natural" voice, then your own region.
@@ -28,6 +31,7 @@ export const voiceName = () => pickVoice()?.name || "";
 export const canSpeak = () => !!pickVoice();
 
 // A Markdown reply as plain words: no code blocks, pointing tags, tables or symbols.
+// \$ (money) is put aside first and put back last, so it is not taken for maths.
 export function speakable(md) {
   return (md || "")
     .replace(/\\\$/g, "\u0001")
@@ -42,10 +46,12 @@ export function speakable(md) {
     .replace(/\s+/g, " ").replace(/ ([.,!?;:])/g, "$1").trim();
 }
 
+// True when the 🔊 button is on.
 export function readAloud() {
   try { return safeStorage()?.getItem(READ_ALOUD_KEY) === "1"; } catch (e) { return false; }
 }
 
+// Stop reading now and drop the sentences that wait.
 export function stopSpeaking() {
   synth()?.cancel();
 }
@@ -69,6 +75,7 @@ export function speak(md) {
 
 // ---------- asking ----------
 
+// Samples (-1 to 1) as a WAV file: a 44-byte header, then 16-bit little-endian numbers, one channel.
 function wavFile(samples) {
   const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
   const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
@@ -85,6 +92,8 @@ async function toWav(blob) {
   const ctx = new AudioContext();
   let decoded;
   try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close(); }
+  // The decoded sound can have any rate and two channels. An offline context "plays" it into
+  // one channel at 16 kHz, which does the conversion.
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * RATE)), RATE);
   const source = offline.createBufferSource();
   source.buffer = decoded;
@@ -97,12 +106,15 @@ let recorder = null;      // set while recording
 let starting = false;     // true while the browser asks for the microphone
 let modelReady = true;    // false until the speech model has been downloaded once
 
+// The status line of voice input. `bad` shows it as an error.
 function setStatus(text, bad = false) {
   const box = $("#voiceStatus");
   box.textContent = text;
   box.classList.toggle("bad", bad);
 }
 
+// Ask for the microphone and record until the button is clicked again, Esc is pressed, or the
+// time limit. Then send the WAV to the server and call onQuestion with the words.
 async function startRecording(onQuestion) {
   if (starting) return; // a second click before the microphone opened
   starting = true;
@@ -113,11 +125,14 @@ async function startRecording(onQuestion) {
     setStatus("The browser did not give access to a microphone. Allow the microphone for this page, then try again.", true);
     return;
   } finally { starting = false; }
+  // Stop reading aloud, so the recording does not hold the tutor's own voice.
   stopSpeaking();
   const chunks = [];
   const rec = new MediaRecorder(stream);
   const limit = setTimeout(() => rec.state === "recording" && rec.stop(), MAX_RECORD_MS);
   rec.ondataavailable = (e) => chunks.push(e.data);
+  // When the recording stops: free the microphone and reset the button. Then, unless it was
+  // cancelled, convert the sound, send it, and pass on the words.
   rec.onstop = async () => {
     clearTimeout(limit);
     stream.getTracks().forEach((t) => t.stop());
@@ -148,6 +163,7 @@ async function startRecording(onQuestion) {
 
 // onQuestion(text): called with the words of a spoken question.
 export async function wireVoice(onQuestion) {
+  // The 🔊 button: shown only when the computer has a voice.
   const speakBtn = $("#tutorSpeak");
   const showSpeak = () => {
     speakBtn.hidden = !canSpeak();
@@ -163,6 +179,7 @@ export async function wireVoice(onQuestion) {
   synth()?.addEventListener?.("voiceschanged", showSpeak); // the list of voices arrives late in some browsers
   showSpeak();
 
+  // The 🎤 button: shown only when the browser can record and the server says voice input is ready.
   const mic = $("#tutorMic");
   mic.onclick = () => (recorder ? recorder.stop() : startRecording(onQuestion));
   document.addEventListener("keydown", (e) => {

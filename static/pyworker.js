@@ -2,6 +2,10 @@
 // A worker can be stopped if your code loops forever, so the page never freezes.
 importScripts("/static/vendor/pyodide/pyodide.js");  // bundled locally: no internet needed
 
+// Python that runs once inside Pyodide. It defines _run(code, tests, setup), which returns JSON:
+// { ok, error, tests: [{ src, ok, msg }], stdout }. Each top-level statement of the tests runs on
+// its own, and every assert is one check. The learner's code is compiled as "your_code.py" and
+// the tests as "tests.py", so a traceback shows only those lines, not the harness.
 const HARNESS = `
 import ast, inspect, io, json, sys, traceback
 
@@ -89,6 +93,7 @@ async def _run(code, tests, setup=""):
     return json.dumps(res)
 `;
 
+// Load Pyodide once and define the harness. stdin returns null, which Python reads as end of input.
 let pyodide = null;
 const ready = (async () => {
   pyodide = await loadPyodide({ indexURL: "/static/vendor/pyodide/" });
@@ -97,6 +102,7 @@ const ready = (async () => {
   postMessage({ type: "ready" });
 })().catch((err) => postMessage({ type: "load-error", message: String(err && err.message || err) }));
 
+// One run: { id, code, tests, setup } comes in, { type: "result", id, result } goes out.
 onmessage = async (event) => {
   await ready;
   const { id, code, tests, setup } = event.data;
@@ -110,6 +116,7 @@ onmessage = async (event) => {
       self.packagesLoaded = true;
       postMessage({ type: "packages-loaded", id });
     }
+    // The code goes in as Python variables, not inside Python source text, so it needs no escaping.
     pyodide.globals.set("_code", code);
     pyodide.globals.set("_tests", tests || "");
     pyodide.globals.set("_setup", setup || "");

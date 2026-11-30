@@ -4,15 +4,22 @@
 import { el } from "./dom.js";
 
 const LOAD_LIMIT_MS = 120000; // Python (Pyodide) can take a while to start on a slow machine
+// A result in the shape the workers send, for when the code did not run to the end.
 const failed = (error) => ({ ok: false, error, tests: [], stdout: "" });
 
+// One worker for one language. It starts on first use, runs one message at a time, and is stopped
+// and replaced when a run goes over its time limit.
 class WorkerRunner {
   constructor(script, name) {
     this.script = script; this.name = name; this.worker = null; this.ready = null;
+    // pending: run id -> function that takes the result.
+    // extenders: run id -> function that changes the time limit of that run.
     this.pending = new Map(); this.extenders = new Map(); this.nextId = 1; this.onStatus = null;
     this.queue = Promise.resolve(); // one run at a time: each run's time limit starts when it starts
   }
 
+  // Start the worker. this.ready resolves when the worker says "ready"; it rejects when loading
+  // fails or takes too long. After that the same handler passes each result to its run.
   start() {
     const worker = new Worker(this.script);
     this.worker = worker;
@@ -39,14 +46,17 @@ class WorkerRunner {
     worker.terminate(); this.worker = null; this.ready = null;
   }
 
+  // True as soon as a worker exists. It can still be loading.
   get loaded() { return !!this.worker; }
 
+  // Put a run in the queue and return its result. A failed run does not block the queue.
   send(message, timeoutMs = 8000) {
     const run = this.queue.then(() => this.runOne(message, timeoutMs));
     this.queue = run.catch(() => {});
     return run;
   }
 
+  // Wait for the worker, post the message, and resolve with the result or with a time-limit failure.
   async runOne(message, timeoutMs) {
     if (!this.worker) this.start();
     const worker = this.worker;
@@ -72,27 +82,33 @@ class WorkerRunner {
   }
 }
 
+// Creating a runner loads nothing: the worker starts with the first run of that language.
 const python = new WorkerRunner("/static/pyworker.js", "Python");
 const javascript = new WorkerRunner("/static/jsworker.js", "JavaScript");
 const sql = new WorkerRunner("/static/sqlworker.js", "SQL");
 
+// Replace the handler for Python's "loading packages" message (the default is set below).
 export function onPythonStatus(callback) { python.onStatus = callback; }
 
+// What the rest of the app calls. Every run resolves to { ok, error, tests, stdout }; SQL adds table.
 export const runner = {
   // opts.setup: code run quietly first (earlier examples in a lesson); opts.timeoutMs.
   python: (code, tests = "", opts = {}) => python.send({ code, tests, setup: opts.setup || "" }, opts.timeoutMs),
   js: (code, tests = "", opts = {}) => javascript.send({ code, tests }, opts.timeoutMs),
   sql: (query, schema = "", solution = "", opts = {}) => sql.send({ query, schema, solution }, opts.timeoutMs),
+  // kind is an exercise kind or a language name.
   loaded: (kind) => ({ exercise: python, python, js: javascript, sql }[kind] || python).loaded,
-  // Back-compatible name used by most callers.
+  // Older name for python(). Nothing in the app calls it now.
   run: (code, tests = "", opts = {}) => python.send({ code, tests, setup: opts.setup || "" }, opts.timeoutMs),
 };
 
+// The text to show while a run waits: the first Python or SQL run must load the engine first.
 export function loadingText(kind) {
   if (runner.loaded(kind)) return "Running…";
   return kind === "sql" ? "Loading SQLite…" : kind === "js" ? "Running…" : "Loading Python (first run takes a few seconds)…";
 }
 
+// A SQL result as a table, at most 50 rows.
 function resultTable(table) {
   if (!table || !table.columns.length) return el("div", { class: "muted" }, "(no rows)");
   const shown = table.rows.slice(0, 50);
@@ -105,6 +121,8 @@ function resultTable(table) {
 // While pandas loads, show it in every output that is waiting for a result.
 python.onStatus = (message) => document.querySelectorAll("[data-running]").forEach((o) => { o.textContent = message; });
 
+// Draw a result in an output box: the table, the printed text, the error, then one line per check.
+// hasTests adds the "n / m checks passed" line.
 export function showResult(outputEl, result, hasTests) {
   delete outputEl.dataset.running;
   outputEl.innerHTML = "";

@@ -32,10 +32,12 @@ _model_name = ""
 
 
 def installed() -> bool:
+    """True when the optional pywhispercpp package is installed. It is looked up, not imported."""
     return importlib.util.find_spec("pywhispercpp") is not None
 
 
 def model_file() -> Path:
+    """Where pywhispercpp keeps the file of the chosen speech model. Call it only when the package is installed."""
     from pywhispercpp.constants import MODELS_DIR
 
     return Path(MODELS_DIR) / f"ggml-{config.whisper_model()}.bin"
@@ -70,6 +72,7 @@ def read_wav(data: bytes) -> Any:
 
 
 def _load() -> Any:
+    """The speech model, loaded on first use and again when WHISPER_MODEL changes. The caller holds _lock."""
     global _model, _model_name
     name = config.whisper_model()
     if _model is None or _model_name != name:

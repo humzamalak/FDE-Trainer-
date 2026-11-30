@@ -18,6 +18,8 @@ import { renderPlayground } from "./pages/playground.js";
 import { renderReview } from "./pages/review.js";
 import { renderSettings } from "./pages/settings.js";
 
+// Show the page for the current #/ address. Runs at start and on every hash change.
+// An error in a page becomes a notice with a "Try again" button.
 async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   $("#main").scrollTop = 0;
@@ -42,6 +44,8 @@ async function route() {
   }
 }
 
+// The server did not answer at start-up: say what to check. Returns the seconds to wait before
+// the next try (2, 4, 6 ... at most 10).
 function showStartupError(err, attempt) {
   const wait = Math.min(10, 2 + attempt * 2);
   $("#main").innerHTML = "";
@@ -57,6 +61,8 @@ function showStartupError(err, attempt) {
   return wait;
 }
 
+// Start-up: load the curriculum and the progress, merge the browser's copy of the progress, wire
+// the page once, then show the first page. It tries again by itself until the server answers.
 async function init(attempt = 0) {
   if (init.ok) return;  // a retry timer can fire after a manual "Try now" succeeded
   try {
@@ -66,6 +72,7 @@ async function init(attempt = 0) {
     state.tutorHelp = cur.tutor_help || "";
     state.ai = cur.ai || null;
     state.progress = progress;
+    // The server merges the browser copy into its file, so progress survives a lost data file.
     const local = readLocalProgress();
     if (local) {
       try { state.progress = await api("/api/progress/merge", { method: "POST", body: JSON.stringify({ progress: local }) }); }
@@ -78,6 +85,7 @@ async function init(attempt = 0) {
     setTimeout(() => init(attempt + 1), wait * 1000);
     return;
   }
+  // Wire the page only once, even when start-up needed several tries.
   if (!init.started) {
     init.started = true;
     wireTutor();

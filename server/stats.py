@@ -24,6 +24,9 @@ def streak(activity: dict[str, int], today: date) -> int:
 
 
 def compute_stats(progress: dict, content: Content, today: date) -> dict:
+    """The numbers for the dashboard: lessons and exercises done per track and in total, quiz and written
+    counts, the streak, items due for review (exercises and concepts apart), the skill map, plan status
+    and study time."""
     tracks = []
     totals = {"lessons_done": 0, "lessons": 0, "exercises_passed": 0, "exercises": 0}
     exercises_state = progress.get("exercises", {})

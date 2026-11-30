@@ -24,10 +24,12 @@ PROFILE_LIMIT = 4000
 
 
 def _one_of(*allowed: str) -> Callable[[str], str | None]:
+    """A check for EDITABLE that accepts only the listed values."""
     return lambda value: None if value in allowed else f"must be one of: {', '.join(allowed)}"
 
 
 def _budget(value: str) -> str | None:
+    """The check for the monthly budget: a number from 0 to 10000. None when the value is good."""
     try:
         return None if 0 <= float(value) <= 10000 else "must be between 0 and 10000 (0 = no limit)"
     except ValueError:
@@ -72,7 +74,7 @@ def save(changes: dict) -> dict[str, str]:
         if check is None:
             problems[str(name)] = "cannot be changed here"
         elif not text or "\n" in text or "\r" in text:
-            problems[name] = "is empty"
+            problems[name] = "is empty" if not text else "must be one line"
         elif wrong := check(text):
             problems[name] = wrong
         else:
@@ -85,7 +87,7 @@ def save(changes: dict) -> dict[str, str]:
 
 
 def local_models() -> list[dict] | None:
-    """The models Ollama has on this computer: [{"name", "gb", "vision"}]. None when Ollama does not answer."""
+    """The models Ollama has on this computer: [{"name", "gb"}]. None when Ollama does not answer."""
     try:
         with urllib.request.urlopen(config.local_url().rstrip("/") + "/api/tags", timeout=2) as response:
             models = json.loads(response.read()).get("models") or []
@@ -95,10 +97,12 @@ def local_models() -> list[dict] | None:
 
 
 def read_profile() -> str:
+    """The learner profile file as text ("" when there is no file)."""
     return config.PROFILE_FILE.read_text(encoding="utf-8") if config.PROFILE_FILE.exists() else ""
 
 
 def save_profile(text: str) -> None:
+    """Write the learner profile file, cut to PROFILE_LIMIT characters (the tutor's prompt includes it)."""
     config.PROFILE_FILE.write_text(text.strip()[:PROFILE_LIMIT] + "\n", encoding="utf-8")
 
 

@@ -1,5 +1,6 @@
 // Small DOM helpers used everywhere.
 
+// The first element that matches a CSS selector.
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 // Call at the start of an async page render; after each await, `if (stale()) return;`.
@@ -10,6 +11,9 @@ export function routeGuard() {
 }
 
 // el("div", { class: "card", onclick: fn }, child1, "text", [child2, child3])
+// "class" sets the class, on<event> adds a listener, the rest are attributes. An attribute with
+// false, null or undefined is left out (disabled: false). Children that are "", null or false are
+// skipped, so `condition ? node : ""` works.
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -40,14 +44,18 @@ export function perFrame(fn) {
   return call;
 }
 
+// plural(2, "day") -> "2 days"
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// Seconds as "45 min" or "1 h 5 min".
 export function formatDuration(seconds) {
   const m = Math.round((seconds || 0) / 60);
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+// localStorage, or null when the browser blocks it (reading the property itself can throw).
+// Its methods can still throw (storage full), so callers use try/catch.
 export function safeStorage() {
   try { return window.localStorage; } catch (e) { return null; }
 }

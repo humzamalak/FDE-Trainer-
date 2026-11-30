@@ -1,3 +1,5 @@
+// Playground: one editor for Python, JavaScript or SQL. Nothing is graded. The code of each
+// language is kept in this browser.
 import { $, el, safeStorage } from "../dom.js";
 import { makeEditor } from "../editor.js";
 import { loadingText, runner, showResult } from "../runner.js";
@@ -5,6 +7,7 @@ import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 import { askTutor, setChatKey } from "../tutor.js";
 
+// The first code you see for each language.
 const START = {
   python: `# Playground: write any Python here and press Run (or Ctrl+Enter).
 nums = [5, 3, 8, 1]
@@ -38,6 +41,7 @@ export function renderPlayground() {
     el("p", { class: "muted" }, "Try ideas safely. Nothing here is graded. Your code is kept in this browser."),
     el("div", { class: "toolbar" }, el("label", { class: "muted small" }, "Language: "), picker), host);
   main.append(inner);
+  // The code of each language has its own storage key. It is saved on Run and when you change language.
   const key = () => `playground:${lang}`;
   const load = () => storage?.getItem(key()) || START[lang];
   const run = async () => {
@@ -49,6 +53,7 @@ export function renderPlayground() {
   };
   let editor = makeEditor(host, load(), { kind: lang, onRun: run });
   editor.setSize(null, 360);
+  // Another language gets a new editor: the mode and the saved code are different.
   picker.onchange = () => {
     try { storage?.setItem(key(), editor.getValue()); storage?.setItem("playground-lang", picker.value); } catch (e) { /* ignore */ }
     lang = picker.value;

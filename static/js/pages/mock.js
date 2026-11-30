@@ -8,6 +8,8 @@ import { runner, showResult } from "../runner.js";
 import { state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
 
+// The interview types. mode: the tutor mode on the server. start: the candidate's first line, which
+// the page sends for you when you press Start. editor: the round has a code editor.
 export const MOCKS = [
   { mode: "coding-interviewer", title: "Live coding", minutes: 35, editor: true,
     desc: "A 35-minute Python round. Talk through your approach in the chat, write code on the right, share it, then ask for feedback.",
@@ -37,11 +39,14 @@ export const MOCKS = [
 
 // A typical FDE onsite loop. A loop day runs these back to back, like the real thing.
 export const LOOP = ["coding-interviewer", "decomposition", "customer-case", "deep-dive", "behavioural"];
+// Verdict -> points. 3 or more is a pass.
 const VERDICT_SCORE = { "strong hire": 4, hire: 4, "lean hire": 3, "lean no": 2, "lean no hire": 2, "no hire": 1 };
 const passed = (verdict) => (VERDICT_SCORE[verdict] || 0) >= 3;
+// localStorage key: when the current loop day started.
 const LOOP_KEY = "fde-loop-day";
 const titleOf = (mode) => MOCKS.find((m) => m.mode === mode)?.title || mode;
 
+// The list of mock types, the readiness card, and your past mocks.
 export async function renderMockMenu() {
   state.lesson = null; renderSidebar();
   const main = $("#main");
@@ -66,6 +71,7 @@ export async function renderMockMenu() {
       el("td", {}, el("a", { href: `#/mock-view/${m.id}` }, "Open")))))));
 }
 
+// The saved transcript of one mock (read only).
 export async function renderMockView(id) {
   state.lesson = null; renderSidebar();
   const stale = routeGuard();
@@ -86,11 +92,14 @@ export async function renderMockView(id) {
     el("p", {}, "Verdict: ", el("strong", {}, mock.verdict || "none")), log));
 }
 
+// Run one mock: a chat with the interviewer, a countdown, and for coding rounds an editor.
+// The transcript is saved after every reply.
 export function renderMock(mode) {
   const m = MOCKS.find((x) => x.mode === mode);
   if (!m) return renderMockMenu();
   state.lesson = null; state.chatKey = `mock:${mode}`; renderSidebar();
   $("#tutor").classList.add("hidden");
+  // The id is the start time plus the mode, so every attempt is saved as a new mock.
   const started = new Date().toISOString().slice(0, 19);
   const mockId = `${started.replace(/[^0-9]/g, "")}-${mode}`;
   const messages = [];
@@ -113,6 +122,7 @@ export function renderMock(mode) {
     });
     log.scrollTop = log.scrollHeight;
   };
+  // Send one message and stream the reply. withCode adds the code in the editor as context.
   const send = async (text, withCode = false) => {
     messages.push({ role: "user", content: text });
     const reply = { role: "assistant", content: "" };
@@ -126,6 +136,7 @@ export function renderMock(mode) {
     paint.flush();
     save();
   };
+  // The countdown only informs: nothing is stopped at zero. It ends when you leave the page.
   const startTimer = () => {
     let left = m.minutes * 60;
     clearInterval(interval);
@@ -146,6 +157,7 @@ export function renderMock(mode) {
     el("button", { class: "btn", disabled: !state.tutorReady, onclick: () => send("FEEDBACK: please stop the interview now and give me full, honest feedback, ending with a verdict: hire, lean hire, lean no or no hire.", true) }, "Get feedback"));
 
   const chatCol = el("div", { class: "col" }, log, form);
+  // A coding round: the chat on the left, the editor on the right. Other rounds: the chat only.
   if (m.editor) {
     const host = el("div", { style: "flex:1;min-height:0" });
     const out = el("div", { class: "output" });
@@ -174,6 +186,7 @@ export function readiness(items) {
   return { rows, score };
 }
 
+// The readiness score as a card for the menu page.
 function readinessCard(items) {
   const { rows, score } = readiness(items);
   const label = score >= 80 ? "Ready: start applying, and keep one mock per week." : score >= 50 ? "Close: fix the weakest round first." : "Not ready yet: do more mocks of each type.";
@@ -184,6 +197,8 @@ function readinessCard(items) {
     el("ul", { class: "small" }, rows.map((r) => el("li", {}, `${r.title}: ${r.passes} / 3 passed`, r.done < 3 ? el("span", { class: "muted" }, ` (${r.done} done)`) : ""))));
 }
 
+// A loop day: the LOOP rounds in order. The browser keeps only the start time. The result of a
+// round is the newest saved mock of that type since the start.
 export async function renderLoopDay() {
   state.lesson = null; renderSidebar();
   const storage = safeStorage();
@@ -199,6 +214,7 @@ export async function renderLoopDay() {
     el("p", {}, "Real FDE onsites are 4–6 interviews in one day. Tiredness changes how you perform, so practise the whole day at least twice before a real loop. Do the rounds in order with a 10-minute break between them. Ask for feedback at the end of each round so it gets a verdict."));
   main.append(inner);
   const start = () => { try { storage?.setItem(LOOP_KEY, JSON.stringify({ started: new Date().toISOString().slice(0, 19) })); } catch (e) { /* ignore */ } renderLoopDay(); };
+  // Not started: show the rounds and a Start button.
   if (!loop) {
     inner.append(el("ol", {}, LOOP.map((mode) => el("li", {}, `${titleOf(mode)} (${MOCKS.find((m) => m.mode === mode).minutes} min)`))),
       el("button", { class: "btn primary", disabled: !state.tutorReady, onclick: start }, "Start a loop day"));
@@ -208,6 +224,7 @@ export async function renderLoopDay() {
     const mock = items.filter((m) => m.mode === mode && m.started >= loop.started).sort((a, b) => b.started.localeCompare(a.started))[0];
     return { mode, mock };
   });
+  // Each verdict gives up to 4 points. The result shows when every round has a verdict.
   const scored = rounds.filter((r) => r.mock?.verdict);
   const total = rounds.reduce((a, r) => a + (VERDICT_SCORE[r.mock?.verdict] || 0), 0);
   const pct = Math.round((100 * total) / (4 * rounds.length));

@@ -1,7 +1,11 @@
 // Runs JavaScript exercises in a Web Worker (no access to the page), with simple test helpers.
+// A value as text, for messages and console.log: JSON where possible.
 const fmt = (v) => { try { return typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v) ?? String(v); } catch (e) { return String(v); } };
+// Two values are equal when their text is the same. So the key order of objects matters.
 const deepEqual = (a, b) => fmt(a) === fmt(b);
 
+// One run: { id, code, tests } comes in, { type: "result", id, result } goes out.
+// Each line of the tests is one check. Empty lines and comment lines are left out.
 onmessage = async (event) => {
   const { id, code, tests } = event.data;
   const logs = [];
@@ -9,10 +13,12 @@ onmessage = async (event) => {
   const res = { ok: false, error: null, tests: [], stdout: "" };
   const lines = (tests || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
   // assert(condition, message) and assertEqual(actual, expected) are available in tests.
+  // The checks are made inside the same function as the code, so they can use its names.
   const body = `
     ${code}
     ;return [${lines.map((l) => `async () => { ${l} }`).join(",\n")}];`;
   try {
+    // A local console collects the output for the page.
     const console = { log, info: log, warn: log, error: log };
     const assert = (cond, msg) => { if (!cond) throw new Error(msg || "assertion failed"); };
     const assertEqual = (actual, expected) => {
@@ -40,4 +46,5 @@ onmessage = async (event) => {
   res.stdout = logs.join("\n").slice(0, 20000);
   postMessage({ type: "result", id, result: res });
 };
+// Nothing to load, so the worker is ready at once.
 postMessage({ type: "ready" });

@@ -11,6 +11,7 @@ import { exerciseWidget } from "./widgets.js";
 
 // Examples that need packages the browser does not have stay read-only.
 const NEEDS_MACHINE = /^\s*(?:import|from)\s+(anthropic|openai|requests|httpx|fastapi|pydantic|uvicorn|pytest|mcp|numpy|pandas)\b/m;
+// Fence class -> language. Only these fences become runnable.
 const LANGS = { "language-python": "python", "language-javascript": "js", "language-js": "js", "language-sql": "sql" };
 
 // Every Python, JavaScript and SQL example becomes an editor with a Run button.
@@ -30,6 +31,7 @@ export function makeExamplesRunnable(article) {
         `Read-only example: it uses "${needs[1]}", which runs on your own machine, not in the browser.`));
       return;
     }
+    // What runs before this example: every earlier runnable example of the same language.
     const setup = earlier[lang].join(lang === "sql" ? ";\n" : "\n\n");
     earlier[lang].push(original);
     const host = el("div");
@@ -40,6 +42,8 @@ export function makeExamplesRunnable(article) {
         el("span", { class: "muted small" }, "Edit the code and run it. Earlier examples on this page run first.")),
       host);
     pre.replaceWith(card);
+    // Python and SQL take the earlier examples as a separate setup step. JavaScript has no such
+    // step, so they go in front of the code.
     const run = async () => {
       output.classList.add("show");
       output.textContent = loadingText(lang); output.dataset.running = "1";
@@ -59,6 +63,7 @@ export function makeExamplesRunnable(article) {
   });
 }
 
+// An AI-written exercise: a normal exercise card with a Delete button.
 export function generatedWidget(ex) {
   return exerciseWidget(ex, {
     onDelete: async (card) => {
@@ -79,14 +84,17 @@ async function generateFor(lesson, level, status, list, buttons) {
       if (res.error) { status.textContent = res.error; return; }
       const ex = res.exercise;
       status.textContent = "Checking the exercise in Python…";
+      // Check 1: the solution must pass the tests. If not, the next attempt gets the first failure.
       const good = await runner.python(ex.solution, ex.tests);
       if (!good.ok) {
         const firstFail = good.error || (good.tests.find((t) => !t.ok) || {}).src || "unknown";
         feedback = `the solution does not pass the tests (${String(firstFail).slice(0, 300)})`;
         continue;
       }
+      // Check 2: the starter code must fail the tests, or there is nothing to solve.
       const bad = await runner.python(ex.starter, ex.tests);
       if (bad.ok) { feedback = "the starter code already passes the tests; the starter must fail"; continue; }
+      // Only a checked exercise is saved.
       const saved = await api("/api/generated", { method: "POST", body: JSON.stringify({ lesson_id: lesson.id, exercise: ex, verified: true }) });
       const widget = generatedWidget(saved);
       list.prepend(widget);
@@ -102,14 +110,19 @@ async function generateFor(lesson, level, status, list, buttons) {
   }
 }
 
+// The panel at the end of a lesson. Card 1: more practice that fits the lesson. Card 2: a quiz or
+// flashcards in the tutor. Card 3: explain the lesson in your own words and get a grade.
 export function practicePanel(lesson) {
   const panel = el("section", { class: "practice" }, el("h2", {}, "Practise this lesson"));
   const needKey = !state.tutorReady
     ? el("div", { class: "notice" }, `The AI practice tools are off. ${state.tutorHelp} The examples and exercises above work without it.`)
     : "";
+  // A button that sends a ready-made prompt to the tutor.
   const ai = (label, prompt, primary = false) =>
     el("button", { class: primary ? "btn primary" : "btn", disabled: !state.tutorReady, onclick: () => askTutor(prompt) }, label);
 
+  // Card 1 depends on the lesson. Python: generated exercises, checked in the browser. SQL or
+  // JavaScript: a new problem in the chat. No code: a scenario in the chat.
   const isPythonLesson = lesson.blocks.some((b) => b.kind === "exercise") || /```python/.test(lesson.raw);
   const isOtherCode = lesson.blocks.some((b) => b.kind === "sql" || b.kind === "js");
   if (isPythonLesson) {
@@ -123,6 +136,7 @@ export function practicePanel(lesson) {
       el("strong", {}, "1. Unlimited exercises"),
       el("p", { class: "muted small" }, "The tutor writes a new exercise for this lesson. The app runs the solution against the tests first, so every exercise you get works. Your exercises are saved here and appear in Drill."),
       needKey, el("div", { class: "toolbar" }, ...genButtons), genStatus, genList));
+    // Show the exercises made earlier for this lesson, the last of the server's list first.
     api(`/api/generated?lesson_id=${encodeURIComponent(lesson.id)}`).then(({ items }) => {
       items.slice().reverse().forEach((ex) => genList.append(generatedWidget(ex)));
       refreshEditors(genList);
@@ -174,6 +188,7 @@ export function practicePanel(lesson) {
         messages: [{ role: "user", content: `Grade my explanation of this lesson. Start with a line "Score: N/10" for accuracy, completeness of the key points, and clarity. List what I got wrong or missed. Then give a model explanation in 4 sentences.\n\nMy explanation:\n${answer.value}` }],
       }, draw);
       draw.flush();
+      // An error message is not a grade: it is not saved over an earlier grade.
       if (replyFailed(text)) {
         if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {

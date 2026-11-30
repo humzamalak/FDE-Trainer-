@@ -33,6 +33,7 @@ ROOM_FOR_CONTEXT_GB = 5.0  # free memory above the model that allows the larger 
 
 
 def _run(command: list[str]) -> str:
+    """What a command prints, or "" when it cannot start or takes longer than 15 seconds."""
     try:
         return subprocess.run(command, capture_output=True, text=True, timeout=15, check=False).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -90,6 +91,7 @@ def plan(machine: dict) -> dict:
 
 
 def set_env(key: str, value: str, path: Path | None = None) -> None:
+    """Set one name in the .env file (the project's, unless `path` is given). Every other line stays."""
     path = path or ROOT / ".env"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     lines = [line for line in lines if not line.startswith(f"{key}=")] + [f"{key}={value}"]
@@ -97,6 +99,8 @@ def set_env(key: str, value: str, path: Path | None = None) -> None:
 
 
 def main() -> None:
+    """Print what this computer can run and the commands to use. With --run: download the candidates,
+    save the context window to .env, and run the benchmark, which saves the best model."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--run", action="store_true", help="download the candidates, benchmark them and save the best to .env")
     args = parser.parse_args()

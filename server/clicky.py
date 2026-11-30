@@ -57,11 +57,13 @@ _start_lock = threading.Lock()
 
 
 def note_study(lesson_id: str | None, context: str | None) -> None:
+    """Remember what the page reports: the open lesson and the learner's work (at most 6000 characters)."""
     with _lock:
         _study.update(lesson_id=lesson_id or None, context=(context or "")[:6000], at=time.time())
 
 
 def study() -> dict:
+    """A copy of the page's last report: {"lesson_id", "context", "at"} ("at" is the time it came in)."""
     with _lock:
         return dict(_study)
 
@@ -97,6 +99,7 @@ def enrich(body: dict, lesson_lookup: Callable[[str], dict | None]) -> bool:
     said = [m for m in messages[1:] if isinstance(m, dict)]
     images = sum(len(m.get("images") or []) for m in said)
     used = len(text) + sum(len(str(m.get("content") or "")) for m in said)
+    # Characters still free in the model's window, after the reply, the screenshots, Clicky's own text and the rules.
     room = (window_tokens - reply_tokens - images * IMAGE_TOKENS - 200) * focus.CHARS_PER_TOKEN - used - len(RULES) - 400
 
     parts = [RULES, tutor.learner_profile()[:1200]]
@@ -137,6 +140,7 @@ def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Itera
         return 502, "application/json", iter([message.encode()])
 
     def pieces() -> Iterator[bytes]:
+        """The reply line by line, so a streamed answer reaches Clicky while Ollama writes it. Closes the connection."""
         with response:
             while True:
                 piece = response.readline()  # Ollama streams one JSON object per line
@@ -175,6 +179,7 @@ def folder() -> Path | None:
 
 
 def _python(path: Path) -> Path | None:
+    """The Python of Clicky's own .venv, or None when there is no .venv."""
     for name in ("pythonw.exe", "python.exe"):  # pythonw: no console window
         if (path / ".venv" / "Scripts" / name).is_file():
             return path / ".venv" / "Scripts" / name
@@ -196,6 +201,7 @@ def problem() -> str | None:
 
 
 def running() -> bool:
+    """True while the Clicky that this run of the app started is alive."""
     return _process is not None and _process.poll() is None
 
 
@@ -232,6 +238,7 @@ def child_env(port: int) -> dict[str, str]:
 
 
 def _pid_file() -> Path:
+    """The file with the process number of the Clicky the app started. The next run reads it (_stop_earlier)."""
     return config.DATA_DIR / "clicky.pid"
 
 
@@ -284,6 +291,7 @@ def start(port: int) -> str | None:
 
 
 def stop() -> None:
+    """Stop the Clicky that this run of the app started, and remove its pid file."""
     global _process
     with _start_lock:
         if _process is None:
@@ -300,6 +308,7 @@ atexit.register(stop)  # Clicky started by the app closes with the app
 
 
 def status() -> dict:
+    """For the Settings page: can Clicky start, is it running, and did it ask through the app a short time ago."""
     with _lock:
         seen = dict(_seen)
     now = time.time()
