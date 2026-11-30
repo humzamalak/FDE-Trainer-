@@ -25,13 +25,15 @@ from server import clicky, config, llm, scenarios, settings, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
-from server.stats import SKILL_NAMES, compute_stats, mock_gaps, review_items
+from server.search import LessonSearch
+from server.stats import SKILL_NAMES, compute_stats, mock_gaps, review_items, weak_topics
 from server.tutor import MODES, stream_reply
 
 mimetypes.add_type("application/wasm", ".wasm")  # Pyodide loads faster with the right type
 
 ROOT = config.ROOT
 CONTENT = Content(config.CONTENT_DIR)
+SEARCH = LessonSearch(CONTENT)
 DATA_DIR = config.DATA_DIR
 PROGRESS_FILE = DATA_DIR / "progress.json"
 CHATS_FILE = DATA_DIR / "chats.json"
@@ -117,6 +119,12 @@ def curriculum() -> dict:
         "ai": ai,
         "modes": list(MODES),
     }
+
+
+@app.get("/api/search")
+def search(q: str = "") -> dict:
+    """Lessons that match the words in q, best first (the Ctrl+K search box)."""
+    return {"results": SEARCH.search(q[:200])}
 
 
 @app.get("/api/lesson/{lesson_id:path}")
@@ -316,6 +324,7 @@ def today_session() -> dict:
         "concepts": concepts,
         "weekly": weekly,
         "gaps": mock_gaps(mocks, data),
+        "weak": weak_topics(data, CONTENT),
         "seconds_today": ((data.get("time") or {}).get("days") or {}).get(today.isoformat(), 0),
     }
 

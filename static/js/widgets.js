@@ -1,7 +1,7 @@
 // Interactive blocks inside lessons: exercises (Python, SQL, JavaScript), quizzes, written tasks,
 // checklists (project milestones) and flashcards.
 
-import { el, perFrame } from "./dom.js";
+import { el, perFrame, safeStorage } from "./dom.js";
 import { replyFailed, reviewItem, saveProgress, streamTutor } from "./api.js";
 import { makeEditor } from "./editor.js";
 import { inlineMd, renderMarkdown } from "./markdown.js";
@@ -10,6 +10,13 @@ import { state } from "./state.js";
 import { askTutor } from "./tutor.js";
 
 const LANG = { exercise: "python", sql: "sql", js: "javascript" };
+
+// Drafts: code you typed but did not Check yet stays in this browser, so leaving the page loses nothing.
+const DRAFT = "draft:";
+const readDraft = (id) => { try { return safeStorage()?.getItem(DRAFT + id) ?? null; } catch (e) { return null; } };
+const writeDraft = (id, code) => {
+  try { if (code == null) safeStorage()?.removeItem(DRAFT + id); else safeStorage()?.setItem(DRAFT + id, code); } catch (e) { /* storage full or blocked */ }
+};
 const TAG = { exercise: "Exercise", sql: "SQL exercise", js: "JavaScript exercise" };
 
 async function check(block, code, withTests) {
@@ -70,12 +77,25 @@ export function exerciseWidget(block, opts = {}) {
     const next = { passed, code, ...(passed && assisted ? { assisted: true } : {}) };
     if (result.ok) status.textContent = passLabel(next);
     await saveProgress("exercises", block.id, next);
+    if (!opts.fresh) writeDraft(block.id, null); // the saved code is now the latest
     // First pass outside a drill: schedule it for spaced repetition (due tomorrow).
     // Solution open = not solved (1); a hint or tutor help = hard (3); no help = good (4).
     if (result.ok && !opts.fresh && !state.progress.srs?.[block.id]) await reviewItem(block.id, sawSolution ? 1 : usedHint ? 3 : 4);
     if (opts.onCheck) opts.onCheck(result);
   };
-  const editor = makeEditor(editorHost, (!opts.fresh && saved?.code) || block.starter || "", { kind, onRun: () => run(false) });
+  const draft = opts.fresh ? null : readDraft(block.id);
+  const editor = makeEditor(editorHost, draft ?? ((!opts.fresh && saved?.code) || block.starter || ""), { kind, onRun: () => run(false) });
+  if (!opts.fresh) {
+    let draftTimer = 0;
+    editor.on("change", () => {
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        const code = editor.getValue();
+        const same = code === (state.progress.exercises[block.id]?.code ?? block.starter ?? "");
+        writeDraft(block.id, same ? null : code);
+      }, 400);
+    });
+  }
 
   const context = () => `${TAG[kind]}: ${block.title}\n${block.prompt}\n\n${kind === "sql" ? `Schema:\n${block.schema}` : `Tests:\n${block.tests}`}\n\nMy code:\n${editor.getValue()}\n\nLast result:\n${lastResult ? JSON.stringify(lastResult, null, 1).slice(0, 4000) : "not run yet"}`;
   const hintBox = el("div", { class: "explain", style: "display:none" });
@@ -140,7 +160,12 @@ export function writtenWidget(block) {
   const prompt = el("div");
   renderMarkdown(block.prompt, prompt);
   const answer = el("textarea", { class: "answer", "aria-label": block.title, placeholder: "Write your answer here. The tutor grades it against a rubric." });
-  answer.value = saved?.answer || "";
+  answer.value = readDraft(block.id) ?? saved?.answer ?? "";
+  let draftTimer = 0;
+  answer.addEventListener("input", () => {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => writeDraft(block.id, answer.value === (state.progress.written[block.id]?.answer ?? "") ? null : answer.value), 400);
+  });
   const feedback = el("div", { class: "feedback", "aria-live": "polite" });
   if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(saved.feedback, feedback); }
   // The model answer opens only after you wrote your own answer: reading it first teaches little.
@@ -157,6 +182,7 @@ export function writtenWidget(block) {
     ...[3, 5, 7, 9].map((n) => el("button", { class: "btn small", onclick: async () => {
       const text = `Score: ${n}/10 (your own grade, against the model answer)`;
       await saveProgress("written", block.id, { answer: answer.value, feedback: text });
+      writeDraft(block.id, null);
       feedback.classList.add("show"); feedback.textContent = text;
     } }, `${n}/10`)));
   const compare = block.model ? el("button", { class: "btn", onclick: () => {
@@ -183,6 +209,7 @@ export function writtenWidget(block) {
         if (saved?.feedback) feedback.append(el("p", { class: "muted small" }, "Not saved: your earlier grade is kept."));
       } else {
         saveProgress("written", block.id, { answer: answer.value, feedback: text });
+        writeDraft(block.id, null);
         showModel();
       }
     } finally {

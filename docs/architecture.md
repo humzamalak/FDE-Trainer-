@@ -16,7 +16,8 @@ fde-trainer/
 │   ├── config.py     All settings (paths, model, budget, prices, per-start API token)
 │   ├── content.py    Reads lesson Markdown; stable block IDs; cache by file modification time
 │   ├── progress.py   Progress document: migration, merge with the browser copy, study time, SM-2
-│   ├── stats.py      Totals per track, streak, due count, review queue, skill map, mock gaps
+│   ├── stats.py      Totals per track, streak, due count, review queue, skill map, mock gaps, weak spots
+│   ├── search.py     Lesson search (Ctrl+K): BM25 over every lesson's title and text, built in memory
 │   ├── scenarios.py  Scenario bank for mock interviews: pick, prompt, fixed feedback format, gaps
 │   ├── llm.py        The only place that calls a model: Claude API, local model (Ollama) or Claude Code, per feature
 │   ├── tutor.py      Tutor prompts (with prompt caching), history cap
@@ -37,6 +38,7 @@ fde-trainer/
 │   │   ├── voice.js       Microphone -> 16 kHz WAV -> /api/voice/transcribe; reads replies aloud with a local voice
 │   │   ├── clicky.js      Tells the server what you are studying (for Clicky); the Settings card
 │   │   ├── setup.js       Settings controls (AI, options, profile) and the Get started guide on the dashboard
+│   │   ├── nav.js         Current page, tab title, leave guard for a running mock, shortcuts, Ctrl+K search, theme
 │   │   ├── pointer.js     The pointing buddy: lists the parts of the page, turns [POINT:...] tags into a cursor
 │   │   └── pages/         dashboard, lesson, drill, review, playground, mock, settings
 │   ├── pyworker.js   Python in a Web Worker (Pyodide); top-level await allowed

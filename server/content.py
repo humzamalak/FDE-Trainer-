@@ -266,10 +266,14 @@ class Content:
                 "skill": t.skill,
                 "weeks": list(t.weeks) if t.weeks else None,
                 "weekly": t.weekly,
-                "lessons": [lesson.summary() for lesson in t.lessons],
+                "lessons": [{**lesson.summary(), "exercises": self.exercise_ids(lesson.id)} for lesson in t.lessons],
             }
             for t in self.tracks
         ]
+
+    def exercise_ids(self, lesson_id: str) -> list[str]:
+        """The IDs of a lesson's coding exercises (the sidebar shows how many you passed)."""
+        return [b["id"] for b in self.lesson_data(lesson_id)["blocks"] if b["kind"] in ("exercise", "sql", "js")]
 
     def lesson(self, lesson_id: str) -> dict | None:
         lesson = self.lessons.get(lesson_id)  # only ids from the index: no path traversal

@@ -1,6 +1,7 @@
 // Mock interviews. Every mock is saved (data/mocks.json) with its verdict, so you can see progress.
 
 import { $, el, perFrame, safeStorage, routeGuard } from "../dom.js";
+import { setLeaveGuard } from "../nav.js";
 import { api, authFetch, streamTutor } from "../api.js";
 import { makeEditor } from "../editor.js";
 import { renderMarkdown } from "../markdown.js";
@@ -166,6 +167,8 @@ export function renderMock(mode) {
     try { scenario = (await api(`/api/mocks/scenario?mode=${encodeURIComponent(mode)}`)).scenario; } catch (err) { scenario = null; }
     note.textContent = scenario ? `Scenario from the bank${scenario.level ? `, level ${scenario.level} of 3` : ""}. The round stops when the time is up.` : "The round stops when the time is up.";
     begun = true;
+    // Leaving now ends the round without a verdict: ask first (in-app links and closing the tab).
+    setLeaveGuard(() => (begun && !finished ? "The mock is still running. If you leave, it ends without feedback or a verdict. Leave anyway?" : ""));
     feedbackBtn.disabled = false;
     startTimer();
     send(m.start);
@@ -175,12 +178,16 @@ export function renderMock(mode) {
   const header = el("div", { style: "display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap" },
     el("a", { href: "#/mock", class: "btn small" }, "← All mocks"), el("h2", { style: "margin:0;flex:1" }, m.title), timer,
     canSpeak() ? el("label", { class: "small", for: "mockAloud", title: "The interviewer's replies are read aloud by a voice on this computer" }, aloud, " Read aloud") : "",
-    el("button", { class: "btn primary", disabled: !state.tutorReady, onclick: begin }, "Start"),
+    el("button", { class: "btn primary", disabled: !state.tutorReady, title: state.tutorReady ? "" : "Set up the AI first (Settings)", onclick: begin }, "Start"),
     feedbackBtn);
+  if (!state.tutorReady) {
+    note.classList.add("notice", "room-note");
+    note.append("Start is off: mock interviews need the AI. ", el("a", { href: "#/settings" }, "Set it up in Settings"), ".");
+  }
 
   const chatCol = el("div", { class: "col" }, note, log, voiceStatus, form);
   if (m.editor) {
-    const host = el("div", { style: "flex:1;min-height:0" });
+    const host = el("div", { class: "mock-editor" });
     const out = el("div", { class: "output" });
     const runCode = async () => { out.textContent = "Running…"; showResult(out, await runner.python(editor.getValue(), ""), false); };
     const codeCol = el("div", { class: "col" }, host,
@@ -190,7 +197,6 @@ export function renderMock(mode) {
       out);
     main.append(header, el("div", { class: "split" }, chatCol, codeCol));
     editor = makeEditor(host, "# Write your solution here\n", { kind: "python", onRun: runCode });
-    editor.setSize(null, "100%");
   } else {
     main.append(header, el("div", { class: "split", style: "grid-template-columns:1fr" }, chatCol));
   }

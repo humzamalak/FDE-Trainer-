@@ -262,3 +262,60 @@ def review_items(progress: dict, content: Content, today: date | None = None) ->
         "due_quizzes": due_quizzes,
         "due_cards": due_cards,
     }
+
+
+# What each kind of trouble adds to a lesson's weakness score (see weak_topics).
+WEAK_POINTS = {"failed": 3.0, "assisted": 2.0, "forgot": 2.0, "low_written": 2.0, "wrong_quiz": 1.0}
+WEAK_REASONS = {
+    "failed": "exercise not passed yet",
+    "assisted": "passed only with the solution open",
+    "forgot": "forgotten in a review",
+    "low_written": "written answer below 7/10",
+    "wrong_quiz": "quiz answer wrong",
+}
+
+
+def _lesson_of(item_id: str) -> str:
+    return item_id.removeprefix("card:").split("#", 1)[0]
+
+
+def weak_topics(progress: dict, content: Content, limit: int = 3) -> list[dict]:
+    """The lessons that need work most, from what you already did: exercises you tried and did not
+    pass, passes with the solution open, items you forgot in a review, wrong quiz answers and low
+    written grades. Lessons you did not touch are not weak: they are new."""
+    counts: dict[str, dict[str, int]] = {}
+
+    def add(item_id: str, kind: str) -> None:
+        lesson_id = _lesson_of(item_id)
+        if lesson_id in content.lessons:
+            per = counts.setdefault(lesson_id, {})
+            per[kind] = per.get(kind, 0) + 1
+
+    for block_id, state in (progress.get("exercises") or {}).items():
+        if not isinstance(state, dict):
+            continue
+        if not state.get("passed"):
+            add(block_id, "failed")
+        elif state.get("assisted"):
+            add(block_id, "assisted")
+    for item_id, state in (progress.get("srs") or {}).items():
+        if isinstance(state, dict) and state.get("last") and int(state.get("quality", 5)) < 3:
+            add(item_id, "forgot")
+    for key, correct in (progress.get("quizzes") or {}).items():
+        if correct is False:
+            add(key, "wrong_quiz")
+    for block_id, state in (progress.get("written") or {}).items():
+        score = score_of((state or {}).get("feedback", "")) if isinstance(state, dict) else None
+        if score is not None and score < LOW_SCORE:
+            add(block_id, "low_written")
+    result: list[dict] = []
+    for lesson_id, per in counts.items():
+        score = sum(WEAK_POINTS[kind] * n for kind, n in per.items())
+        lesson = content.lessons[lesson_id]
+        reasons = [
+            f"{n} {WEAK_REASONS[kind]}" if n == 1 else f"{n}× {WEAK_REASONS[kind]}"
+            for kind, n in sorted(per.items(), key=lambda kv: -WEAK_POINTS[kv[0]] * kv[1])
+        ]
+        result.append({"lesson_id": lesson_id, "title": lesson.title, "score": score, "reasons": reasons})
+    result.sort(key=lambda r: (-float(r["score"]), str(r["lesson_id"])))
+    return result[:limit]

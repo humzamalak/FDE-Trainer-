@@ -8,6 +8,7 @@ import { startStudyTimer } from "./timer.js";
 import { wirePointer } from "./pointer.js";
 import { wireClicky } from "./clicky.js";
 import { wireTutor } from "./tutor.js";
+import { afterRoute, allowLeave, wireShortcuts, wireTheme } from "./nav.js";
 import { renderDashboard } from "./pages/dashboard.js";
 import { renderDrill } from "./pages/drill.js";
 import { renderLesson } from "./pages/lesson.js";
@@ -19,7 +20,9 @@ import { renderReview } from "./pages/review.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderToday } from "./pages/today.js";
 
+let routed = false;
 async function route() {
+  if (!allowLeave()) return; // you chose to stay on a running mock
   const hash = location.hash.replace(/^#\/?/, "");
   $("#main").scrollTop = 0;
   try {
@@ -42,6 +45,8 @@ async function route() {
     $("#main").append(el("div", { class: "inner" }, el("div", { class: "notice" }, err.message),
       el("button", { class: "btn", onclick: route }, "Try again")));
   }
+  afterRoute(!routed);
+  routed = true;
 }
 
 function showStartupError(err, attempt) {
@@ -86,10 +91,12 @@ async function init(attempt = 0) {
     wirePointer();
     wireClicky();
     wireMenu();
+    wireShortcuts();
     startStudyTimer();
     window.addEventListener("hashchange", route);
   }
   route();
 }
 
+wireTheme(); // before the first await: no flash of the wrong theme while the server answers
 init();

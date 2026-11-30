@@ -177,7 +177,8 @@ def test_async_python_example_runs(page, server):
 def test_progress_restored_from_local_storage(page, server):
     page.goto(server["url"] + "/#/lesson/01-python-from-zero/02-strings")
     page.get_by_role("button", name="Mark lesson complete").click()
-    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Mark complete anyway").click()  # the exercises are still open
+    _wait_progress(server, lambda p: "01-python-from-zero/02-strings" in p["lessons"])
     (server["data"] / "progress.json").unlink()
     page.reload()
     page.wait_for_selector("article h1")
@@ -437,6 +438,7 @@ def test_pass_with_the_solution_open_is_marked_and_comes_back(page, server):
 def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     lesson = "10-decomposition/01-the-decomposition-method"
     quiz_key = f"{lesson}#q-1/0"
+    start_day = time.strftime("%Y-%m-%d")  # a run that crosses midnight saves some reviews on each day
 
     def change(progress):
         progress["lessons"][lesson] = "2026-01-01T09:00:00"  # completed long ago: its cards are due
@@ -457,11 +459,11 @@ def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     quiz.locator(".explain", has_text="orrect").wait_for()
 
     # A flashcard of the completed lesson, which the learner never rated in the lesson.
-    today = time.strftime("%Y-%m-%d")
+    days = {start_day, time.strftime("%Y-%m-%d")}
 
     def reviewed_today():
         srs = json.loads((server["data"] / "progress.json").read_text())["srs"]
-        return [k for k, v in srs.items() if k.startswith(f"card:{lesson}") and v.get("last") == today]
+        return [k for k, v in srs.items() if k.startswith(f"card:{lesson}") and v.get("last") in days]
 
     before = len(reviewed_today())
     cards = page.locator(".flashcard")
@@ -469,8 +471,8 @@ def test_today_page_gives_due_cards_and_a_recall_first_quiz(page, server):
     cards.first.get_by_role("button", name="Show answer").click()
     cards.first.get_by_role("button", name="Good").click()
     cards.first.get_by_text("Scheduled for review.").wait_for()
-    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] == today and len(reviewed_today()) == before + 1)
-    assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] == today
+    progress = _wait_progress(server, lambda p: p["srs"][quiz_key]["last"] in days and len(reviewed_today()) == before + 1)
+    assert len(reviewed_today()) == before + 1 and progress["srs"][quiz_key]["last"] in days
 
 
 def test_written_task_compares_with_a_model_answer_without_the_ai(page, server):
@@ -564,3 +566,129 @@ def test_solution_mark_stays_after_a_second_check_in_the_lesson(page, server):
     card.locator(".pass-banner.ok", has_text="with the solution open").wait_for(timeout=60000)
     saved = _wait_progress(server, lambda p: p["rev"] > start["rev"])  # the second Check was saved
     assert saved["exercises"][key].get("assisted") is True
+
+
+def test_unchecked_code_is_kept_as_a_draft(page, server):
+    """Code you typed but did not Check is still there after you leave the lesson and come back."""
+    lesson = server["url"] + "/#/lesson/01-python-from-zero/04-loops"
+    page.goto(lesson)
+    page.locator(".block-card .CodeMirror").first.wait_for()
+    page.evaluate("document.querySelector('.block-card .CodeMirror').CodeMirror.setValue('# my unchecked draft\\n')")
+    page.wait_for_timeout(700)  # the draft is written 400 ms after the last change
+    page.goto(server["url"] + "/#/today")
+    page.locator("h1", has_text="Today").wait_for()
+    page.goto(lesson)
+    page.locator(".block-card .CodeMirror").first.wait_for()
+    assert page.evaluate("document.querySelector('.block-card .CodeMirror').CodeMirror.getValue()") == "# my unchecked draft\n"
+    assert (
+        page.evaluate("document.querySelector('.block-card .CodeMirror textarea').getAttribute('aria-label')") == "Python editor"
+    )
+
+
+def test_navigation_shows_the_page_and_keyboard_shortcuts_work(page, server):
+    page.goto(server["url"] + "/#/today")
+    page.locator("h1", has_text="Today").wait_for()
+    assert page.title() == "Today · FDE Trainer"
+    assert page.locator(".topbar nav a[aria-current=page]").inner_text() == "Today"
+    page.keyboard.press("g")
+    page.keyboard.press("r")
+    page.locator("h1", has_text="Review queue").wait_for()
+    assert page.locator(".topbar nav a[aria-current=page]").inner_text() == "Review"
+    page.keyboard.press("?")
+    page.locator("dialog.shortcuts[open]").wait_for()
+    page.keyboard.press("Escape")
+    page.goto(server["url"] + "/#/lesson/01-python-from-zero/01-values-and-variables")
+    page.locator("article h1").wait_for()
+    page.locator("body").click(position={"x": 5, "y": 300})  # focus out of any editor
+    page.keyboard.press("]")
+    page.wait_for_url("**/02-strings")
+    page.click("#themeToggle")
+    assert page.evaluate("document.documentElement.dataset.theme") in ("light", "dark")
+
+
+def test_fresh_start_guide_does_not_mark_the_placement_test_done(browser, server):
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = context.new_page()
+    # A fresh install: the progress file has the empty default {} for "placement".
+    pg.route("**/api/progress", lambda route: route.fulfill(json={**route.fetch().json(), "placement": {}}))
+    pg.add_init_script("localStorage.clear()")
+    pg.goto(server["url"] + "/#/")
+    step = pg.locator(".start-steps li", has_text="Take the placement test")
+    step.wait_for()
+    assert "done" not in (step.get_attribute("class") or "")
+    context.close()
+
+
+def test_leaving_a_running_mock_asks_first(browser, server):
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = context.new_page()
+    pg.route("**/api/curriculum", lambda route: route.fulfill(json={**route.fetch().json(), "tutor_ready": True}))
+    pg.route("**/api/tutor", lambda route: route.fulfill(body="Tell me about the customer.", content_type="text/plain"))
+    pg.goto(server["url"] + "/#/mock/behavioural")
+    pg.get_by_role("button", name="Start", exact=True).click()
+    pg.locator(".msg.assistant", has_text="Tell me about").wait_for()
+    asked: list[str] = []
+
+    def answer(dialog):
+        asked.append(dialog.message)
+        dialog.dismiss()  # stay
+
+    pg.once("dialog", answer)
+    pg.locator(".topbar nav a", has_text="Today").click()
+    pg.wait_for_timeout(300)
+    assert asked and "still running" in asked[0]
+    assert "/mock/behavioural" in pg.url and pg.locator(".msg.assistant").count() == 1
+    context.close()
+
+
+def test_ctrl_k_searches_lessons_and_opens_one(page, server):
+    page.goto(server["url"] + "/#/today")
+    page.locator("h1", has_text="Today").wait_for()
+    page.keyboard.press("Control+k")
+    page.get_by_role("combobox", name="Search lessons").fill("dictionary")
+    page.locator(".search-results li.active", has_text="Dictionaries and sets").wait_for()
+    page.keyboard.press("Enter")
+    page.wait_for_url("**/06-dicts-and-sets")
+    page.locator("article h1", has_text="Dictionaries and sets").wait_for()
+
+
+def test_mark_complete_shows_what_is_still_open(page, server):
+    lesson = "01-python-from-zero/06-dicts-and-sets"
+    page.goto(server["url"] + f"/#/lesson/{lesson}")
+    done = page.locator(".lesson-nav .btn.primary")
+    done.click()
+    page.locator(".open-items", has_text="Still open").wait_for()
+    assert "exercise" in page.locator(".open-items").inner_text()
+    progress = json.loads((server["data"] / "progress.json").read_text())
+    assert lesson not in progress["lessons"]  # not marked yet
+    page.get_by_role("button", name="Mark complete anyway").click()
+    _wait_progress(server, lambda p: lesson in p["lessons"])
+    done.click()  # undo, so other tests see the lesson as not done
+    _wait_progress(server, lambda p: lesson not in p["lessons"])
+
+
+def test_tutor_stop_button_stops_the_reply(page, server):
+    page.route("**/api/tutor", lambda route: None)  # the reply never comes: only Stop ends it
+    page.click("#tutorToggle")
+    page.fill("#tutorInput", "Explain loops")
+    page.keyboard.press("Enter")
+    stop = page.locator("#tutorSend", has_text="Stop")
+    stop.wait_for()
+    stop.click()
+    page.locator("#tutorLog .msg.assistant", has_text="Stopped").wait_for()
+    assert page.locator("#tutorSend").inner_text() == "Send"
+
+
+def test_sidebar_shows_partial_exercise_progress(page, server):
+    lesson = "01-python-from-zero/04-loops"
+
+    def change(progress):
+        progress["lessons"].pop(lesson, None)
+        progress["exercises"][f"{lesson}#ex-sum-of-even-numbers"] = {"passed": True, "code": "x"}
+
+    _edit_progress(server, change)
+    page.goto(server["url"] + f"/#/lesson/{lesson}")
+    page.reload()  # the page reads progress once at start
+    badge = page.locator(f'#sidebar a[href="#/lesson/{lesson}"] .part')
+    badge.wait_for()
+    assert badge.inner_text().startswith(("1/", "2/", "3/"))
