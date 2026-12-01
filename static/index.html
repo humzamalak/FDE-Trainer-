@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="fde-token" content="__API_TOKEN__">
+<meta name="fde-slot" content="__SLOT__">
 <title>FDE Trainer</title>
 <script>try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
@@ -16,6 +17,7 @@
 <header class="topbar">
   <button id="menuToggle" class="btn menu-btn" aria-label="Show lessons" aria-controls="sidebar" aria-expanded="false">☰</button>
   <a href="#/" class="brand">FDE Trainer</a>
+  <a href="#/settings" id="slotChip" class="slot-chip" title="Profile in use. Change it in Settings." hidden></a>
   <nav aria-label="Main">
     <a href="#/">Dashboard</a>
     <a href="#/today">Today</a>

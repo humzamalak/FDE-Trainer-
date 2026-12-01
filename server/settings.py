@@ -62,7 +62,7 @@ def write_env(changes: dict[str, str], path: Path | None = None) -> None:
         if "=" in line and not line.lstrip().startswith("#") and name in left:
             lines[i] = f"{name}={left.pop(name)}"
     lines += [f"{name}={value}" for name, value in left.items()]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    config.write_text_atomic(path, "\n".join(lines) + "\n")  # a crash never leaves half a .env file
 
 
 def save(changes: dict) -> dict[str, str]:
@@ -118,7 +118,7 @@ def read_profile() -> str:
 
 def save_profile(text: str) -> None:
     """Write the learner profile file, cut to PROFILE_LIMIT characters (the tutor's prompt includes it)."""
-    config.PROFILE_FILE.write_text(text.strip()[:PROFILE_LIMIT] + "\n", encoding="utf-8")
+    config.write_text_atomic(config.PROFILE_FILE, text.strip()[:PROFILE_LIMIT] + "\n")
 
 
 def read() -> dict:

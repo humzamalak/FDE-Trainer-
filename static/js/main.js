@@ -96,6 +96,7 @@ async function init(attempt = 0) {
     }
     setProgress(state.progress);
     init.ok = true;
+    showSlotName();
   } catch (err) {
     const wait = showStartupError(err, attempt);
     setTimeout(() => init(attempt + 1), wait * 1000);
@@ -113,6 +114,18 @@ async function init(attempt = 0) {
     window.addEventListener("hashchange", route);
   }
   route();
+}
+
+// The name of the profile in use, in the top bar (Settings -> Profiles). Not shown for an
+// install that never named or used another profile.
+async function showSlotName() {
+  try {
+    const d = await api("/api/slots");
+    const slot = d.slots.find((s) => s.id === d.active);
+    const used = d.active !== 1 || d.slots.some((s) => s.id !== 1 && !s.empty) || slot.name !== "Profile 1";
+    const chip = $("#slotChip");
+    if (chip && slot && used) { chip.textContent = slot.name; chip.hidden = false; }
+  } catch (e) { /* the chip is only a hint */ }
 }
 
 // "Skip to content" moves the focus to the page content. As a plain link to #main it changed the

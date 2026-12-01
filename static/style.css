@@ -319,3 +319,13 @@ dialog.search-dialog::backdrop{background:rgba(0,0,0,.35)}
 .topbar nav::-webkit-scrollbar{display:none}
 @media (max-width:1200px){.topbar{gap:12px}.topbar nav{gap:10px}}
 @media (max-width:1000px){.topbar .brand{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+/* Profiles (save slots) on the Settings page, and the profile name in the top bar */
+.slot-list{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.slot-row{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.slot-row.active{border-color:var(--accent)}
+.slot-row .toolbar{margin:0}
+.pill{font-size:12px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 10px;align-self:center}
+.slot-chip{font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot-chip:hover{color:var(--ink)}
+@media (max-width:1200px){.slot-chip{display:none}}

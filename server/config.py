@@ -29,6 +29,18 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver"]
 MAX_HISTORY_MESSAGES = 30  # older chat turns are dropped before calling the API
 
 
+def write_text_atomic(path: Path, text: str) -> None:
+    """Write a file so that a crash or power cut leaves the old file or the new one, never half
+    a file or an empty one: write a temporary file, flush it to the disk, then put it in place."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())  # without this, the rename can reach the disk before the data
+    replace_file(tmp, path)
+
+
 def replace_file(tmp: Path, path: Path) -> None:
     """Put a finished temporary file in the place of a data file (an atomic write).
     On Windows this fails for a moment while another program has the file open (a virus scanner,

@@ -41,4 +41,4 @@ macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To ru
 
 ## Your data
 
-Progress, chats, generated exercises, mock interviews and usage are in `data/` (ignored by git) and progress is also copied to your browser. **Settings → Export all my data** makes a backup file. `.env` (your settings and API key) and `learner_profile.md` (what you told the tutor about you) are ignored by git too — never commit your API key.
+Progress, chats, generated exercises, mock interviews and usage are in `data/` (ignored by git) and progress is also copied to your browser. **Settings → Profiles** gives you 3 separate save slots (profiles 2 and 3 are in `data/slots/`). **Settings → Export all my data** makes a backup file of the profile in use. `.env` (your settings and API key) and `learner_profile.md` (what you told the tutor about you) are ignored by git too — never commit your API key.

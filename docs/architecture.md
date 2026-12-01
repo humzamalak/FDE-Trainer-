@@ -98,6 +98,15 @@ Saved progress is keyed by block IDs such as `01-python-from-zero/04-loops#ex-su
 | `chats.json` | tutor chats per lesson |
 | `generated.json` | AI-written exercises per lesson |
 | `mocks.json` | mock interview transcripts and verdicts |
-| `usage.json` | API cost per month |
+| `usage.json` | API cost per month (shared by all profiles) |
+| `slots.json` | the profile in use and the profile names |
 
-Settings → **Export all my data** puts all of them in one JSON file; **Import** merges one back without overwriting anything.
+**Profiles (save slots).** There are 3 profiles. Profile 1 uses the files above and `learner_profile.md`, as before.
+Profiles 2 and 3 keep `progress.json`, `chats.json`, `generated.json`, `mocks.json` and `learner_profile.md` in
+`data/slots/2/` and `data/slots/3/` (`server/slots.py`). The page sends the profile it shows (`X-FDE-Slot`); when
+another tab switched profiles, the server refuses its calls with 409, so one tab cannot save into another profile.
+In the browser, profiles 2 and 3 keep their own localStorage keys (`fde-slot2:...`). Clearing a profile moves its
+files to `data/cleared/`. All data files are written atomically and flushed to disk first (`config.write_text_atomic`).
+A second reset renames the old `progress.backup.json` to `progress.backup-<date>-<time>.json`.
+
+Settings → **Export all my data** puts the files of the profile in use in one JSON file; **Import** merges one back without overwriting anything.

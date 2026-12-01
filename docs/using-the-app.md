@@ -143,8 +143,9 @@ A new installation shows five first steps at the top of the dashboard: set up th
 - **About you**: a few lines about your role, strengths and goal. The tutor uses them to choose examples.
 - **Voice** and **Clicky**: what is ready on this computer.
 - **AI usage this month**: estimated cost, budget bar, and cost per feature. The tutor panel also shows the month's total and the cost of the last reply.
-- **Export all my data** / **Import**: one JSON file with progress, chats, generated exercises and mocks. Import merges; it never overwrites.
-- **Reset progress**: asks you to confirm, and keeps a backup (`data/progress.backup.json`).
+- **Profiles (save slots)**: 3 separate profiles. Each has its own progress, chats, generated exercises, mocks and "About you" text. **Use this profile** switches (the page reloads). **Rename** names a profile. **Clear…** empties a profile that is not in use; its files move to `data/cleared/`, nothing is deleted. AI settings and AI spend are shared. When you use more than one profile, its name shows in the top bar.
+- **Export all my data** / **Import**: one JSON file with the progress, chats, generated exercises and mocks of the profile in use. Import merges into the profile in use; it never overwrites.
+- **Reset progress**: asks you to confirm, and keeps a backup (`progress.backup.json` in the profile's data folder). An older backup is kept as `progress.backup-<date>-<time>.json`.
 
 ### Mock interview history
 Every mock is saved with its transcript and verdict. **Mock interviews → Your past mocks** lists them by date, type and verdict. Click **Open** to read the transcript.
