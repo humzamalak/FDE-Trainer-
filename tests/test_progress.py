@@ -125,3 +125,13 @@ def test_srs_time_mocks_export_import_reset(tmp_path, monkeypatch):
     result = c.post("/api/import", json={"data": export}).json()
     assert "a/b#ex-x" in result["progress"]["srs"]
     assert c.post("/api/import", json={"data": {"app": "other"}}).status_code == 400
+
+
+def test_review_survives_a_damaged_state_and_caps_the_interval():
+    from server.progress import MAX_INTERVAL_DAYS, review
+
+    today = date(2026, 12, 2)
+    state = review({"due": "2020-01-01", "ease": "abc", "reps": "z", "interval": None}, 4, today)
+    assert state["reps"] == 1 and state["interval"] == 1
+    long = review({"reps": 30, "interval": 3000, "ease": 3.0, "last": "2026-01-01"}, 5, today)
+    assert long["interval"] == MAX_INTERVAL_DAYS

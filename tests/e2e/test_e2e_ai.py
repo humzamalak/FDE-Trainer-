@@ -1141,7 +1141,7 @@ def test_read_aloud_switch_is_remembered_and_speaks_plain_words(browser, server)
         )
         ask(page, "two")
         replies(page).last.locator("pre code").wait_for()
-        page.wait_for_function("window.__said.length >= 3")
+        page.wait_for_function("() => window.__said.length >= 3")
         said = " ".join(page.evaluate("window.__said"))
         assert said == "A filter keeps rows. The code is in the chat. Drop empty rows Keep None out Read the guide first."
 

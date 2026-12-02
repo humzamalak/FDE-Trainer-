@@ -197,12 +197,21 @@ def clean_history(messages: list[dict], limit: int = config.MAX_HISTORY_MESSAGES
         if m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()
     ]
     if len(clean) > limit:
-        first = clean[0] if clean and clean[0]["role"] == "user" else None
-        clean = clean[-limit:]
+        # Keep the opening exchange: in a mock interview the first reply is the problem statement,
+        # and without it the interviewer forgets the problem it gave.
+        head = clean[:2] if clean[0]["role"] == "user" and clean[1]["role"] == "assistant" else clean[:1]
+        if head[0]["role"] != "user":
+            head = []
+        clean = clean[-max(1, limit - len(head)) :]
         while clean and clean[0]["role"] != "user":
             clean = clean[1:]
-        if first is not None and clean and clean[0] is not first:
-            clean = [first, {"role": "assistant", "content": "(Earlier messages were shortened to save cost.)"}] + clean
+        if head and clean and clean[0] is not head[0]:
+            note = "(Earlier messages were shortened to save cost.)"
+            if len(head) == 2:
+                head = [head[0], {"role": "assistant", "content": f"{head[1]['content']}\n\n{note}"}]
+            else:
+                head = [head[0], {"role": "assistant", "content": note}]
+            clean = head + clean
     if not clean or clean[0]["role"] != "user":
         clean.insert(0, {"role": "user", "content": "Start."})
     return clean

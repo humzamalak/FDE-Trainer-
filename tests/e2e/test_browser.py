@@ -301,7 +301,7 @@ def test_ask_by_voice_and_hear_the_reply(page, server):
     assert int.from_bytes(data[24:28], "little") == 16000 and int.from_bytes(data[22:24], "little") == 1
     assert len(data) > 44 + 16000 * 2 * 0.3  # more than 0.3 seconds of sound
     assert seen["tutor"]["spoken"] is True
-    page.wait_for_function("window.__said.length >= 2")
+    page.wait_for_function("() => window.__said.length >= 2")
     said = " ".join(page.evaluate("window.__said"))
     assert said == "A loop repeats code. It costs $0. The code is in the chat. Use for."
 
@@ -429,7 +429,7 @@ def test_mock_uses_a_bank_scenario_stops_and_saves_the_gaps(browser, server):
     pg.locator(".msg.assistant", has_text="9,000 referral letters").wait_for()
     pg.get_by_label("Your answer").fill("What outcome do you want?")
     pg.get_by_role("button", name="Send", exact=True).click()
-    pg.wait_for_function("document.querySelectorAll('.msg.assistant').length === 2")
+    pg.wait_for_function("() => document.querySelectorAll('.msg.assistant').length === 2")
     pg.get_by_role("button", name="Get feedback").click()
     pg.locator(".msg.assistant", has_text="Verdict: lean no").wait_for()
     assert pg.get_by_label("Your answer").is_disabled() and pg.get_by_role("button", name="Send", exact=True).is_disabled()

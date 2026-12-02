@@ -147,11 +147,18 @@ def trim_history(messages: list[dict], budget: int) -> list[dict]:
         last["content"] = last["content"][:half] + "\n[... shortened ...]\n" + last["content"][-half:]
     kept = [last]
     used = len(last["content"])
-    for message in reversed(messages[:-1]):
+    # The opening exchange (in a mock: the problem statement) stays when it fits in a third of the budget.
+    head: list[dict] = []
+    if len(messages) > 3 and messages[0]["role"] == "user" and messages[1]["role"] == "assistant":
+        size = len(messages[0]["content"]) + len(messages[1]["content"])
+        if used + size <= budget and size <= budget // 3:
+            head, used = messages[:2], used + size
+    rest = messages[len(head) : -1]
+    for message in reversed(rest):
         if used + len(message["content"]) > budget:
             break
         kept.insert(0, message)
         used += len(message["content"])
     while len(kept) > 1 and kept[0]["role"] != "user":
         kept = kept[1:]
-    return kept
+    return head + kept  # kept starts with a user turn, so the turns still alternate after the opening

@@ -224,3 +224,17 @@ def test_a_small_budget_is_not_spent_on_left_out_notes():
 def test_trim_history_with_a_tiny_budget_still_shortens():
     kept = focus.trim_history([{"role": "user", "content": "x" * 5000}], 0)
     assert len(kept[0]["content"]) < 300
+
+
+def test_trim_history_keeps_the_opening_exchange_when_it_fits():
+    chat = [{"role": "user", "content": "Start."}, {"role": "assistant", "content": "PROBLEM"}]
+    for _ in range(20):
+        chat += [{"role": "user", "content": "q" * 50}, {"role": "assistant", "content": "a" * 50}]
+    chat.append({"role": "user", "content": "last"})
+    kept = focus.trim_history(chat, 400)
+    assert kept[0]["content"] == "Start." and kept[1]["content"] == "PROBLEM"
+    assert kept[-1]["content"] == "last" and kept[2]["role"] == "user"
+    assert sum(len(m["content"]) for m in kept) <= 400
+    # An opening that is too long for a third of the budget is not kept.
+    chat[1] = {"role": "assistant", "content": "P" * 300}
+    assert focus.trim_history(chat, 400)[0]["content"] != "Start."
