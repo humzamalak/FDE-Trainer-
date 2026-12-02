@@ -11,6 +11,7 @@ import mimetypes
 import re
 import secrets
 import threading
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import clicky, config, llm, scenarios, settings, usage, voice
+from server import clicky, config, llm, scenarios, settings, slots, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -34,12 +35,31 @@ mimetypes.add_type("application/wasm", ".wasm")  # Pyodide loads faster with the
 ROOT = config.ROOT
 CONTENT = Content(config.CONTENT_DIR)
 SEARCH = LessonSearch(CONTENT)
+# The data files of the active save slot (server/slots.py). use_slot() changes these names.
+BASE_PROFILE_FILE = config.PROFILE_FILE  # the learner profile of slot 1
+ACTIVE_SLOT = 1
 DATA_DIR = config.DATA_DIR
 PROGRESS_FILE = DATA_DIR / "progress.json"
 CHATS_FILE = DATA_DIR / "chats.json"
 GENERATED_FILE = DATA_DIR / "generated.json"
 MOCKS_FILE = DATA_DIR / "mocks.json"
 _lock = threading.Lock()
+
+
+def use_slot(slot: int) -> None:
+    """Point every data file (and the learner profile) at one save slot. The caller holds _lock,
+    or the server is starting."""
+    global ACTIVE_SLOT, DATA_DIR, PROGRESS_FILE, CHATS_FILE, GENERATED_FILE, MOCKS_FILE
+    ACTIVE_SLOT = slot
+    DATA_DIR = slots.data_dir(slot)
+    PROGRESS_FILE = DATA_DIR / "progress.json"
+    CHATS_FILE = DATA_DIR / "chats.json"
+    GENERATED_FILE = DATA_DIR / "generated.json"
+    MOCKS_FILE = DATA_DIR / "mocks.json"
+    config.PROFILE_FILE = slots.profile_file(slot, BASE_PROFILE_FILE)
+
+
+use_slot(slots.read_index()["active"])
 
 app = FastAPI(title="FDE Trainer")
 
@@ -51,6 +71,23 @@ async def require_token(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/") and path != "/api/health" and request.headers.get("x-fde-token") != config.API_TOKEN:
         return JSONResponse({"detail": "Missing or wrong app token. Reload the page."}, status_code=403)
+    return await call_next(request)
+
+
+# Addresses that work in any slot: the slot picker itself, and calls that use no slot data.
+SLOT_FREE = ("/api/health", "/api/slots")
+
+
+@app.middleware("http")
+async def require_same_slot(request: Request, call_next):
+    """The page says which slot it shows (X-FDE-Slot). When another tab switched to another slot,
+    this page must not save its data into that slot: refuse with 409 until the page is reloaded."""
+    path = request.url.path
+    sent = request.headers.get("x-fde-slot")
+    if sent is not None and path.startswith("/api/") and not path.startswith(SLOT_FREE) and sent != str(ACTIVE_SLOT):
+        return JSONResponse(
+            {"detail": "Another tab changed the profile. Reload the page (F5); nothing was saved."}, status_code=409
+        )
     return await call_next(request)
 
 
@@ -174,10 +211,7 @@ def read_mocks() -> dict:
 
 def write_json(path: Path, data: object) -> None:
     """Save a data file: write a temporary file next to it, then put that in its place."""
-    DATA_DIR.mkdir(exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    config.replace_file(tmp, path)  # atomic write: a crash never leaves half a file
+    config.write_text_atomic(path, json.dumps(data, indent=2))  # a crash never leaves half a file
 
 
 def save_progress(data: dict) -> None:
@@ -676,6 +710,77 @@ def get_mock(mock_id: str) -> dict:
     return mock
 
 
+# ---------- save slots: three separate profiles (server/slots.py) ----------
+
+
+def slots_status() -> dict:
+    """The active slot and, for each slot, its name, lessons done, last study day and whether it is empty."""
+    index = slots.read_index()
+    return {
+        "active": ACTIVE_SLOT,
+        "slots": [
+            {"id": n, "name": index["names"][str(n)] or f"Profile {n}", **slots.summary(n, BASE_PROFILE_FILE)}
+            for n in slots.SLOTS
+        ],
+    }
+
+
+class SlotChange(BaseModel):
+    """Body of the slot calls: the slot number, and for a rename the new name."""
+
+    slot: int
+    name: str | None = None
+
+
+def _check_slot(slot: int) -> None:
+    if slot not in slots.SLOTS:
+        raise HTTPException(400, f"There is no profile {slot}. Use 1, 2 or 3.")
+
+
+@app.get("/api/slots")
+def get_slots() -> dict:
+    """The slot picker on the Settings page and the name in the top bar."""
+    with _lock:
+        return slots_status()
+
+
+@app.post("/api/slots/switch")
+def switch_slot(body: SlotChange) -> dict:
+    """Use another slot from now on. The page reloads after this, so that it reads the new slot's data."""
+    _check_slot(body.slot)
+    with _lock:
+        index = slots.read_index()
+        index["active"] = body.slot
+        slots.write_index(index)
+        use_slot(body.slot)
+        return slots_status()
+
+
+@app.post("/api/slots/rename")
+def rename_slot(body: SlotChange) -> dict:
+    """Give a slot a name (empty = "Profile <n>")."""
+    _check_slot(body.slot)
+    with _lock:
+        index = slots.read_index()
+        index["names"][str(body.slot)] = slots.clean_name(body.name)
+        slots.write_index(index)
+        return slots_status()
+
+
+@app.post("/api/slots/clear")
+def clear_slot(body: SlotChange) -> dict:
+    """Empty a slot that is not in use. Its files are moved to data/cleared/, not deleted."""
+    _check_slot(body.slot)
+    with _lock:
+        if body.slot == ACTIVE_SLOT:
+            raise HTTPException(400, "This profile is in use. Switch to another profile first, then clear this one.")
+        moved = slots.clear(body.slot, BASE_PROFILE_FILE)
+        index = slots.read_index()
+        index["names"][str(body.slot)] = ""
+        slots.write_index(index)
+        return {**slots_status(), "moved_to": moved}
+
+
 # ---------- export / import all your data as one JSON file ----------
 
 
@@ -688,6 +793,8 @@ def export_all() -> dict:
             "app": "fde-trainer",
             "version": 1,
             "exported": date.today().isoformat(),
+            "slot": ACTIVE_SLOT,  # which profile this file comes from (import goes into the active one)
+            "slot_name": slots.read_index()["names"][str(ACTIVE_SLOT)] or f"Profile {ACTIVE_SLOT}",
             "progress": read_progress(),
             "chats": read_chats(),
             "generated": read_generated(),
@@ -752,11 +859,21 @@ def import_all(body: ImportBody) -> dict:
 
 @app.post("/api/reset")
 def reset_progress() -> dict:
-    """Start again: progress only. A copy of the old file is kept as progress.backup.json."""
+    """Start again: progress only. A copy of the old file is kept as progress.backup.json; an older
+    backup is renamed progress.backup-<date>-<time>.json first, so no reset loses a backup."""
     with _lock:
         old_rev = read_progress().get("rev", 0) if PROGRESS_FILE.exists() else 0
         if PROGRESS_FILE.exists():
-            PROGRESS_FILE.replace(PROGRESS_FILE.with_suffix(".backup.json"))
+            backup = PROGRESS_FILE.with_suffix(".backup.json")
+            if backup.exists():  # a second reset must not destroy the backup of the first one
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                older = backup.with_name(f"progress.backup-{stamp}.json")
+                n = 1
+                while older.exists():
+                    n += 1
+                    older = backup.with_name(f"progress.backup-{stamp}-{n}.json")
+                config.replace_file(backup, older)
+            config.replace_file(PROGRESS_FILE, backup)
         data = progress_mod.empty()
         data["rev"] = old_rev  # save_progress adds 1: every browser copy from before the reset is now stale
         save_progress(data)
@@ -890,4 +1007,4 @@ app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 def index() -> str:
     """The page itself. The app token is written into the HTML here, so only this page can call /api (see require_token)."""
     html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    return html.replace("__API_TOKEN__", config.API_TOKEN)
+    return html.replace("__API_TOKEN__", config.API_TOKEN).replace("__SLOT__", str(ACTIVE_SLOT))

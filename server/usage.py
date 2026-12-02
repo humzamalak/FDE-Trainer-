@@ -59,11 +59,7 @@ def record(usage: Any, feature: str, today: date | None = None) -> float:
         entry["calls"] = entry.get("calls", 0) + 1
         entry["by_feature"][feature] = round(entry["by_feature"].get(feature, 0.0) + cost, 6)
         entry["last_call_cost"] = round(cost, 6)
-        config.DATA_DIR.mkdir(exist_ok=True)
-        # Write a temporary file, then put it in place of the old one: a crash cannot leave half a file.
-        tmp = usage_file().with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        config.replace_file(tmp, usage_file())
+        config.write_text_atomic(usage_file(), json.dumps(data, indent=2))  # a crash cannot leave half a file
     return cost
 
 

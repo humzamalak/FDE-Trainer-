@@ -1,6 +1,6 @@
 // Talking to the local server. Every /api call sends the per-start token from index.html.
 
-import { el, safeStorage } from "./dom.js";
+import { el, safeStorage, SLOT } from "./dom.js";
 import { state } from "./state.js";
 
 // The token the server put in the page. It changes each time the app starts, so a page from
@@ -17,6 +17,7 @@ const STATUS_HELP = {
   400: "The app sent a request the server did not accept",
   403: "The page is out of date or the app restarted. Reload the page (F5)",
   404: "Not found",
+  409: "This page shows another profile",
   422: "The request had missing or wrong fields",
   500: "The server had an error. Look at the black terminal window for details",
   502: "The server could not be reached",
@@ -26,7 +27,7 @@ const STATUS_HELP = {
 // fetch() with the token. A body is sent as JSON unless options.headers says otherwise (voice sends
 // a WAV file). Returns the raw response: the caller checks res.ok.
 export function authFetch(path, options = {}) {
-  const headers = { "X-FDE-Token": TOKEN, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
+  const headers = { "X-FDE-Token": TOKEN, "X-FDE-Slot": String(SLOT), ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
   return fetch(path, { ...options, headers });
 }
 

@@ -54,8 +54,29 @@ export function formatDuration(seconds) {
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-// localStorage, or null when the browser blocks it (reading the property itself can throw).
-// Its methods can still throw (storage full), so callers use try/catch.
+// The save slot (profile 1, 2 or 3) this page shows. The server writes it into index.html.
+export const SLOT = Number(document.querySelector('meta[name="fde-slot"]')?.content) || 1;
+
+// Keys that belong to the whole app, not to one profile: the theme, read aloud, the hidden guide.
+const APP_KEYS = new Set(["theme", "fde-trainer-read-aloud", "fde-setup-hidden"]);
+
+// Profiles 2 and 3 keep their browser data under their own key names ("fde-slot2:draft:..."),
+// so the browser copy of the progress, code drafts and reminders never mix two profiles.
+// Profile 1 keeps the old names, so the data of an existing install stays where it is.
+function slotStorage(ls) {
+  const k = (key) => (APP_KEYS.has(key) ? key : `fde-slot${SLOT}:${key}`);
+  return {
+    getItem: (key) => ls.getItem(k(key)),
+    setItem: (key, value) => ls.setItem(k(key), value),
+    removeItem: (key) => ls.removeItem(k(key)),
+  };
+}
+
+// localStorage (for this profile), or null when the browser blocks it (reading the property
+// itself can throw). Its methods can still throw (storage full), so callers use try/catch.
 export function safeStorage() {
-  try { return window.localStorage; } catch (e) { return null; }
+  let ls;
+  try { ls = window.localStorage; } catch (e) { return null; }
+  if (!ls) return null;
+  return SLOT === 1 ? ls : slotStorage(ls);
 }
