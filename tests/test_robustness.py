@@ -189,3 +189,40 @@ def test_job_tracker_rows_from_an_older_version_get_an_id(client):
     assert len(set(ids)) == 3 and ids[1] == "keep" and all(ids)
     assert [r["id"] for r in client.get("/api/progress").json()["applications"]] == ids  # the ids do not change again
     assert len(rows) == 3
+
+
+def test_import_cleans_chats_and_mocks_like_a_save(client):
+    data = {
+        "app": "fde-trainer",
+        "chats": {"c1": [{"role": "user", "content": 5}, {"role": "system", "content": "x"}, "bad"], "c2": ["bad"]},
+        "mocks": {
+            "good-1": {
+                "id": "other",
+                "mode": "behavioural",
+                "started": "2026-12-01T10:00",
+                "verdict": "<b>",
+                "messages": [{"role": "assistant", "content": "Verdict: lean hire"}, {"role": "tool", "content": "x"}],
+            },
+            "bad id/..": {"mode": "behavioural", "started": "2026-12-01T10:00", "messages": []},
+        },
+    }
+    added = client.post("/api/import", json={"data": data}).json()["added"]
+    assert added["chats"] == 1 and added["mocks"] == 1
+    assert client.get("/api/chats/c1").json()["messages"] == [{"role": "user", "content": "5"}]
+    mock = client.get("/api/mocks/good-1").json()
+    assert mock["id"] == "good-1"  # the page opens a mock by this id
+    assert mock["verdict"] == "lean hire"  # worked out again, not taken from the file
+    assert mock["messages"] == [{"role": "assistant", "content": "Verdict: lean hire"}]
+
+
+def test_page_token_only_for_a_page_load_and_worker_policy(client):
+    plain = TestClient(app_module.app)
+    assert config.API_TOKEN in plain.get("/", headers={"Sec-Fetch-Dest": "document"}).text
+    page = plain.get("/")
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert "script-src 'self' 'sha256-" in page.headers["content-security-policy"]
+    # Exercise code in a worker can fetch("/"): it must not get the token from the HTML.
+    stolen = plain.get("/", headers={"Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"})
+    assert stolen.status_code == 403 and config.API_TOKEN not in stolen.text
+    for worker in app_module.WORKER_SCRIPTS:
+        assert "connect-src 'self'" in plain.get(worker).headers["content-security-policy"]

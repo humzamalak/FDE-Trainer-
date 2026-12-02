@@ -579,7 +579,7 @@ def test_drill_timer_pass_fail_next_skip_and_empty_choice(page, server):
     assert "greeting =" not in starter  # from memory: not the code saved in the lesson
 
     set_code(card, starter + "greeting = 'Hello'\n")  # the first change starts the clock
-    page.wait_for_function("/^19:5\\d$/.test(document.querySelector('.timer').textContent)")
+    page.wait_for_function("() => /^19:5\\d$/.test(document.querySelector('.timer').textContent)")
     assert page.get_by_text("starts when you type").count() == 0
     card.get_by_role("button", name="Check").click()
     card.locator(".pass-banner.bad", has_text="Not yet").wait_for()

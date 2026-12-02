@@ -7,6 +7,7 @@ import copy
 import re
 import secrets
 from datetime import date, timedelta
+from typing import Any
 
 EMPTY_PROGRESS: dict = {
     "lessons": {},  # lesson id -> ISO date completed
@@ -193,6 +194,19 @@ def week_seconds(progress: dict, today: date) -> int:
 # ---------- spaced repetition (SM-2) ----------
 
 
+def _number(value: object, default: float, kind: type) -> Any:
+    """value as kind (int or float), or default when it is not a finite number of 0 or more."""
+    try:
+        number = kind(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return number if 0 <= number < 1e6 else default
+
+
+# The longest gap between two reviews: 10 years. A larger one could pass the last date Python knows.
+MAX_INTERVAL_DAYS = 3650
+
+
 def review(state: dict | None, quality: int, today: date) -> dict:
     """Update one item's schedule with the SM-2 algorithm.
 
@@ -204,16 +218,17 @@ def review(state: dict | None, quality: int, today: date) -> dict:
     # answered in its lesson). That starts the schedule; it is not a review of something due.
     first = state is None
     state = dict(state or {"reps": 0, "interval": 0, "ease": 2.5})
-    if quality >= 3 and state.get("last") == today.isoformat() and int(state.get("reps", 0)) > 0:
+    if quality >= 3 and state.get("last") == today.isoformat() and _number(state.get("reps"), 0, int) > 0:
         return state  # already reviewed successfully today: keep the schedule
-    ease = float(state.get("ease", 2.5))
-    reps = int(state.get("reps", 0))
-    interval = int(state.get("interval", 0))
+    # A state from an old or imported file can hold anything: a bad number starts that part again.
+    ease = _number(state.get("ease"), 2.5, float)
+    reps = _number(state.get("reps"), 0, int)
+    interval = _number(state.get("interval"), 0, int)
     if quality < 3:
         reps, interval = 0, 1
     else:
         reps += 1
-        interval = 1 if reps == 1 else 6 if reps == 2 else round(interval * ease)
+        interval = 1 if reps == 1 else 6 if reps == 2 else min(MAX_INTERVAL_DAYS, round(interval * ease))
     ease = max(1.3, ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
     return {
         "reps": reps,

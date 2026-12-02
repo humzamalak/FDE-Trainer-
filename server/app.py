@@ -6,6 +6,8 @@ Then open http://127.0.0.1:8765
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import mimetypes
 import re
@@ -91,6 +93,27 @@ async def require_same_slot(request: Request, call_next):
     return await call_next(request)
 
 
+def _inline_script_hashes() -> str:
+    """CSP sources for the inline scripts of index.html (the theme script), so no other inline script runs."""
+    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    found = re.findall(r"<script>(.*?)</script>", html, re.S)
+    return " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()}'" for code in found)
+
+
+# The page: scripts only from this app (plus the theme script by its hash). Pictures, sounds and data
+# only from this app, never from the internet: text from an AI or an imported file cannot make the
+# browser call another site. frame-ancestors: no other site can show the app in a frame (clickjacking).
+PAGE_CSP = (
+    f"script-src 'self' {_inline_script_hashes()}; "
+    "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
+    "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+# The workers that run exercise code (the learner's, the lesson's, an AI-written or imported one).
+# A worker has its own policy: without this one, code in it could send data to any site on the internet.
+WORKER_CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'"
+WORKER_SCRIPTS = ("/static/pyworker.js", "/static/jsworker.js", "/static/sqlworker.js")
+
+
 @app.middleware("http")
 async def cache_headers(request: Request, call_next):
     """App files: the browser must check for a newer version each time (cheap 304 if unchanged).
@@ -98,12 +121,10 @@ async def cache_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
     if path == "/":
-        # The page may load pictures, sounds and data only from this app, never from the internet:
-        # text from an AI or an imported file cannot make the browser call another site.
-        response.headers["Content-Security-Policy"] = (
-            "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
-            "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
-        )
+        response.headers["Content-Security-Policy"] = PAGE_CSP
+        response.headers["X-Frame-Options"] = "DENY"  # older browsers that do not know frame-ancestors
+    elif path in WORKER_SCRIPTS:
+        response.headers["Content-Security-Policy"] = WORKER_CSP
     if path.startswith("/static/vendor/"):
         response.headers["Cache-Control"] = "public, max-age=86400"
     elif path == "/" or path.startswith("/static/") or path.startswith("/api/"):
@@ -482,6 +503,19 @@ def read_chats() -> dict:
     }
 
 
+def clean_messages(messages: list) -> list[dict]:
+    """Only user and assistant messages, only their role and text, the last MAX_CHAT_MESSAGES.
+    Used for every chat and mock that is saved, also the ones that come from an imported file."""
+    return [
+        {"role": m["role"], "content": str(m.get("content", ""))}
+        for m in messages
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+    ][-MAX_CHAT_MESSAGES:]
+
+
+MOCK_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
 class ChatSave(BaseModel):
     """Body of PUT /api/chats/{key}: the full chat, each message a {"role", "content"} object."""
 
@@ -502,9 +536,7 @@ def save_chat(key: str, body: ChatSave) -> dict:
     400 if the key is longer than 200 characters."""
     if len(key) > 200:
         raise HTTPException(400, "Key too long")
-    clean = [
-        {"role": m["role"], "content": str(m.get("content", ""))} for m in body.messages if m.get("role") in ("user", "assistant")
-    ][-MAX_CHAT_MESSAGES:]
+    clean = clean_messages(body.messages)
     with _lock:
         chats = read_chats()
         if clean:
@@ -671,11 +703,9 @@ def save_mock(mock_id: str, body: MockSave) -> dict:
     """Save or replace one mock interview. Returns its ID and the verdict found in it (None if there is none yet).
     Keeps only user and assistant messages, and only the last 200.
     400 if the ID is not 1 to 64 letters, digits, "_" or "-"."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", mock_id):
+    if not MOCK_ID_RE.fullmatch(mock_id):
         raise HTTPException(400, "Bad mock id")
-    messages = [
-        {"role": m["role"], "content": str(m.get("content", ""))} for m in body.messages if m.get("role") in ("user", "assistant")
-    ][-200:]
+    messages = clean_messages(body.messages)
     with _lock:
         mocks = read_mocks()
         mocks[mock_id] = {
@@ -827,8 +857,9 @@ def import_all(body: ImportBody) -> dict:
         save_progress(progress_mod.merge(read_progress(), local))
         chats = read_chats()
         for key, messages in (data.get("chats") or {}).items():
-            if key not in chats and isinstance(messages, list):
-                chats[key] = messages
+            clean = clean_messages(messages) if isinstance(messages, list) else []
+            if key not in chats and len(key) <= 200 and clean:
+                chats[key] = clean
                 added["chats"] += 1
         write_json(CHATS_FILE, chats)
         # The file can come from anywhere: take only exercises that pass the same static checks as a new one.
@@ -846,11 +877,25 @@ def import_all(body: ImportBody) -> dict:
         for key, mock in (data.get("mocks") or {}).items():
             if (
                 key not in mocks
+                and MOCK_ID_RE.fullmatch(key)
                 and isinstance(mock, dict)
                 and isinstance(mock.get("started"), str)
                 and isinstance(mock.get("messages"), list)
             ):
-                mocks[key] = mock
+                # Rebuilt like a saved mock: the page opens a mock by its id, and the verdict and gaps
+                # are worked out again here, not taken from the file.
+                messages = clean_messages(mock["messages"])
+                mode = str(mock.get("mode", ""))
+                scenario_id = mock.get("scenario_id")
+                mocks[key] = {
+                    "id": key,
+                    "mode": mode,
+                    "started": mock["started"][:40],
+                    "messages": messages,
+                    "verdict": verdict_of(messages),
+                    "scenario_id": scenario_id if isinstance(scenario_id, str) and scenarios.get(mode, scenario_id) else None,
+                    "gaps": scenarios.gaps_of(messages),
+                }
                 added["mocks"] += 1
         write_json(MOCKS_FILE, mocks)
         merged = read_progress()
@@ -1004,7 +1049,11 @@ app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
-def index() -> str:
-    """The page itself. The app token is written into the HTML here, so only this page can call /api (see require_token)."""
+def index(request: Request) -> str:
+    """The page itself. The app token is written into the HTML here, so only this page can call /api (see require_token).
+    Only a page load gets it: exercise code in a worker could otherwise fetch("/") and read the token
+    from the HTML. Browsers mark a page load with Sec-Fetch-Dest: document (no header = an old browser or a test)."""
+    if request.headers.get("sec-fetch-dest", "document") != "document":
+        raise HTTPException(403, "Open this address in the browser's address bar.")
     html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
     return html.replace("__API_TOKEN__", config.API_TOKEN).replace("__SLOT__", str(ACTIVE_SLOT))
