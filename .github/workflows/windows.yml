@@ -2,6 +2,10 @@ name: windows
 
 # Checks that a new Windows user can install and start the app with run.ps1 (what start.cmd calls),
 # then runs all tests on Windows.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
   pull_request:
@@ -10,6 +14,7 @@ on:
 jobs:
   first-run:
     runs-on: windows-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -20,6 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: First run of run.ps1 (fresh folder, no .venv, no .env)
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $p = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","run.ps1" `
@@ -27,9 +33,9 @@ jobs:
           $ok = $false
           for ($i = 0; $i -lt 300; $i++) {
             try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
-            catch { Start-Sleep -Seconds 1 }
+            catch { Start-Sleep -Seconds 1; if ($i % 15 -eq 0) { Write-Host "[$i s] waiting"; Get-Content out.txt -Tail 3 -ErrorAction SilentlyContinue } }
           }
-          Get-Content out.txt; Get-Content err.txt
+          Write-Host "--- out.txt"; Get-Content out.txt; Write-Host "--- err.txt"; Get-Content err.txt
           if (-not $ok) { throw "Server did not answer within 5 minutes" }
           $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/
           if ($page.StatusCode -ne 200) { throw "Home page returned $($page.StatusCode)" }
@@ -38,6 +44,7 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Second run reuses the install
+        timeout-minutes: 4
         shell: pwsh
         run: |
           $p = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","run.ps1" `
@@ -55,6 +62,7 @@ jobs:
 
   tests:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
