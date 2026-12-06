@@ -47,6 +47,7 @@ jobs:
           if ($r -ne "health=True home=True") { throw "App did not start: $r" }
           if (-not (Test-Path .env)) { throw ".env was not created" }
           if (-not (Test-Path .venv\requirements.sha256)) { throw "install stamp missing" }
+          $global:LASTEXITCODE = 0   # the server was stopped on purpose
       - name: Second run reuses the install
         timeout-minutes: 4
         shell: pwsh
@@ -65,6 +66,7 @@ jobs:
           Write-Host "Watcher: $r"
           if ($r -ne "health=True") { throw "Second start failed: $r" }
           if ((Get-Content out2.txt -Raw) -match "Installing packages") { throw "Second run installed packages again" }
+          $global:LASTEXITCODE = 0
 
   tests:
     runs-on: windows-latest
