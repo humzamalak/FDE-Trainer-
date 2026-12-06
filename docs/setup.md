@@ -3,7 +3,7 @@
 ## What you need
 
 - A Windows, macOS or Linux computer.
-- **Python 3.11 or newer.**
+- **Python 3.12 or newer.**
 - **Git** (to clone the repo).
 - **Internet only for the AI features.** Lessons, live examples, exercises, quizzes, drills and the Playground work offline: Pyodide, CodeMirror, KaTeX, marked, DOMPurify and highlight.js are bundled in `static/vendor/`.
 - **For the AI features, one of:** a local model through [Ollama](https://ollama.com) (free, runs on your own graphics card or Apple Silicon Mac), an Anthropic API key, or Claude Code with a Claude subscription. The lessons, exercises and quizzes work without any of them. See [Choose where the AI runs](#choose-where-the-ai-runs).
@@ -31,22 +31,15 @@
 ### Step 3 — Get the code
 
 ```powershell
+mkdir $HOME\Documents\Code -Force
 cd $HOME\Documents\Code
 git clone https://github.com/humzamalak/FDE-Trainer-.git fde-trainer
 cd fde-trainer
 ```
 
-### Step 4 — Get an API key
+### Step 4 — First run
 
-1. Go to https://console.anthropic.com/ and sign in.
-2. Add credit in **Billing**. Set a monthly spend limit (for example £10).
-3. Go to **API keys** and create a key. Copy it. It starts with `sk-ant-`.
-
-### Step 5 — First run
-
-**Easiest:** double-click `start.cmd` in the `fde-trainer` folder.
-
-Or, in PowerShell:
+Double-click `start.cmd` in the `fde-trainer` folder. Or, in PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1
@@ -56,38 +49,22 @@ The first run:
 - creates a virtual environment in `.venv`,
 - installs the packages from `requirements.txt` (and again automatically whenever that file changes after a `git pull`),
 - creates a `.env` file from `.env.example`,
-- opens the browser as soon as the server answers.
+- opens the browser at http://127.0.0.1:8765 as soon as the server answers. If it does not open, open that address yourself.
 
-### Step 6 — Add your key
+**To stop the app:** close the window, or press `Ctrl+C` in it.
+**To start it again later:** double-click `start.cmd` again. Setup does not repeat.
 
-Open `.env` in VS Code or Notepad. Paste your key after the `=`:
+### Step 5 — Choose where the AI runs (optional)
 
-```
-ANTHROPIC_API_KEY=sk-ant-your-key-here
-```
+The lessons, exercises and quizzes work without any AI. For the tutor, graded written tasks and mock interviews, open **Settings → Which AI answers** in the app and choose one:
+- **Claude API**: get a key at https://console.anthropic.com/ (add credit in **Billing** and set a monthly limit, then **API keys → Create key**; it starts with `sk-ant-`). Paste it in Settings.
+- **A local model** (free): see [Choose where the AI runs](#choose-where-the-ai-runs).
 
-Save the file.
+You do not need to edit `.env` or restart the app.
 
-### Step 7 — (Optional) Tell the tutor about you
+### Step 6 — Tell the tutor about you (optional)
 
-```powershell
-Copy-Item learner_profile.example.md learner_profile.md
-```
-
-Edit `learner_profile.md`: your role, what you are good at, what you are weak at, your goal. The tutor uses this to choose examples and the right level. Git ignores this file.
-
-### Step 8 — Run the app
-
-Double-click `start.cmd`, or:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\run.ps1
-```
-
-Your browser opens http://127.0.0.1:8765. If it does not, open that address yourself.
-
-**To stop the app:** press `Ctrl+C` in the PowerShell window.
-**To start it again later:** run the same command. Setup does not repeat.
+Use **Get started** on the dashboard, or copy `learner_profile.example.md` to `learner_profile.md` and edit it: your role, what you are good at, what you are weak at, your goal. Git ignores this file.
 
 ## Install and run on macOS or Linux
 

@@ -4,7 +4,7 @@
 | Problem | Fix |
 |---|---|
 | `run.ps1 cannot be loaded because running scripts is disabled` | Use `powershell -ExecutionPolicy Bypass -File .\run.ps1` |
-| `python` is not recognised | Reinstall Python and select "Add python.exe to PATH", or use `py` instead of `python` |
+| `python` is not recognised, or the Microsoft Store opens | Reinstall Python from python.org and select "Add python.exe to PATH". Then open a new window and run `start.cmd` again. If it still fails: Settings → Apps → Advanced app settings → App execution aliases, and turn off the two "python" items |
 | The page shows "The AI tutor is off" | Open **Settings → Which AI answers**. Paste an API key, or choose a local model. The Status column says what is missing |
 | "Local model error: cannot reach Ollama" | Start Ollama (it has an icon in the system tray on Windows), then ask again |
 | The local tutor is very slow (a few words per second) | Another program is using the graphics card. Close games, 3D tools and animated wallpapers. A model that does not fit the card's memory is slow too: choose a smaller one in Settings |

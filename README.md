@@ -13,12 +13,14 @@ A local, self-contained learning app that takes you from **"I cannot code"** to 
 
 ## Quick start (Windows)
 
-1. Install **Python 3.12+** (tick "Add python.exe to PATH") and **Git**.
-2. Clone the repo:
+1. Install **Python 3.12+** from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and **Git** from https://git-scm.com/download/win.
+2. Get the code. In PowerShell:
    ```powershell
+   mkdir $HOME\Documents\Code -Force
    cd $HOME\Documents\Code
    git clone https://github.com/humzamalak/FDE-Trainer-.git fde-trainer
    ```
+   No Git? On GitHub click **Code → Download ZIP**, and extract it to a folder. To update later you must download the ZIP again, so Git is better.
 3. Double-click **`start.cmd`** in the `fde-trainer` folder. The first run installs everything and opens the app at **http://127.0.0.1:8765**.
 4. Follow **Get started** on the dashboard. Its first step sets up the AI in **Settings → Which AI answers**: paste an Anthropic API key (from https://console.anthropic.com/), or choose a local model. No file to edit and no restart. The lessons and exercises work without any AI.
 5. Then tell the tutor about you, take the **placement test**, set your **study plan**, and start with **0. Start here → How to use this app**. After that, open **Today** each day.

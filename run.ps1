@@ -10,6 +10,9 @@ $Stamp = ".venv\requirements.sha256"
 $Url = "http://127.0.0.1:8765"
 
 if (-not (Test-Path $Python)) {
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python is not installed or not on PATH. Install Python 3.12+ from python.org and tick 'Add python.exe to PATH'." }
+    $v = & python -c "import sys; print(sys.version_info >= (3, 12))"
+    if ($v -ne "True") { throw "Python 3.12 or newer is needed. You have: $(& python --version 2>&1). Install a newer one from python.org." }
     Write-Host "Creating virtual environment..."
     python -m venv .venv
 }
@@ -26,7 +29,7 @@ if ($want -ne $have) {
 
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
-    Write-Host "Created .env - open it and add your ANTHROPIC_API_KEY for the AI features."
+    Write-Host "Created .env. To use the AI features, open Settings in the app (no need to edit .env)."
 }
 
 # Open the browser in the background as soon as /api/health answers (max 60 s).
