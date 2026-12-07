@@ -8,7 +8,26 @@
 - **Internet only for the AI features.** Lessons, live examples, exercises, quizzes, drills and the Playground work offline: Pyodide, CodeMirror, KaTeX, marked, DOMPurify and highlight.js are bundled in `static/vendor/`.
 - **For the AI features, one of:** a local model through [Ollama](https://ollama.com) (free, runs on your own graphics card or Apple Silicon Mac), an Anthropic API key, or Claude Code with a Claude subscription. The lessons, exercises and quizzes work without any of them. See [Choose where the AI runs](#choose-where-the-ai-runs).
 
-## Install and run on Windows (step by step)
+## Windows installer
+
+The easiest way on Windows. You do not need Python or Git.
+
+1. Download **FDE-Trainer-Setup-<version>.exe** from the [Releases page](https://github.com/humzamalak/FDE-Trainer-/releases).
+2. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the installer is not signed with a paid certificate). It installs for your user only, to `%LOCALAPPDATA%\Programs\FDE Trainer`, and needs no admin rights.
+3. Start **FDE Trainer** from the Start menu or the desktop shortcut. A window shows the address and your data folder, and the browser opens http://127.0.0.1:8765. Keep the window open while you study. Close it to stop the app. If the app already runs, the shortcut only opens the browser.
+
+| | |
+|---|---|
+| Your data and settings | `%LOCALAPPDATA%\FDE Trainer` (`data\`, `.env`, `learner_profile.md`). Start menu → FDE Trainer → **Your data folder** |
+| Update | Download and run the new installer. Your data stays |
+| Uninstall | Windows Settings → Apps → FDE Trainer. Your data folder stays; delete it yourself to remove everything |
+| Move from the source-code version | Your progress is also kept by the browser, so it usually comes back. To be sure: in the old app, **Settings → Export all my data**; in the new app, import that file. Or copy the old `data` folder to `%LOCALAPPDATA%\FDE Trainer\data` before the first start |
+
+Not in the installer: voice (microphone and spoken replies) and the scripts in `scripts/` (local model setup). For those, use the source-code install below. The AI features work as usual: set them in **Settings → Which AI answers**.
+
+Who builds it: GitHub Actions (`.github/workflows/windows-installer.yml`) builds the installer on every push, installs it on a clean Windows machine, uses the app, and uninstalls it. A tag `v1.2.3` publishes it on the Releases page. To build it yourself on Windows: `pip install pyinstaller`, `pyinstaller packaging/windows/fde_trainer.spec`, then `iscc packaging\windows\installer.iss` (Inno Setup 6).
+
+## Install and run on Windows from the source code (step by step)
 
 ### Step 1 — Install Python
 

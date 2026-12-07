@@ -1,0 +1,107 @@
+name: windows-installer
+
+# Builds FDE-Trainer-Setup-<version>.exe, installs it on a clean Windows machine, uses the app,
+# and uninstalls it. The installer is kept as a build artifact (Actions tab -> this run -> Artifacts).
+# A tag v1.2.3 also publishes it on the GitHub Releases page.
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # only used by the release step, on a tag
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.Substring(1) } else {
+            (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Install build tools
+        run: |
+          pip install -r requirements.txt pyinstaller==6.22.3 playwright==1.63.0
+          python -m playwright install chromium
+      - name: Build the app folder (PyInstaller)
+        run: pyinstaller packaging/windows/fde_trainer.spec --noconfirm --distpath dist --workpath build
+      - name: Build the installer (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          } else { $iscc = "iscc" }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed" }
+          Get-ChildItem dist\*.exe | Format-Table Name, Length
+
+      - name: Install it (silent, current user)
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\FDE-Trainer-Setup-*.exe)[0].FullName
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\FDE Trainer\FDE Trainer.exe"
+          if (-not (Test-Path $exe)) { throw "Not installed: $exe" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FDE Trainer\FDE Trainer.lnk")) { throw "No Start menu shortcut" }
+          Write-Host "Installed: $exe"
+
+      - name: Start the installed app and use it
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          FDE_NO_BROWSER: "1"
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\FDE Trainer\FDE Trainer.exe"
+          $p = Start-Process $exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
+            catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ok) { throw "The installed app did not answer within 90 s" }
+          Write-Host "Started in about $i s"
+          python packaging/windows/smoke_test.py "$env:LOCALAPPDATA\FDE Trainer\data"
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
+          # A second start must not start a second server: it only opens the browser and ends.
+          $q = Start-Process $exe -PassThru -Wait
+          if ($q.ExitCode -ne 0) { throw "Second start returned $($q.ExitCode)" }
+          if ($p.HasExited) { throw "The first app stopped" }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\FDE Trainer\data") { throw "Data was written in the program folder" }
+          Stop-Process -Id $p.Id -Force
+
+      - name: Uninstall keeps your data
+        shell: pwsh
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\FDE Trainer\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$env:LOCALAPPDATA\Programs\FDE Trainer\FDE Trainer.exe") { throw "Uninstall left the program" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\FDE Trainer\data\progress.json")) { throw "Uninstall deleted the data" }
+          Write-Host "Uninstalled; data kept"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FDE-Trainer-Setup-${{ steps.v.outputs.version }}
+          path: dist/FDE-Trainer-Setup-*.exe
+          retention-days: 30
+
+      - name: Publish on the Releases page (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist\FDE-Trainer-Setup-*.exe).FullName --title "FDE Trainer $env:GITHUB_REF_NAME" --notes "Windows installer. Download FDE-Trainer-Setup-*.exe below and run it."

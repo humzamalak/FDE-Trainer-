@@ -11,7 +11,17 @@ A local, self-contained learning app that takes you from **"I cannot code"** to 
 - **Spaced repetition** for exercises, quiz questions and flashcards; a review queue; a **placement test** and **skill map**; a **24-week plan** that shows whether you are ahead or behind; project milestone checklists; a **job search tracker**; study streak and time. Progress is saved on disk and in the browser.
 - Works **offline**: Python (Pyodide with pandas), SQLite, the editor and the maths renderer are bundled. Only the AI features use the internet, and with a local model they do not need it either.
 
-## Quick start (Windows)
+## Install on Windows (easiest)
+
+1. Download **FDE-Trainer-Setup-<version>.exe** from the [Releases page](https://github.com/humzamalak/FDE-Trainer-/releases).
+2. Run it. Windows can show "Windows protected your PC", because the installer is not signed: click **More info**, then **Run anyway**. No admin rights are needed.
+3. Start **FDE Trainer** from the Start menu. A small window opens (keep it open; close it to stop the app) and your browser opens the app.
+4. Follow **Get started** on the dashboard (step 4 below).
+
+Your progress and settings are in `%LOCALAPPDATA%\FDE Trainer` (Start menu → FDE Trainer → **Your data folder**). To update, run the new installer: your data stays. Uninstall (Windows Settings → Apps) also keeps your data. You do not need Python or Git. Details: [Windows installer](docs/setup.md#windows-installer).
+
+## Quick start from the source code (Windows)
+
 
 1. Install **Python 3.12+** from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and **Git** from https://git-scm.com/download/win.
 2. Get the code. In PowerShell:

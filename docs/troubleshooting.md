@@ -3,6 +3,8 @@
 
 | Problem | Fix |
 |---|---|
+| "Windows protected your PC" when you run the installer | The installer is not signed. Click **More info**, then **Run anyway** |
+| The installed app says "Cannot start on port 8765" | Another program uses that port (often a second copy started from the source code with `start.cmd`). Close it and start FDE Trainer again |
 | `run.ps1 cannot be loaded because running scripts is disabled` | Use `powershell -ExecutionPolicy Bypass -File .\run.ps1` |
 | `python` is not recognised, or the Microsoft Store opens | Reinstall Python from python.org and select "Add python.exe to PATH". Then open a new window and run `start.cmd` again. If it still fails: Settings → Apps → Advanced app settings → App execution aliases, and turn off the two "python" items |
 | The page shows "The AI tutor is off" | Open **Settings → Which AI answers**. Paste an API key, or choose a local model. The Status column says what is missing |
