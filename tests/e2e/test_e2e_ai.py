@@ -754,6 +754,25 @@ def test_written_task_score_is_saved_and_a_low_score_goes_to_review(ai, server):
     assert row.locator("a").get_attribute("href") == f"#/lesson/{WRITTEN_1}"
 
 
+def test_grade_with_single_line_breaks_keeps_one_line_per_rubric_item(ai, server):
+    """A local model writes the grade with single line breaks: each line must stay its own line."""
+    grade = "Score: 0/10\nAsks about the problem: Not met\nAsks how the work is done: Not met\n- Ask what happens today.\n- Ask for a number."
+    fake_tutor(ai, lambda body: grade)
+    open_lesson(ai, server, WRITTEN_1)
+    card = written_card(ai, "The first five questions")
+    card.locator("textarea").fill(ANSWER)
+    card.get_by_role("button", name="Submit for grading").click()
+    feedback = card.locator(".feedback")
+    feedback.locator("li", has_text="Ask for a number.").wait_for()
+    assert feedback.locator("p").first.inner_text() == "Score: 0/10"
+    lines = feedback.locator("p").nth(1).inner_text().splitlines()
+    assert lines == ["Asks about the problem: Not met", "Asks how the work is done: Not met"]
+    assert feedback.locator("li").count() == 2
+    ai.reload()  # the saved grade is drawn the same way
+    written_card(ai, "The first five questions").locator(".feedback li").nth(1).wait_for()
+    assert written_card(ai, "The first five questions").locator(".feedback p").first.inner_text() == "Score: 0/10"
+
+
 def test_written_reply_without_a_score_is_kept_and_an_error_reply_is_not_saved(ai, server):
     key = f"{WRITTEN_2}#wr-summarise-a-long-answer"
     grade = {"text": "A fair summary. I cannot give it a number today."}
