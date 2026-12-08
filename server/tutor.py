@@ -246,7 +246,7 @@ def stream_reply(
     fixed = len(llm.flatten(build_system(mode, None, None, scenario=scenario))) + sum(len(text) + 2 for text in extra)
     room = focus.local_room(fixed)
     context = (context or "")[: room * 2 // 5] or None
-    history = focus.trim_history(clean_history(messages, limit=12), room * 3 // 10)
+    history = focus.trim_history(clean_history(messages), room * 3 // 10)  # the size budget decides, not a fixed count
     used = len(context or "") + sum(len(m["content"]) for m in history)
     question = history[-1]["content"][:1500] + "\n" + (context or "")[:800]
     system = build_system(mode, lesson, context, max(1500, room - used - 300), query=question, scenario=scenario)

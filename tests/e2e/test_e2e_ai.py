@@ -23,6 +23,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect  # noqa: E402
 
 PY = "01-python-from-zero"
 WRITTEN_1 = "14-weekly-customer-practice/01-what-problem-are-we-solving"
@@ -725,7 +726,7 @@ def test_written_task_score_is_saved_and_a_low_score_goes_to_review(ai, server):
     assert body["mode"] == "review" and body["lesson_id"] == WRITTEN_1
     assert "Task: The first five questions" in body["context"] and "Rubric:" in body["context"]
     assert last_text(body).startswith('Grade my answer. Start with a line "Score: N/10".') and last_text(body).endswith(ANSWER)
-    assert card.locator("details", has_text="Model answer").is_visible()  # after your own answer, not before
+    expect(card.locator("details", has_text="Model answer")).to_be_visible()  # after your own answer, not before
     assert submit.is_enabled()
 
     ai.goto(server["url"] + "/#/review")

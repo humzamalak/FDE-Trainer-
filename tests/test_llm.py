@@ -210,3 +210,10 @@ def test_generate_exercise_with_claude_code(claude_code):
     assert generate_exercise(None, "same") == {"exercise": GOOD_EXERCISE}
     args = seen()["args"]
     assert json.loads(args[args.index("--json-schema") + 1])["type"] == "object"
+
+
+def test_local_model_stays_loaded_between_turns(monkeypatch):
+    """Ollama unloads a model after 5 idle minutes by default; the app asks for 30."""
+    monkeypatch.setenv("LOCAL_MODEL", "gemma4:12b")
+    monkeypatch.setattr(llm, "local_capabilities", lambda model: [])
+    assert llm._local_body("system", [], stream=True)["keep_alive"] == "30m"
