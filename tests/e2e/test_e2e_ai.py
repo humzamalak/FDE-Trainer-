@@ -23,6 +23,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect  # noqa: E402
 
 PY = "01-python-from-zero"
 WRITTEN_1 = "14-weekly-customer-practice/01-what-problem-are-we-solving"
@@ -725,7 +726,7 @@ def test_written_task_score_is_saved_and_a_low_score_goes_to_review(ai, server):
     assert body["mode"] == "review" and body["lesson_id"] == WRITTEN_1
     assert "Task: The first five questions" in body["context"] and "Rubric:" in body["context"]
     assert last_text(body).startswith('Grade my answer. Start with a line "Score: N/10".') and last_text(body).endswith(ANSWER)
-    assert card.locator("details", has_text="Model answer").is_visible()  # after your own answer, not before
+    expect(card.locator("details", has_text="Model answer")).to_be_visible()  # after your own answer, not before
     assert submit.is_enabled()
 
     ai.goto(server["url"] + "/#/review")
@@ -751,6 +752,25 @@ def test_written_task_score_is_saved_and_a_low_score_goes_to_review(ai, server):
     row = ai.locator("#main li", has_text="The first five questions")
     assert "3/10" in row.inner_text()
     assert row.locator("a").get_attribute("href") == f"#/lesson/{WRITTEN_1}"
+
+
+def test_grade_with_single_line_breaks_keeps_one_line_per_rubric_item(ai, server):
+    """A local model writes the grade with single line breaks: each line must stay its own line."""
+    grade = "Score: 0/10\nAsks about the problem: Not met\nAsks how the work is done: Not met\n- Ask what happens today.\n- Ask for a number."
+    fake_tutor(ai, lambda body: grade)
+    open_lesson(ai, server, WRITTEN_1)
+    card = written_card(ai, "The first five questions")
+    card.locator("textarea").fill(ANSWER)
+    card.get_by_role("button", name="Submit for grading").click()
+    feedback = card.locator(".feedback")
+    feedback.locator("li", has_text="Ask for a number.").wait_for()
+    assert feedback.locator("p").first.inner_text() == "Score: 0/10"
+    lines = feedback.locator("p").nth(1).inner_text().splitlines()
+    assert lines == ["Asks about the problem: Not met", "Asks how the work is done: Not met"]
+    assert feedback.locator("li").count() == 2
+    ai.reload()  # the saved grade is drawn the same way
+    written_card(ai, "The first five questions").locator(".feedback li").nth(1).wait_for()
+    assert written_card(ai, "The first five questions").locator(".feedback p").first.inner_text() == "Score: 0/10"
 
 
 def test_written_reply_without_a_score_is_kept_and_an_error_reply_is_not_saved(ai, server):

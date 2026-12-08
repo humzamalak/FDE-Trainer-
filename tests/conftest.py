@@ -9,6 +9,14 @@ AI_SETTINGS = (
 
 
 @pytest.fixture(autouse=True)
+def temporary_data_folder(monkeypatch, tmp_path):
+    """No test writes to your own data/ folder (usage.json, progress.json, ...)."""
+    from server import config
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+
+
+@pytest.fixture(autouse=True)
 def default_ai_settings(monkeypatch):
     for name in AI_SETTINGS:
         monkeypatch.delenv(name, raising=False)

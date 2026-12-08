@@ -22,6 +22,16 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 // Protect $...$ and $$...$$ from the Markdown parser, then render them with KaTeX.
 // \$ is an escaped dollar sign (money), not maths. It can also be inside a formula:
 // $16 \times \$3 = \$48$. Code spans and fences are left alone.
+// A grade from the AI, as Markdown. A small local model often puts only one line break between
+// the score line and the rubric lines; Markdown joins such lines into one paragraph. Here each line
+// stays a line: a blank line after the score, and a hard line break at every other single break
+// (not inside code).
+export function gradeMarkdown(text) {
+  return (text || "").split(/(```[\s\S]*?```)/g).map((part, i) => (i % 2 ? part : part
+    .replace(/^(\s*\**Score:[^\n]*)\n(?!\n)/im, "$1\n\n")
+    .replace(/([^\n])\n(?=[^\n])/g, "$1  \n"))).join("");
+}
+
 export function renderMarkdown(md, target) {
   const stash = [];
   // Step 1: swap each formula for a @@MATHn@@ marker. The split keeps the code parts at the odd

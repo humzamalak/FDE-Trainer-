@@ -1,0 +1,86 @@
+name: windows
+
+# Checks that a new Windows user can install and start the app with run.ps1 (what start.cmd calls),
+# then runs all tests on Windows.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  first-run:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: First run of run.ps1 (fresh folder, no .venv, no .env), the way start.cmd runs it
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          # A watcher checks the app, writes the result, then stops the server so run.ps1 returns.
+          $w = Start-Job -ScriptBlock {
+            $ok = $false
+            for ($i = 0; $i -lt 480; $i++) {
+              try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            $home_ok = $false
+            if ($ok) { try { $home_ok = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/).StatusCode -eq 200 } catch {} }
+            Start-Sleep -Seconds 2
+            Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+            "health=$ok home=$home_ok"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 2>&1 | Tee-Object -FilePath out1.txt
+          $r = Receive-Job $w -Wait
+          Write-Host "Watcher: $r"
+          if ($r -ne "health=True home=True") { throw "App did not start: $r" }
+          if (-not (Test-Path .env)) { throw ".env was not created" }
+          if (-not (Test-Path .venv\requirements.sha256)) { throw "install stamp missing" }
+          $global:LASTEXITCODE = 0   # the server was stopped on purpose
+      - name: Second run reuses the install
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $w = Start-Job -ScriptBlock {
+            $ok = $false
+            for ($i = 0; $i -lt 120; $i++) {
+              try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+            "health=$ok"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 2>&1 | Tee-Object -FilePath out2.txt
+          $r = Receive-Job $w -Wait
+          Write-Host "Watcher: $r"
+          if ($r -ne "health=True") { throw "Second start failed: $r" }
+          if ((Get-Content out2.txt -Raw) -match "Installing packages") { throw "Second run installed packages again" }
+          $global:LASTEXITCODE = 0
+
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q --ignore=tests/e2e
+      - run: python -m playwright install chromium
+      - run: python -m pytest -q tests/e2e

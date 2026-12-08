@@ -3,7 +3,7 @@
 import { el, perFrame } from "./dom.js";
 import { api, authFetch, replyFailed, saveProgress, streamTutor } from "./api.js";
 import { makeEditor, refreshEditors } from "./editor.js";
-import { renderMarkdown } from "./markdown.js";
+import { gradeMarkdown, renderMarkdown } from "./markdown.js";
 import { loadingText, runner, showResult } from "./runner.js";
 import { state } from "./state.js";
 import { askTutor } from "./tutor.js";
@@ -174,7 +174,7 @@ export function practicePanel(lesson) {
   const answer = el("textarea", { class: "answer", "aria-label": "Explain this lesson in your own words", placeholder: "In your own words: what is the main idea of this lesson, when would you use it, and what is one mistake to avoid?" });
   answer.value = saved?.answer || "";
   const feedback = el("div", { class: "feedback", "aria-live": "polite" });
-  if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(saved.feedback, feedback); }
+  if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(gradeMarkdown(saved.feedback), feedback); }
   let keptGrade = saved?.feedback || ""; // the newest grade that is saved, also one from this visit
   const submit = el("button", { class: "btn primary", disabled: !state.tutorReady }, "Check my explanation");
   submit.onclick = async () => {
@@ -182,7 +182,7 @@ export function practicePanel(lesson) {
     submit.disabled = true;
     feedback.classList.add("show");
     feedback.textContent = "Checking…";
-    const draw = perFrame((t) => renderMarkdown(t, feedback));
+    const draw = perFrame((t) => renderMarkdown(gradeMarkdown(t), feedback));
     try {
       const text = await streamTutor({
         mode: "review", lessonId: lesson.id,

@@ -4,7 +4,7 @@
 import { el, perFrame, safeStorage } from "./dom.js";
 import { replyFailed, reviewItem, saveProgress, streamTutor, trySave } from "./api.js";
 import { makeEditor } from "./editor.js";
-import { inlineMd, renderMarkdown } from "./markdown.js";
+import { gradeMarkdown, inlineMd, renderMarkdown } from "./markdown.js";
 import { loadingText, runner, showResult } from "./runner.js";
 import { state } from "./state.js";
 import { askTutor } from "./tutor.js";
@@ -186,7 +186,7 @@ export function writtenWidget(block) {
     draftTimer = setTimeout(() => writeDraft(block.id, answer.value === (state.progress.written[block.id]?.answer ?? "") ? null : answer.value), 400);
   });
   const feedback = el("div", { class: "feedback", "aria-live": "polite" });
-  if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(saved.feedback, feedback); }
+  if (saved?.feedback) { feedback.classList.add("show"); renderMarkdown(gradeMarkdown(saved.feedback), feedback); }
   // The model answer opens only after you wrote your own answer: reading it first teaches little.
   const model = el("details", { class: "schema", style: "display:none" }, el("summary", {}, "Model answer (compare it with yours)"));
   if (block.model) {
@@ -216,7 +216,7 @@ export function writtenWidget(block) {
     submit.disabled = true;
     feedback.classList.add("show");
     feedback.textContent = "Grading…";
-    const draw = perFrame((t) => renderMarkdown(t, feedback));
+    const draw = perFrame((t) => renderMarkdown(gradeMarkdown(t), feedback));
     try {
       const text = await streamTutor({
         mode: "review",

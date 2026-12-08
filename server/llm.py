@@ -221,6 +221,9 @@ def _local_body(system: str, messages: list[dict], stream: bool, temperature: fl
         "messages": [{"role": "system", "content": system}, *messages],
         "stream": stream,
         "options": {"num_ctx": config.local_context(), "num_predict": config.local_max_tokens()},
+        # Keep the model in memory for 30 minutes (Ollama's default is 5): a pause to think in a lesson
+        # or a mock must not make the next reply wait for the model to load again.
+        "keep_alive": "30m",
     }
     if temperature is not None:
         body["options"]["temperature"] = temperature
