@@ -61,7 +61,7 @@ export async function aiCard() {
     // The local model: the ones Ollama has on this computer.
     let local;
     if (s.local_models === null) {
-      local = el("span", { class: "muted" }, "Ollama is not running. Start it (or install it from ollama.com), then reload this page.");
+      local = el("span", { class: "muted" }, s.ollama_problem || "Ollama is not running. Start it (or install it from ollama.com), then reload this page.");
     } else if (!s.local_models.length) {
       local = el("span", { class: "muted" }, "Ollama has no model yet. In a terminal: ollama pull gemma4:12b (or see Setup, Local model).");
     } else {

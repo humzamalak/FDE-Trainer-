@@ -16,7 +16,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from server import config, llm, usage
+from server import config, llm, ollama, usage
 
 ON_OFF = ("on", "off")
 MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}")
@@ -125,11 +125,13 @@ def read() -> dict:
     """Everything the Settings page and the first-run guide show. No secret values."""
     ai = llm.status()
     models = local_models()
+    # Ollama installed but not running (after a restart of the computer, or an Ollama update): start it.
+    down = (ollama.start() or "Ollama answers now. Reload this page.") if models is None else None
     backends = {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS}
     # A model name alone does not make the local backend ready: Ollama must answer and have that model.
     if backends["local"]["problem"] is None:
         if models is None:
-            backends["local"]["problem"] = "Ollama is not running. Start it, then reload this page."
+            backends["local"]["problem"] = down
         elif config.local_model() not in {m["name"] for m in models}:
             backends["local"]["problem"] = f"The model {config.local_model()} is not downloaded. Choose one from the list."
     for feature in ai["features"].values():
@@ -140,6 +142,7 @@ def read() -> dict:
         "backends": backends,
         "local_model": config.local_model(),
         "local_models": models,
+        "ollama_problem": down,
         "api_model": config.model(),
         "api_key_set": config.api_key_present(),
         "budget": config.monthly_budget_usd(),
