@@ -498,7 +498,9 @@ def test_progress_file_with_unknown_keys_and_old_block_ids_is_read_and_kept(brow
     }
     (scratch.data / "progress.json").write_text(json.dumps(old), encoding="utf-8")
     with visit(browser, scratch.url) as (pg, errors):
-        assert pg.locator("#sidebar .track-title", has_text="Python from zero").locator(".track-count").inner_text().startswith("1/")
+        assert (
+            pg.locator("#sidebar .track-title", has_text="Python from zero").locator(".track-count").inner_text().startswith("1/")
+        )
         open_lesson(pg, LOOPS)
         card = pg.locator(".block-card").filter(has_text="Sum of even numbers")
         assert "return 0" in card.locator(".CodeMirror").first.evaluate("node => node.CodeMirror.getValue()")
