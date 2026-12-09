@@ -151,7 +151,8 @@ def test_tutor_answer_comes_from_the_model_with_the_lesson_and_the_history(page,
     first.locator("li", has_text="two").wait_for()
     assert "Fake reply 1" in first.inner_text() and first.locator("em").count() == 1  # Markdown, drawn
     ask(page, "And how do I add an item?")
-    replies(page).filter(has_text="Fake reply 2").wait_for()
+    expect(replies(page)).to_have_count(2)
+    expect(replies(page).last).to_contain_text("Fake reply 2", timeout=60000)
 
     assert len(fake.requests) == 2
     one, two = fake.requests
@@ -163,8 +164,11 @@ def test_tutor_answer_comes_from_the_model_with_the_lesson_and_the_history(page,
 
     chats = wait_data(page, app, "chats.json", lambda d: len(d[lesson]) == 4)
     assert chats[lesson][2]["content"] == "And how do I add an item?"
-    page.reload()  # the chat comes back
-    page.locator("#tutorToggle").click()
+    with page.expect_response(lambda r: "/api/chats/" in r.url):
+        page.reload()  # the chat comes back
+    page.locator('article [data-point="mark-done"]').wait_for()
+    if not page.locator("#tutor").is_visible():
+        page.click("#tutorToggle")
     replies(page).filter(has_text="Fake reply 2").wait_for()
     usage = read_data(app, "usage.json", {})
     assert usage, "the calls were not counted in usage.json"
@@ -206,8 +210,9 @@ def test_written_task_is_graded_by_the_model_against_the_rubric(page, app, fake)
     card = page.locator(".block-card").filter(has_text="The first five questions")
     card.locator("textarea").fill(ANSWER)
     card.get_by_role("button", name="Submit for grading").click()
-    card.locator(".feedback", has_text="Score: 7/10").wait_for()
-    assert card.locator(".feedback li").count() == 2
+    # The grade streams in: wait for its last line, not only its first.
+    card.locator(".feedback li", has_text="Ask for a number next time.").wait_for()
+    assert card.locator(".feedback li").count() == 2 and "Score: 7/10" in card.locator(".feedback").inner_text()
     saved = wait_data(page, app, "progress.json", lambda p: p["written"][key]["feedback"])["written"][key]
     assert saved["answer"] == ANSWER and saved["feedback"].startswith("Score: 7/10")
 

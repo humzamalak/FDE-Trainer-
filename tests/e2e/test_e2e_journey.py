@@ -63,7 +63,12 @@ def test_fresh_install_to_tutor_answer_then_export_and_import_into_a_new_profile
     page.click("#tutorToggle")
     page.locator("#tutorInput").fill("What is a list?")
     page.locator("#tutorInput").press("Enter")
-    page.locator("#tutorLog .msg.assistant", has_text="Fake reply 1").wait_for()
+    page.locator("#tutorLog .msg.assistant li", has_text="two").wait_for()  # the end of the streamed reply
+    for _ in range(100):  # the chat is saved after the reply ends
+        chats = server["data"] / "chats.json"
+        if chats.exists() and LESSON in json.loads(chats.read_text(encoding="utf-8") or "{}"):
+            break
+        page.wait_for_timeout(100)
     assert FAKE.requests and FAKE.requests[-1].backend == "local"
     page.locator(".lesson-nav button", has_text="Mark lesson complete").click()
     page.locator(".open-items").get_by_role("button", name="Mark complete anyway").click()
@@ -90,9 +95,11 @@ def test_fresh_install_to_tutor_answer_then_export_and_import_into_a_new_profile
     slot2 = server["data"] / "slots" / "2"
     assert LESSON in json.loads((slot2 / "progress.json").read_text())["lessons"]
     assert LESSON in json.loads((slot2 / "chats.json").read_text())
-    page.goto(f"{server['url']}/#/lesson/{LESSON}")
+    with page.expect_response(lambda r: "/api/chats/" in r.url):
+        page.goto(f"{server['url']}/#/lesson/{LESSON}")
     page.locator(".lesson-nav button", has_text="Completed").wait_for()
-    page.click("#tutorToggle")
+    if not page.locator("#tutor").is_visible():
+        page.click("#tutorToggle")
     page.locator("#tutorLog .msg.assistant", has_text="Fake reply 1").wait_for()  # the chat came with it
 
     # 6. The AI setting is for the whole app: profile 2 has the tutor too. Profile 1 is unchanged.
