@@ -29,7 +29,9 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def server(tmp_path_factory):
+def server(tmp_path_factory, request):
+    """The app with an empty data folder. A test file can change its settings with
+    @pytest.mark.parametrize("server", [{...settings...}], indirect=True)."""
     data_dir = tmp_path_factory.mktemp("data")
     port = _free_port()
     env = {
@@ -44,8 +46,9 @@ def server(tmp_path_factory):
         "FDE_ENV_FILE": str(data_dir / "test.env"),
         "FDE_PROFILE_FILE": str(data_dir / "profile.md"),
     }
-    for name in ("AI_BACKEND_TUTOR", "AI_BACKEND_GRADING", "AI_BACKEND_MOCK", "AI_BACKEND_GENERATE"):
+    for name in ("AI_BACKEND_TUTOR", "AI_BACKEND_GRADING", "AI_BACKEND_MOCK", "AI_BACKEND_GENERATE", "ANTHROPIC_BASE_URL"):
         env[name] = ""  # your own .env must not change what the tests see
+    env.update(getattr(request, "param", None) or {})
     # Log to a file, not a pipe: nobody reads a pipe while the tests run, and once its
     # buffer fills (quickly on Windows) uvicorn blocks on its next access-log line.
     log_path = data_dir / "server.log"
@@ -68,7 +71,7 @@ def server(tmp_path_factory):
         proc.kill()
         log.close()
         pytest.fail("server did not start: " + log_path.read_text(errors="replace"))
-    yield {"url": url, "data": data_dir}
+    yield {"url": url, "data": data_dir, "log": log_path, "env": getattr(request, "param", None) or {}}
     proc.terminate()
     proc.wait(timeout=10)
     log.close()

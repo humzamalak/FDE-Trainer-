@@ -1,6 +1,6 @@
 // Dashboard (the start page): the numbers for today, the Get started guide, the study plan,
 // the skill map, and every track with its lessons.
-import { $, el, formatDuration, plural, routeGuard, safeStorage } from "../dom.js";
+import { $, el, formatDuration, localDate, plural, routeGuard, safeStorage } from "../dom.js";
 import { api, saveProgress, trySave } from "../api.js";
 import { renderMarkdown } from "../markdown.js";
 import { allLessons, lessonDone, state } from "../state.js";
@@ -154,7 +154,7 @@ function setAsideNotice(names) {
 // 24-week plan: where you should be today at your hours per week, and whether you are ahead or behind.
 function planCard(plan) {
   if (!plan) {
-    const start = el("input", { type: "date", "aria-label": "Plan start date", value: new Date().toISOString().slice(0, 10) });
+    const start = el("input", { type: "date", "aria-label": "Plan start date", value: localDate() });
     const hours = el("input", { type: "number", min: "3", max: "40", step: "1", "aria-label": "Hours per week", value: String(DEFAULT_WEEKLY_HOURS), style: "width:5em" });
     return el("div", { class: "card", id: "planCard" }, el("h2", {}, "Your study plan"),
       el("p", { class: "small" }, "The tracks are planned for 24 weeks at about 10 hours per week. Set your start date and your real hours per week. The dashboard then shows where you should be and whether you are ahead or behind."),

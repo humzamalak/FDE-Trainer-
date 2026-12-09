@@ -1,7 +1,7 @@
 // Placement test: a short quiz across every skill. The result fills the skill map and says
 // where to start, so you do not repeat what you already know.
 
-import { $, el, routeGuard } from "../dom.js";
+import { $, el, localDate, routeGuard } from "../dom.js";
 import { api, reviewItem, saveProgress, trySave } from "../api.js";
 import { inlineMd } from "../markdown.js";
 import { state } from "../state.js";
@@ -45,7 +45,7 @@ export async function renderPlacement() {
     // Start at the first track (in study order) whose skill you have not shown yet.
     const start = state.curriculum.find((t) => !t.id.startsWith("00-") && (scores[t.skill] ?? 0) < PASS) || state.curriculum[0];
     const ok = await trySave(result, async () => {
-      await saveProgress("placement", null, { date: new Date().toISOString().slice(0, 10), skills: scores, start_track: start.id });
+      await saveProgress("placement", null, { date: localDate(), skills: scores, start_track: start.id });
       // Wrong answers go into spaced repetition, so they come back in Review.
       for (const [key, a] of Object.entries(answers)) if (!a.correct) await reviewItem(key, 1);
     });

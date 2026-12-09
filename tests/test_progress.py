@@ -135,3 +135,26 @@ def test_review_survives_a_damaged_state_and_caps_the_interval():
     assert state["reps"] == 1 and state["interval"] == 1
     long = review({"reps": 30, "interval": 3000, "ease": 3.0, "last": "2026-01-01"}, 5, today)
     assert long["interval"] == MAX_INTERVAL_DAYS
+
+
+def test_done_date_is_the_date_on_this_computers_calendar(monkeypatch):
+    """The page saves when a lesson was done in UTC. 04:30 UTC on 10 December is still 9 December in New York."""
+    import time
+    from datetime import date
+
+    from server.progress import done_date
+
+    if not hasattr(time, "tzset"):
+        import pytest
+
+        pytest.skip("time.tzset is not on Windows")
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        assert done_date("2026-12-10T04:30:00.000Z") == date(2026, 12, 9)
+        assert done_date("2026-12-10") == date(2026, 12, 10)
+        assert done_date("2026-12-10T04:30:00") == date(2026, 12, 10)  # no zone: taken as it is
+        assert done_date(True) is None and done_date("soon") is None
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

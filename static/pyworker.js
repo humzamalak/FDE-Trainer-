@@ -117,6 +117,11 @@ onmessage = async (event) => {
       self.packagesLoaded = true;
       postMessage({ type: "packages-loaded", id });
     }
+    // zoneinfo needs the time zone data (tzdata, bundled, small). Pyodide has no system time zone files.
+    if (/^\s*(import|from)\s+zoneinfo\b/m.test(source) && !self.tzLoaded) {
+      await pyodide.loadPackage("tzdata");
+      self.tzLoaded = true;
+    }
     // The code goes in as Python variables, not inside Python source text, so it needs no escaping.
     pyodide.globals.set("_code", code);
     pyodide.globals.set("_tests", tests || "");

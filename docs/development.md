@@ -24,6 +24,10 @@ ruff check . ; ruff format --check . ; mypy
 | `test_generate.py` | Exercise generation with a fake API client |
 | `test_vendor.py` | Bundled libraries match their hashes; no external URLs |
 | `e2e/test_browser.py` | Real browser with the internet blocked: exercises, SQL, JS, async, progress restore, mobile menu |
+| `e2e/test_e2e_fullstack.py` | Every AI feature from the browser through the app server to a fake model (`e2e/fake_ai.py`, speaks Ollama and the Claude API), on 3 set-ups: all local, all API, mixed |
+| `e2e/test_e2e_journey.py` | A fresh install: choose the local model in Settings, ask the tutor, export, import into a new profile |
+| `e2e/test_e2e_every_lesson.py` | Every exercise passes with its own solution and every example runs, in the browser (Pyodide, sql.js, JS) |
+| `e2e/test_e2e_time_zone.py` | Dates on the learner's own calendar (browser in New York at 23:30) |
 
 All tests must pass before you commit changes to the content or the server. GitHub Actions runs the same tests on every push (see the **Actions** tab on GitHub).
 

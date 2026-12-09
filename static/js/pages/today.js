@@ -5,7 +5,7 @@
 // 4. Once a week: one short customer practice. Then the open gaps from your mock interviews.
 // The limits (server/progress.py) keep a missed week from becoming one very long day.
 
-import { $, el, formatDuration, plural, routeGuard, safeStorage } from "../dom.js";
+import { $, el, formatDuration, localDate, localDateOf, plural, routeGuard, safeStorage } from "../dom.js";
 import { api } from "../api.js";
 import { allLessons, lessonDone, state } from "../state.js";
 import { renderSidebar } from "../sidebar.js";
@@ -89,8 +89,8 @@ export async function renderToday() {
   const lessons = allLessons().filter((l) => !weeklyIds.has(l.id));
   const last = state.progress.last_lesson && lessons.find((l) => l.id === state.progress.last_lesson);
   const target = last && !lessonDone(last.id) ? last : lessons.find((l) => !lessonDone(l.id));
-  const today = new Date().toISOString().slice(0, 10);
-  const doneToday = Object.values(state.progress.lessons || {}).some((d) => String(d).slice(0, 10) === today);
+  const today = localDate();
+  const doneToday = Object.values(state.progress.lessons || {}).some((d) => localDateOf(d) === today);
   inner.append(step(3, "Study the next lesson", doneToday,
     target ? el("p", {}, el("strong", {}, target.title), ` · about ${target.minutes} min. Type the examples, do the exercises, then use "Practise this lesson" at the end.`)
       : el("p", {}, "All lessons are done. Do a mock interview."),

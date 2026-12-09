@@ -993,7 +993,10 @@ def test_loop_day_from_start_to_result(ai, server):
     # Start times are kept to the second, and a round counts when it started at or after the loop day:
     # wait until the clock has passed the start of the mocks of the tests before this one.
     newest = max((m["started"] for m in (read_data(server, "mocks.json", {}) or {}).values()), default="")
-    ai.wait_for_function("(newest) => new Date().toISOString().slice(0, 19) > newest", arg=newest)
+    ai.wait_for_function(
+        "(newest) => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 19) > newest }",
+        arg=newest,
+    )  # the page saves the start on the local clock
     ai.goto(server["url"] + "/#/loop")
     ai.get_by_role("button", name="Start a loop day").click()
     table = ai.locator("table.history tbody")
