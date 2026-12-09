@@ -56,7 +56,7 @@ export async function renderMockMenu() {
   const inner = el("div", { class: "inner" }, el("h1", {}, "Mock interviews"),
     el("p", { class: "muted" }, "Start the customer case and the behavioural mock early (from track 6); do the others when you reach their track. Each mock uses a scenario from a fixed bank, with a fixed rubric, so two mocks of one type compare. Do each type at least 3 times. Fix the top gap before the next mock. When each type passes, run a full loop day."),
     el("div", { class: "toolbar" }, el("a", { class: "btn primary", href: "#/loop" }, "Full loop day (about 3.5 hours)")));
-  if (!state.tutorReady) inner.append(el("div", { class: "notice" }, `Mock interviews need the AI tutor. ${state.tutorHelp}`));
+  if (!state.tutorReady) inner.append(el("div", { class: "notice info" }, `Mock interviews need the AI tutor. ${state.tutorHelp}`));
   const grid = el("div", { class: "grid" });
   MOCKS.forEach((m) => grid.append(el("a", { class: "card mode-card", href: `#/mock/${m.mode}` },
     el("strong", {}, m.title), el("div", { class: "muted small" }, `${m.minutes} minutes`), el("p", { class: "small" }, m.desc))));
@@ -244,11 +244,14 @@ export function readiness(items) {
 function readinessCard(items) {
   const { rows, score } = readiness(items);
   const label = score >= 80 ? "Ready: start applying, and keep one mock per week." : score >= 50 ? "Close: fix the weakest round first." : "Not ready yet: do more mocks of each type.";
-  return el("div", { class: "card" },
-    el("div", { class: "muted small" }, "INTERVIEW READINESS (passes in your last 3 mocks of each of the 8 types)"),
-    el("div", { class: "stat" }, `${score}%`), el("div", { class: "bar" }, el("i", { style: `width:${score}%` })),
-    el("p", { class: "small" }, label),
-    el("ul", { class: "small" }, rows.map((r) => el("li", {}, `${r.title}: ${r.passes} / 3 passed`, r.done < 3 ? el("span", { class: "muted" }, ` (${r.done} done)`) : ""))));
+  return el("div", { class: "card readiness" },
+    el("div", { class: "tile-label" }, "INTERVIEW READINESS"),
+    el("div", { class: "readiness-head" }, el("div", { class: "stat" }, `${score}%`),
+      el("div", { class: "muted small" }, "Passes in your last 3 mocks of each of the 8 types. ", el("strong", {}, label))),
+    el("div", { class: "bar" }, el("i", { style: `width:${score}%` })),
+    el("ul", { class: "readiness-list small" }, rows.map((r) => el("li", {},
+      el("span", {}, `${r.title}: ${r.passes} / 3 passed`, r.done < 3 ? el("span", { class: "muted" }, ` (${r.done} done)`) : ""),
+      el("span", { class: "dots", "aria-hidden": "true" }, [0, 1, 2].map((i) => el("i", { class: i < r.passes ? "on" : "" })))))));
 }
 
 // A loop day: the LOOP rounds in order. The browser keeps only the start time. The result of a

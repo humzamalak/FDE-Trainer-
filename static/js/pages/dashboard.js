@@ -63,7 +63,7 @@ export async function renderDashboard() {
     hero,
     guide,
     // The guide's first step already says the tutor is off; the notice is for when the guide is hidden.
-    !state.tutorReady && !guide ? el("div", { class: "notice" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
+    !state.tutorReady && !guide ? el("div", { class: "notice info" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
     el("div", { class: "stat-grid" },
       tile("LESSONS DONE", `${done} / ${lessons.length}`, el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })), target ? `#/lesson/${target.id}` : null),
       tile("DUE FOR REVIEW TODAY", String(dueAll),

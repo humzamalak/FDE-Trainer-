@@ -118,15 +118,17 @@ export function exerciseWidget(block, opts = {}) {
     el("div", { class: "toolbar" },
       el("button", { class: "btn", onclick: () => run(false) }, "Run"),
       el("button", { class: "btn primary", onclick: () => run(true) }, "Check"),
-      el("button", { class: "btn", onclick: () => {
+      el("span", { class: "toolbar-gap", "aria-hidden": "true" }),
+      el("button", { class: "btn ghost", onclick: () => {
         usedHint = true;
         if (block.hint && !hintBox.textContent) { hintBox.textContent = "Hint: " + block.hint; hintBox.style.display = ""; return; }
         askTutor("Give me one small hint for this exercise. Do not give the solution.", { context: context() });
       } }, "Hint"),
-      el("button", { class: "btn", onclick: () => { usedHint = true; askTutor("Explain my error in simple words and tell me where to look.", { context: context() }); } }, "Explain my error"),
-      el("button", { class: "btn", onclick: () => askTutor("Review my code. Is it correct, readable and efficient? What would an interviewer say?", { context: context(), mode: "review" }) }, "Review my code"),
-      el("button", { class: "btn", onclick: () => editor.setValue(block.starter || "") }, "Reset"),
-      block.solution ? el("button", { class: "btn", onclick: (e) => {
+      el("button", { class: "btn ghost", onclick: () => { usedHint = true; askTutor("Explain my error in simple words and tell me where to look.", { context: context() }); } }, "Explain my error"),
+      el("button", { class: "btn ghost", onclick: () => askTutor("Review my code. Is it correct, readable and efficient? What would an interviewer say?", { context: context(), mode: "review" }) }, "Review my code"),
+      el("span", { class: "toolbar-gap", "aria-hidden": "true" }),
+      el("button", { class: "btn ghost", onclick: () => editor.setValue(block.starter || "") }, "Reset"),
+      block.solution ? el("button", { class: "btn ghost", onclick: (e) => {
         const show = solution.style.display === "none";
         solution.style.display = show ? "" : "none";
         e.target.textContent = show ? "Hide solution" : "Show solution";

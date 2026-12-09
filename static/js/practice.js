@@ -116,7 +116,7 @@ async function generateFor(lesson, level, status, list, buttons) {
 export function practicePanel(lesson) {
   const panel = el("section", { class: "practice" }, el("h2", {}, "Practise this lesson"));
   const needKey = !state.tutorReady
-    ? el("div", { class: "notice" }, `The AI practice tools are off. ${state.tutorHelp} The examples and exercises above work without it. `, el("a", { href: "#/settings" }, "Open Settings"))
+    ? el("div", { class: "notice info" }, `The AI practice tools are off. ${state.tutorHelp} The examples and exercises above work without it. `, el("a", { href: "#/settings" }, "Open Settings"))
     : "";
   // A button that sends a ready-made prompt to the tutor.
   const ai = (label, prompt, primary = false) =>

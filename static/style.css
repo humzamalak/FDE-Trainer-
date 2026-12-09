@@ -437,3 +437,49 @@ h2{font-weight:650;letter-spacing:-.01em}
   .topbar .brand-mobile{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 @media (max-width:700px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- second pass ---- */
+/* Setup states (AI not set up) are information, not errors: amber, not red. */
+:root{--info:#8a5a00;--info-soft:#fdf3dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--info:#f0c56b;--info-soft:#2e2615}}
+:root[data-theme=dark]{--info:#f0c56b;--info-soft:#2e2615}
+.notice.info{background:var(--info-soft);color:var(--info);border-color:color-mix(in srgb,var(--info) 30%,transparent)}
+.notice.info a{color:inherit;font-weight:600}
+
+/* tutor panel */
+.tutor-head strong{flex:none;white-space:nowrap}
+.tutor{background:var(--panel)}
+.chat-form textarea{border-radius:10px}
+
+/* exercise toolbar: Run/Check, then the AI helpers, then Reset/Solution, in quieter buttons */
+.toolbar-gap{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--accent-soft);color:var(--ink);border-color:transparent}
+.block-head{background:color-mix(in srgb,var(--accent-soft) 70%,var(--panel))}
+
+/* lesson tables (from Markdown, not code results): lines between rows only */
+.lesson table:not(.result-table){border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.lesson table:not(.result-table) th,.lesson table:not(.result-table) td{border:none;border-bottom:1px solid var(--line);padding:8px 12px}
+.lesson table:not(.result-table) tr:last-child td{border-bottom:none}
+.lesson table:not(.result-table) th{background:var(--bg);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.lesson blockquote{border-radius:0 10px 10px 0}
+
+/* mock menu */
+.readiness-head{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin:2px 0 6px}
+.readiness-list{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
+.readiness-list li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dots{display:inline-flex;gap:4px;align-items:center}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--accent)}
+@media (max-width:700px){.readiness-list{grid-template-columns:1fr}}
+.mode-card{display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:transform .12s,border-color .12s,box-shadow .12s}
+.mode-card p{flex:1}
+.mode-card::after{content:"Start →";font-size:.85rem;font-weight:600;color:var(--accent)}
+.mode-card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(16,24,20,.08)}
+
+/* placement and quiz options */
+.quiz-q .opt{border-radius:10px;padding:9px 14px}
+.quiz-q .opt:hover{border-color:var(--accent);background:var(--accent-soft)}
+
+/* code output */
+.output{border-radius:10px}
