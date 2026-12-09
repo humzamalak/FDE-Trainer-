@@ -311,6 +311,9 @@ def start(port: int) -> str | None:
         wrong = ollama.start(wait=30)
         if wrong:
             return f"Clicky did not start: {wrong}"
+        if not ollama.has_model(config.local_model()):  # Clicky would offer to download it, and the bridge refuses that
+            model = config.local_model()
+            return f"Clicky did not start: the model {model} is not downloaded. In a terminal: ollama pull {model}"
         try:
             _stop_earlier()
             write_settings(path, settings(port))

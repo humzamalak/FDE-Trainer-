@@ -125,3 +125,15 @@ def test_clicky_is_not_started_without_a_running_ollama(fake, monkeypatch, tmp_p
     started = []
     monkeypatch.setattr(clicky.subprocess, "Popen", lambda *a, **k: started.append(a))
     assert "not installed" in clicky.start(8765) and started == []
+
+
+def test_clicky_is_not_started_without_the_model(fake, monkeypatch, tmp_path):
+    fake["up"] = True
+    monkeypatch.setenv("LOCAL_MODEL", "gemma4:12b")
+    monkeypatch.setattr(clicky, "problem", lambda: None)
+    monkeypatch.setattr(clicky, "folder", lambda: tmp_path)
+    monkeypatch.setattr(clicky, "_python", lambda path: tmp_path / "python.exe")
+    monkeypatch.setattr(ollama, "has_model", lambda name: False)
+    started = []
+    monkeypatch.setattr(clicky.subprocess, "Popen", lambda *a, **k: started.append(a))
+    assert "ollama pull gemma4:12b" in clicky.start(8765) and started == []
