@@ -25,6 +25,7 @@ export async function renderSettings() {
   main.innerHTML = "";
   const inner = el("div", { class: "inner" }, el("h1", {}, "Settings and data"));
   main.append(inner);
+  inner.append(displayCard());
 
   // AI usage
   const usageCard = el("div", { class: "card" }, el("h2", {}, "AI usage this month"));
@@ -146,4 +147,22 @@ function slotRow(slot, active, status, redraw) {
   return el("div", { class: `slot-row${active ? " active" : ""}`, "data-slot": String(slot.id) },
     el("div", {}, el("strong", {}, slot.name), el("span", { class: "muted small" }, ` ${facts}`)),
     buttons, renameBox, confirmBox);
+}
+
+// Text size for the whole app. It is kept in this browser for all profiles, and index.html applies
+// it before the first paint. Compact is the default; the browser zoom (Ctrl + / Ctrl -) still works.
+const TEXT_SIZES = [["compact", "Compact (default)"], ["medium", "Medium"], ["large", "Large"], ["xlarge", "Extra large"]];
+function displayCard() {
+  const now = document.documentElement.dataset.size || "compact";
+  const select = el("select", { class: "select", id: "textSize" },
+    TEXT_SIZES.map(([value, label]) => el("option", { value, selected: value === now }, label)));
+  select.onchange = () => {
+    const value = select.value;
+    if (value === "compact") delete document.documentElement.dataset.size;
+    else document.documentElement.dataset.size = value;
+    try { safeStorage()?.setItem("text-size", value); } catch (e) { /* not kept after a reload */ }
+  };
+  return el("div", { class: "card" }, el("h2", {}, "Display"),
+    el("p", { class: "toolbar" }, el("label", { for: "textSize" }, "Text size "), select),
+    el("p", { class: "muted small" }, "The change shows at once. If the app still looks too large or too small, check the zoom of your browser: press Ctrl+0 (Cmd+0 on a Mac) to set it back to 100%."));
 }

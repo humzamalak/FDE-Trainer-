@@ -57,8 +57,8 @@ export function formatDuration(seconds) {
 // The save slot (profile 1, 2 or 3) this page shows. The server writes it into index.html.
 export const SLOT = Number(document.querySelector('meta[name="fde-slot"]')?.content) || 1;
 
-// Keys that belong to the whole app, not to one profile: the theme, read aloud, the hidden guide.
-const APP_KEYS = new Set(["theme", "fde-trainer-read-aloud", "fde-setup-hidden"]);
+// Keys that belong to the whole app, not to one profile: the theme, text size, read aloud, the hidden guide.
+const APP_KEYS = new Set(["theme", "text-size", "fde-trainer-read-aloud", "fde-setup-hidden"]);
 
 // Profiles 2 and 3 keep their browser data under their own key names ("fde-slot2:draft:..."),
 // so the browser copy of the progress, code drafts and reminders never mix two profiles.

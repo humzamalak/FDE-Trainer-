@@ -28,7 +28,7 @@ export async function renderDrill(initialScope = null) {
   state.lesson = null; renderSidebar(); setChatKey("drill");
   const main = $("#main");
   main.innerHTML = "";
-  const inner = el("div", { class: "inner" }, el("h1", {}, "Timed drill"),
+  const inner = el("div", { class: "inner wide" }, el("h1", {}, "Timed drill"),
     el("p", { class: "muted" }, "Solve an exercise from memory in 20 minutes, talking aloud. \"Due today\" uses spaced repetition: exercises come back after 1 day, then 6 days, then longer each time you solve them, and sooner when you cannot."));
   main.append(inner);
 
