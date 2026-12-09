@@ -93,7 +93,10 @@ def page(browser, app, fake):
     assert not errors, f"JavaScript errors: {errors}"
     assert not blocked, f"The app tried to load from the internet: {blocked}"
     log = app["log"].read_text(errors="replace")
-    assert "Traceback" not in log, "The server had an error:\n" + log[-3000:]
+    # On Windows, asyncio logs a harmless traceback when the browser closes a connection
+    # (proactor_events _call_connection_lost, WinError 10054). It is not an error of the app.
+    server_errors = [t for t in log.split("Traceback (most recent call last):")[1:] if "_call_connection_lost" not in t]
+    assert not server_errors, "The server had an error:\nTraceback" + server_errors[0][:3000]
 
 
 def read_data(app, name, default=None):
