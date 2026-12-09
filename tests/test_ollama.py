@@ -78,7 +78,7 @@ def test_windows_starts_the_tray_program_unless_it_is_already_open(monkeypatch, 
     monkeypatch.setattr(ollama, "_tray_app_running", lambda: True)
     assert ollama.command(exe) == [str(exe), "serve"]
     monkeypatch.setattr(ollama.sys, "platform", "darwin")
-    assert ollama.command(Path("/x/ollama")) == ["/x/ollama", "serve"]
+    assert ollama.command(Path("/x/ollama")) == [str(Path("/x/ollama")), "serve"]
 
 
 def down(path, method, data):
