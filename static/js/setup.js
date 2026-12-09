@@ -205,6 +205,21 @@ export async function startCard() {
     { done: Object.keys(p.lessons || {}).length > 0 || Object.keys(p.exercises || {}).length > 0, title: "Do your first lesson",
       text: "Read, run the examples, then do every exercise. Click Check to test your code.", link: [`#/lesson/${state.curriculum?.[0]?.lessons?.[0]?.id || ""}`, "Open the first lesson"] },
   ];
+  // Ollama has a model, but the tutor is not ready (no API key yet): one click uses the local model.
+  const models = (s.local_models || []).map((m) => m.name);
+  if (tutor.problem && models.length) {
+    const pick = models.includes(s.local_model) ? s.local_model : models.find((m) => m.startsWith("gemma")) || models[0];
+    const status = statusLine();
+    const changes = Object.fromEntries(Object.keys(FEATURES).map((key) => [`AI_BACKEND_${key.toUpperCase()}`, "local"]));
+    steps[0].extra = el("div", {},
+      el("button", { class: "btn primary", type: "button", style: "margin-top:6px", onclick: async () => {
+        if (await save({ changes: { ...changes, LOCAL_MODEL: pick } }, status)) {
+          const next = await startCard();
+          card.replaceWith(next || "");
+        }
+      } }, `Use your local model (${pick}) for everything`),
+      status);
+  }
   if (steps.every((step) => step.done)) return "";
   const left = steps.filter((step) => !step.done).length;
   const card = el("div", { class: "card start-card" },
@@ -214,7 +229,7 @@ export async function startCard() {
       el("span", { class: "check", "aria-hidden": "true" }, step.done ? "✓" : ""),
       el("div", {}, el("strong", {}, step.title), step.done ? el("span", { class: "muted small" }, " (done)") : "",
         el("div", { class: "muted small" }, step.text),
-        step.link && !step.done ? stepLink(step.link) : "")))),
+        step.link && !step.done ? stepLink(step.link) : "", step.done ? "" : step.extra || "")))),
     el("button", { class: "btn", onclick: () => { try { storage?.setItem(HIDE_KEY, "1"); } catch (e) { /* no storage */ } card.remove(); } }, "Hide this guide"));
   return card;
 }
