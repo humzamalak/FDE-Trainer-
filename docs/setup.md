@@ -197,6 +197,7 @@ The **Settings** page changes the most common ones for you: where each AI featur
 | `LOCAL_BASE_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
 | `LOCAL_CONTEXT` | `8192` | Tokens the local model sees at once. More needs more graphics memory |
 | `LOCAL_MAX_TOKENS` | `1500` | Maximum length of one local reply |
+| `OLLAMA_AUTOSTART` | `on` | The app starts Ollama when Ollama is installed but does not answer. `off` stops this |
 | `LOCAL_THINK` | `off` | `on` lets a thinking-capable local model think first (slower) |
 | `CLAUDE_CODE_MODEL` | (empty) | Model for the `claude-code` backend. Empty = Claude Code's default |
 | `ANTHROPIC_API_KEY` | (empty) | Your API key. Required for the `api` backend |

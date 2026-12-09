@@ -27,9 +27,11 @@ import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from server import config, focus, tutor
+from server import config, focus, ollama, tutor
 
-PASS_THROUGH = {"tags", "show", "ps", "version", "chat"}  # the parts of Ollama's API that Clicky needs
+# The parts of Ollama's API that Clicky needs. "pull": on its first run Clicky downloads its model,
+# and only the app's own model (LOCAL_MODEL) may be downloaded that way (see handle).
+PASS_THROUGH = {"tags", "show", "ps", "version", "chat", "pull"}
 WINDOW_RE = re.compile(r'ACTIVE WINDOW: "([^"\n]*)"')
 APP_TITLE = "FDE Trainer"  # in the browser tab's title on every page of the app (static/index.html)
 STUDY_FRESH_SECONDS = 15 * 60
@@ -123,8 +125,13 @@ def enrich(body: dict, lesson_lookup: Callable[[str], dict | None]) -> bool:
     return True
 
 
-def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Iterator[bytes]]:
-    """Send one request on to Ollama. Returns (status, content type, the reply in pieces)."""
+class OllamaDown(OSError):
+    """Ollama does not answer at LOCAL_BASE_URL."""
+
+
+def forward(path: str, method: str, data: bytes | None, timeout: float = 600) -> tuple[int, str, Iterator[bytes]]:
+    """Send one request on to Ollama. Returns (status, content type, the reply in pieces).
+    Raises OllamaDown when Ollama does not answer."""
     request = urllib.request.Request(
         config.local_url().rstrip("/") + "/api/" + path,
         data=data,
@@ -132,12 +139,11 @@ def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Itera
         headers={"Content-Type": "application/json"} if data is not None else {},
     )
     try:
-        response = urllib.request.urlopen(request, timeout=600)
+        response = urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers.get("Content-Type", "application/json"), iter([exc.read()])
     except OSError as exc:
-        message = json.dumps({"error": f"FDE Trainer cannot reach Ollama at {config.local_url()}: {exc}"})
-        return 502, "application/json", iter([message.encode()])
+        raise OllamaDown(str(exc)) from exc
 
     def pieces() -> Iterator[bytes]:
         """The reply line by line, so a streamed answer reaches Clicky while Ollama writes it. Closes the connection."""
@@ -151,10 +157,23 @@ def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Itera
     return response.status, response.headers.get("Content-Type", "application/json"), pieces()
 
 
+def _pulls_own_model(method: str, data: bytes) -> bool:
+    """True for a download request (POST /api/pull) of the app's own model, LOCAL_MODEL."""
+    try:
+        body = json.loads(data) if method == "POST" else None
+    except ValueError:
+        return False
+    if not isinstance(body, dict) or not config.local_model():
+        return False
+    return config.local_model() in {body.get("model"), body.get("name")}
+
+
 def handle(path: str, method: str, data: bytes, lesson_lookup: Callable[[str], dict | None]) -> tuple[int, str, Iterator[bytes]]:
     """One request from Clicky. Chat requests about the app are enriched; the rest pass through."""
     if path not in PASS_THROUGH:
         return 403, "application/json", iter([b'{"error": "FDE Trainer does not pass this request on to Ollama."}'])
+    if path == "pull" and not _pulls_own_model(method, data):
+        return 403, "application/json", iter([b'{"error": "FDE Trainer downloads only its own model (LOCAL_MODEL)."}'])
     with _lock:
         _seen["at"] = time.time()
     if path == "chat" and method == "POST":
@@ -166,7 +185,29 @@ def handle(path: str, method: str, data: bytes, lesson_lookup: Callable[[str], d
             with _lock:
                 _seen["tutored"] = time.time()
             data = json.dumps(body).encode("utf-8")
-    return forward(path, method, data if method == "POST" else None)
+    sent = data if method == "POST" else None
+    try:
+        # Clicky asks for the list of models to see whether Ollama runs, and gives up after 1.5 s.
+        return forward(path, method, sent, timeout=1.0 if path == "tags" else 600)
+    except OllamaDown as exc:
+        down = str(exc)
+    # Ollama does not answer. Clicky must not see that: it would start Ollama itself, with the app's
+    # address as OLLAMA_HOST, and that Ollama cannot listen (see server/ollama.py). So the app starts it.
+    if path == "tags":
+        # In the background, and say at once that the app's model is there: Clicky then waits for its
+        # next question instead of starting Ollama.
+        threading.Thread(target=ollama.start, kwargs={"known_down": True}, daemon=True).start()
+        model = config.local_model()
+        listed = json.dumps({"models": [{"name": model, "model": model}] if model else []})
+        return 200, "application/json", iter([listed.encode()])
+    wrong = ollama.start(wait=30, known_down=True)
+    if wrong is None:
+        try:
+            return forward(path, method, sent)
+        except OllamaDown as exc:
+            down = str(exc)
+    message = json.dumps({"error": f"FDE Trainer cannot reach Ollama at {config.local_url()}: {wrong or down}"})
+    return 502, "application/json", iter([message.encode()])
 
 
 # ---------- starting and stopping the program ----------
@@ -226,6 +267,20 @@ def write_settings(path: Path, values: dict[str, str]) -> None:
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def forget_settings(path: Path | None = None) -> None:
+    """Take the app's address out of Clicky's .env.local, so a Clicky started on its own (without
+    the app) asks Ollama directly. Left there, it asked a closed port, said Ollama was not
+    installed and offered to download it again. The other lines (the models) are harmless and stay."""
+    path = path or folder()
+    target = path / ".env.local" if path else None
+    if target is None or not target.is_file():
+        return
+    lines = target.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if not (line.split("=", 1)[0].strip() == "OLLAMA_HOST" and "/clicky" in line)]
+    if kept != lines:
+        target.write_text("\n".join(kept) + "\n" if kept else "", encoding="utf-8")
+
+
 SECRET_RE = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD)", re.I)
 
 
@@ -279,6 +334,11 @@ def start(port: int) -> str | None:
         python = _python(path) if path else None
         if path is None or python is None:
             return problem()
+        # Ollama must answer before Clicky starts. Otherwise Clicky starts Ollama with the app's address
+        # as OLLAMA_HOST, and that Ollama cannot listen (see server/ollama.py).
+        wrong = ollama.start(wait=30)
+        if wrong:
+            return f"Clicky did not start: {wrong}"
         try:
             _stop_earlier()
             write_settings(path, settings(port))
@@ -302,6 +362,10 @@ def stop() -> None:
                 _process.terminate()
         _process = None
         _pid_file().unlink(missing_ok=True)
+        try:
+            forget_settings()
+        except OSError:
+            pass  # the app is closing: a file in Clicky's folder that cannot be written is not worth an error
 
 
 atexit.register(stop)  # Clicky started by the app closes with the app

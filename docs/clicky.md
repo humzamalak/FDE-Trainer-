@@ -46,6 +46,8 @@ Clicky asks a local model through Ollama's API. The app gives Clicky its own add
 - For a chat request whose active window is the app, the server adds the rules, your profile, your code and the matching sections of the lesson to Clicky's instructions, sized to fit the model's window. Then it sends the request to Ollama and streams the answer back.
 - Other requests (the list of models, Clicky's pointing helper, questions about other windows) pass through unchanged. Requests to download models are refused.
 
+Before the app starts Clicky, it makes sure Ollama answers, and starts Ollama if it is installed but stopped. While Clicky runs, the app also starts Ollama again if it stops (for example after an Ollama update). This matters: Clicky has the app's address as its `OLLAMA_HOST`, and an Ollama that Clicky starts gets that address too. Ollama then tries to listen on the app's port, cannot, and stops.
+
 When the app starts Clicky, it writes five settings to `.env.local` in Clicky's folder (the model, the address, the context size) and keeps the other lines of that file. Clicky started by the app closes when the app closes. If the app's window is closed without stopping the server, Clicky stays open; the next start of the app replaces it.
 
 The app does not give Clicky its API keys. This matters: with an Anthropic key, Clicky sends screenshots to Claude to find things on the screen.
@@ -65,4 +67,5 @@ The app does not give Clicky its API keys. This matters: with an Anthropic key, 
 | Settings says "Clicky is not installed" | The folder must contain `main.py`. Check the folder name or `CLICKY_PATH` |
 | "Thinking…" for a long time | The first question loads the model. Close programs that use the graphics card |
 | Clicky answers but does not know the lesson | The app's tab must be the window in front, and Clicky must be started from the app (so it uses the app's address) |
+| Clicky or the app says Ollama is missing, but it is installed | An Ollama that Clicky started can try to use the app's port (8765) and stop again and again. Quit Ollama from the tray icon and start it from the Start menu. The app now starts Ollama itself before it starts Clicky, so this does not happen again |
 | Clicky cannot reach the model after you close the app | It asks through the app. Start the app, or delete the `OLLAMA_HOST` line from `.env.local` in Clicky's folder |

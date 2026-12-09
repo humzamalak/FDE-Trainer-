@@ -105,7 +105,7 @@ def test_the_added_text_fits_the_models_window():
 def test_bridge_route_passes_requests_on_and_refuses_web_pages(monkeypatch):
     sent = {}
 
-    def fake_forward(path, method, data):
+    def fake_forward(path, method, data, timeout=600):
         sent.update(path=path, method=method, data=data)
         return 200, "application/x-ndjson", iter([b'{"message": {"content": "hi"}, "done": true}\n'])
 
@@ -176,7 +176,7 @@ def test_clicky_does_not_get_the_apps_keys(monkeypatch):
 
 
 def test_bridge_refuses_every_browser_request_and_survives_odd_options(monkeypatch):
-    monkeypatch.setattr(clicky, "forward", lambda path, method, data: (200, "application/json", iter([b"{}"])))
+    monkeypatch.setattr(clicky, "forward", lambda path, method, data, timeout=600: (200, "application/json", iter([b"{}"])))
     client = TestClient(app_module.app)
     assert (
         client.get("/clicky/api/tags", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403

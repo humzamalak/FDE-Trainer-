@@ -175,6 +175,11 @@ def clicky_path() -> str:
     return (os.environ.get("CLICKY_PATH") or "").strip()
 
 
+def ollama_autostart() -> bool:
+    """The app may start Ollama when it is installed and does not answer (OLLAMA_AUTOSTART=off stops it)."""
+    return (os.environ.get("OLLAMA_AUTOSTART") or "on").strip().lower() not in ("0", "false", "no", "off")
+
+
 def clicky_autostart() -> bool:
     """Start Clicky together with the app."""
     return (os.environ.get("CLICKY_AUTOSTART") or "").strip().lower() in ("1", "true", "yes", "on")

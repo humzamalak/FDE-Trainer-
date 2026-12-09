@@ -38,8 +38,10 @@ def server(tmp_path_factory):
         "ANTHROPIC_API_KEY": "",
         "AI_BACKEND": "api",
         "CLICKY_AUTOSTART": "off",
+        "CLICKY_PATH": str(data_dir / "no-clicky"),  # never your own Clicky's settings
         # No real Ollama for the tests, also on a computer where one is running: nothing listens on port 9.
         "LOCAL_BASE_URL": "http://127.0.0.1:9",
+        "OLLAMA_AUTOSTART": "off",  # never start the Ollama of this computer
         "LOCAL_MODEL": "",
         "FDE_ENV_FILE": str(data_dir / "test.env"),
         "FDE_PROFILE_FILE": str(data_dir / "profile.md"),
