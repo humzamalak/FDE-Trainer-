@@ -9,9 +9,21 @@ $Python = ".\.venv\Scripts\python.exe"
 $Stamp = ".venv\requirements.sha256"
 $Url = "http://127.0.0.1:8765"
 
+# Already running (a second double-click, or a window left open): open it instead of failing on the port.
+try {
+    $health = Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 "$Url/api/health"
+    if ($health.Content -match '"ok"') {
+        Write-Host "FDE Trainer is already running. Opening $Url"
+        Start-Process $Url
+        return
+    }
+} catch { }
+
 if (-not (Test-Path $Python)) {
     if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python is not installed or not on PATH. Install Python 3.12+ from python.org and tick 'Add python.exe to PATH'." }
-    $v = & python -c "import sys; print(sys.version_info >= (3, 12))"
+    $v = & python -c "import sys; print(sys.version_info >= (3, 12))" 2>$null
+    # Windows has a "python" that only opens the Microsoft Store and prints nothing: that is not Python.
+    if (-not $v) { throw "The 'python' on PATH does not run (on Windows it may be the Microsoft Store shortcut). Install Python 3.12+ from python.org and tick 'Add python.exe to PATH', then run start.cmd again." }
     if ($v -ne "True") { throw "Python 3.12 or newer is needed. You have: $(& python --version 2>&1). Install a newer one from python.org." }
     Write-Host "Creating virtual environment..."
     python -m venv .venv
