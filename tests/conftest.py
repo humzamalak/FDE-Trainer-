@@ -23,6 +23,9 @@ def default_ai_settings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_real_ollama(monkeypatch):
-    """No test starts the Ollama of this computer. Tests of server/ollama.py switch it on with fakes."""
+def no_real_ollama(monkeypatch, tmp_path):
+    """No test starts the Ollama of this computer, or starts, stops or changes your own Clicky (its .env.local).
+    Tests of server/ollama.py switch Ollama's start on, with fakes."""
     monkeypatch.setenv("OLLAMA_AUTOSTART", "off")
+    monkeypatch.setenv("CLICKY_PATH", str(tmp_path / "no-clicky"))
+    monkeypatch.setenv("CLICKY_AUTOSTART", "off")

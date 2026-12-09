@@ -72,6 +72,8 @@ class App:
             "ANTHROPIC_API_KEY": "",
             "AI_BACKEND": "api",
             "CLICKY_AUTOSTART": "off",
+            "CLICKY_PATH": str(self.data / "no-clicky"),  # never your own Clicky's settings
+            "OLLAMA_AUTOSTART": "off",  # and never your own Ollama
             "FDE_ENV_FILE": str(self.data / "test.env"),
             "FDE_PROFILE_FILE": str(self.data / "profile.md"),
         }

@@ -127,13 +127,19 @@ def test_clicky_is_not_started_without_a_running_ollama(fake, monkeypatch, tmp_p
     assert "not installed" in clicky.start(8765) and started == []
 
 
-def test_clicky_is_not_started_without_the_model(fake, monkeypatch, tmp_path):
-    fake["up"] = True
+def test_bridge_downloads_only_the_apps_own_model(monkeypatch):
     monkeypatch.setenv("LOCAL_MODEL", "gemma4:12b")
-    monkeypatch.setattr(clicky, "problem", lambda: None)
-    monkeypatch.setattr(clicky, "folder", lambda: tmp_path)
-    monkeypatch.setattr(clicky, "_python", lambda path: tmp_path / "python.exe")
-    monkeypatch.setattr(ollama, "has_model", lambda name: False)
-    started = []
-    monkeypatch.setattr(clicky.subprocess, "Popen", lambda *a, **k: started.append(a))
-    assert "ollama pull gemma4:12b" in clicky.start(8765) and started == []
+    monkeypatch.setattr(clicky, "forward", lambda path, method, data: (200, "application/json", iter([b"{}"])))
+    assert clicky.handle("pull", "POST", b'{"model": "gemma4:12b"}', lambda _: None)[0] == 200
+    assert clicky.handle("pull", "POST", b'{"model": "other:70b"}', lambda _: None)[0] == 403
+    assert clicky.handle("pull", "POST", b"not json", lambda _: None)[0] == 403
+
+
+def test_stopping_clicky_takes_the_apps_address_out_of_its_settings(tmp_path):
+    target = tmp_path / ".env.local"
+    target.write_text("OLLAMA_HOST=http://127.0.0.1:8765/clicky\nOLLAMA_TEXT_MODEL=gemma4:12b\n", encoding="utf-8")
+    clicky.forget_settings(tmp_path)
+    assert target.read_text(encoding="utf-8") == "OLLAMA_TEXT_MODEL=gemma4:12b\n"
+    target.write_text("OLLAMA_HOST=http://localhost:11434\n", encoding="utf-8")  # the user's own: kept
+    clicky.forget_settings(tmp_path)
+    assert "11434" in target.read_text(encoding="utf-8")

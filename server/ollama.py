@@ -12,7 +12,6 @@ environment: OLLAMA_HOST is set to the address in LOCAL_BASE_URL, never to Click
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -41,16 +40,6 @@ def is_up(timeout: float = 2) -> bool:
             return response.status == 200
     except (OSError, ValueError):
         return False
-
-
-def has_model(name: str) -> bool:
-    """True when Ollama answers and has the model `name` (exactly, or as name:latest)."""
-    try:
-        with urllib.request.urlopen(config.local_url().rstrip("/") + "/api/tags", timeout=3) as response:
-            names = {str(m.get("name", "")) for m in json.loads(response.read()).get("models") or []}
-    except (OSError, ValueError, AttributeError):
-        return False
-    return name in names or f"{name}:latest" in names
 
 
 def _address() -> tuple[str, int] | None:
