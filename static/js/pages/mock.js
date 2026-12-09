@@ -1,6 +1,6 @@
 // Mock interviews. Every mock is saved (data/mocks.json) with its verdict, so you can see progress.
 
-import { $, el, perFrame, safeStorage, routeGuard } from "../dom.js";
+import { $, el, localStamp, perFrame, safeStorage, routeGuard } from "../dom.js";
 import { setLeaveGuard } from "../nav.js";
 import { api, replyFailed, streamTutor, trySave } from "../api.js";
 import { makeEditor } from "../editor.js";
@@ -105,7 +105,7 @@ export function renderMock(mode) {
   let finished = false; // feedback was asked for, or the time is up: no more answers
   let begun = false;
   // The id is the start time plus the mode, so every attempt is saved as a new mock.
-  const started = new Date().toISOString().slice(0, 19);
+  const started = localStamp(); // shown in the list as is, so on your own clock
   const mockId = `${started.replace(/[^0-9]/g, "")}-${mode}`;
   const messages = [];
   const main = $("#main");
@@ -267,7 +267,7 @@ export async function renderLoopDay() {
     el("h1", {}, "Full loop day"),
     el("p", {}, "Real FDE onsites are 4–6 interviews in one day. Tiredness changes how you perform, so practise the whole day at least twice before a real loop. Do the rounds in order with a 10-minute break between them. Ask for feedback at the end of each round so it gets a verdict."));
   main.append(inner);
-  const start = () => { try { storage?.setItem(LOOP_KEY, JSON.stringify({ started: new Date().toISOString().slice(0, 19) })); } catch (e) { /* ignore */ } renderLoopDay(); };
+  const start = () => { try { storage?.setItem(LOOP_KEY, JSON.stringify({ started: localStamp() })); } catch (e) { /* ignore */ } renderLoopDay(); };
   // Not started: show the rounds and a Start button.
   if (!loop) {
     inner.append(el("ol", {}, LOOP.map((mode) => el("li", {}, `${titleOf(mode)} (${MOCKS.find((m) => m.mode === mode).minutes} min)`))),

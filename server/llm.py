@@ -14,6 +14,7 @@ Features: "tutor" (questions, hints, explanations), "grading" (written answers),
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import shutil
@@ -184,6 +185,8 @@ def _api_stream(label: str, system: list[dict], messages: list[dict]) -> Iterato
         yield "\n\n**The API key was rejected.** Check `ANTHROPIC_API_KEY` in your `.env` file."
     except anthropic.APIError as exc:  # network, rate limit, bad model name, ...
         yield f"\n\n**API error:** {exc}"
+    except Exception as exc:  # the connection broke in the middle of the reply (the SDK does not wrap this)
+        yield f"\n\n**API error:** the connection broke during the reply ({type(exc).__name__}). Ask again."
 
 
 # ---------- local model (Ollama) ----------
@@ -250,6 +253,10 @@ def _local_stream(label: str, system: str, messages: list[dict], temperature: fl
     """Stream a reply from the local model. Ollama sends one JSON object per line; the last one has "done".
     The call is counted in the usage file at no cost."""
     request = _ollama("/api/chat", _local_body(system, messages, stream=True, temperature=temperature))
+    stopped = (
+        "\n\n**Local model error:** the model stopped in the middle of the reply. "
+        "Ask again; if it happens again, restart Ollama or choose a smaller model."
+    )
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
             for line in response:
@@ -266,6 +273,11 @@ def _local_stream(label: str, system: str, messages: list[dict], temperature: fl
                     if chunk.get("done_reason") == "length":
                         yield "\n\n*The reply was cut off at the length limit (`LOCAL_MAX_TOKENS` in `.env`).*"
                     usage.record({}, f"{label} (local)")
+                    return
+        # The stream ended without its last ("done") line: Ollama stopped, often out of graphics memory.
+        yield stopped
+    except http.client.HTTPException:
+        yield stopped
     except (OSError, ValueError) as exc:
         yield "\n\n" + _local_error(exc)
 
@@ -282,6 +294,8 @@ def local_json(system: str, user: str, schema: dict) -> dict:
     try:
         with urllib.request.urlopen(_ollama("/api/chat", body), timeout=300) as response:
             reply = json.loads(response.read())
+    except http.client.HTTPException as exc:
+        raise RuntimeError("Local model error: the model stopped in the middle of the reply. Try again.") from exc
     except (OSError, ValueError) as exc:
         raise RuntimeError(_local_error(exc).replace("**", "")) from exc
     text = str((reply.get("message") or {}).get("content") or "").strip()

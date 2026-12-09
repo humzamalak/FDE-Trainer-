@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 import re
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 EMPTY_PROGRESS: dict = {
@@ -317,9 +317,18 @@ DAILY_DRILLS = 2  # due coding exercises per day (each can take 20 minutes)
 
 
 def done_date(value: object) -> date | None:
-    """The day a lesson was completed, from its saved value (an ISO date or date-time)."""
+    """The day a lesson was completed, from its saved value (an ISO date or date-time).
+    The page saves the time in UTC ("...Z"): that is changed to the date on this computer's
+    calendar, so a lesson done in the evening in America counts for that day, not the next."""
+    text = str(value)
+    if len(text) > 10:
+        try:
+            when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            return when.astimezone().date() if when.tzinfo else when.date()
+        except ValueError:
+            pass
     try:
-        return date.fromisoformat(str(value)[:10])
+        return date.fromisoformat(text[:10])
     except ValueError:
         return None
 

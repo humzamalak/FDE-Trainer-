@@ -80,3 +80,22 @@ export function safeStorage() {
   if (!ls) return null;
   return SLOT === 1 ? ls : slotStorage(ls);
 }
+
+// Date and time in the learner's own time zone. toISOString() gives UTC: in the evening in America,
+// or just after midnight in Europe in summer, its date is a day off from the learner's calendar.
+const pad = (n) => String(n).padStart(2, "0");
+// "YYYY-MM-DD" of `d` (default: now) on the learner's calendar.
+export function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+// "YYYY-MM-DDTHH:MM:SS" of now, on the learner's clock.
+export function localStamp(d = new Date()) {
+  return `${localDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+// The local date of a saved time ("2026-12-09T23:30:00.000Z" or "2026-12-09"), or "" if it is not a date.
+export function localDateOf(value) {
+  const text = String(value || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const d = new Date(text);
+  return Number.isNaN(d.getTime()) ? text.slice(0, 10) : localDate(d);
+}
