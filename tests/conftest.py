@@ -17,6 +17,16 @@ def temporary_data_folder(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_clicky_or_ollama(monkeypatch, tmp_path):
+    """No test starts, stops or changes your own Clicky (its .env.local) or starts your Ollama."""
+    from server import ollama
+
+    monkeypatch.setenv("CLICKY_PATH", str(tmp_path / "no-clicky"))
+    monkeypatch.setenv("CLICKY_AUTOSTART", "off")
+    monkeypatch.setattr(ollama, "program", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def default_ai_settings(monkeypatch):
     for name in AI_SETTINGS:
         monkeypatch.delenv(name, raising=False)

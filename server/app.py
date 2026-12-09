@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from server import clicky, config, llm, scenarios, settings, slots, usage, voice
+from server import clicky, config, llm, ollama, scenarios, settings, slots, usage, voice
 from server import progress as progress_mod
 from server.content import Content
 from server.generate import generate_exercise, validate_exercise
@@ -1034,10 +1034,20 @@ async def clicky_bridge(path: str, request: Request) -> StreamingResponse:
 
 
 def clicky_autostart() -> None:
-    """At server start-up: start Clicky if CLICKY_AUTOSTART is on and Clicky can be started.
-    Runs in a background thread, so the server does not wait for it."""
+    """At server start-up, in background threads so the server does not wait:
+    - start Ollama if a feature uses the local model (so "Ollama is not running" is rare);
+    - start Clicky if CLICKY_AUTOSTART is on and Clicky can be started (it starts Ollama first itself);
+    - otherwise take the app's address out of Clicky's settings, left there by a run that was closed
+      without stopping Clicky (see clicky.forget_settings)."""
     if config.clicky_autostart() and clicky.problem() is None:
         threading.Thread(target=clicky.start, args=(config.port(),), daemon=True).start()
+        return
+    if any(llm.backend_for(feature) == "local" for feature in llm.FEATURES) or config.local_model():
+        threading.Thread(target=ollama.ensure_running, daemon=True).start()
+    try:
+        clicky.forget_settings()
+    except OSError:
+        pass
 
 
 app.router.on_startup.append(clicky_autostart)
