@@ -65,7 +65,7 @@ def open_dashboard(page, server):
     page.goto(server["url"] + "/#/")
     page.reload()
     page.locator(".track-card").first.wait_for()
-    return page.locator(".card .grid").first
+    return page.locator(".stat-grid").first
 
 
 def open_review(page, server):
@@ -135,7 +135,7 @@ def own_page(browser, server, **options):
 
 
 def test_fresh_start_every_page_says_what_to_do(page, server):
-    tiles = page.locator(".card .grid").first.inner_text()
+    tiles = page.locator(".stat-grid").first.inner_text()
     assert re.search(r"LESSONS DONE\s+0 / \d+", tiles)
     assert "Nothing due. Pass exercises and answer quizzes to add items." in tiles
     assert re.search(r"STUDY STREAK\s+0 days", tiles) and re.search(r"QUIZ ACCURACY\s+–", tiles)
@@ -181,7 +181,7 @@ def test_unknown_lesson_shows_a_message_and_the_app_keeps_working(page, server):
     assert page.get_by_role("button", name="Try again").is_visible()
     assert page.locator("#sidebar .track").count() >= 10  # the rest of the app is still there
 
-    page.locator(".topbar nav a", has_text="Today").click()
+    page.locator(".app-nav a", has_text="Today").click()
     page.locator("h1", has_text="Today").wait_for()
     page.go_back()
     notice.wait_for()
@@ -518,9 +518,10 @@ def test_mark_complete_next_lesson_numbers_new_browser_and_undo(page, browser, s
     wait_saved(page, server, lambda p: p["last_lesson"] == START_2)
 
     def check_dashboard(pg):
-        tiles = pg.locator(".card .grid").first.inner_text()
+        tiles = pg.locator(".stat-grid").first.inner_text()
         assert re.search(r"LESSONS DONE\s+1 / \d+", tiles)
-        go_on = pg.locator(".card .toolbar a", has_text="Continue: Set up your tools").first
+        assert "Continue: Set up your tools" in pg.locator(".hero h2").inner_text()
+        go_on = pg.locator(".hero .toolbar a", has_text="Open the lesson")
         assert go_on.get_attribute("href") == f"#/lesson/{START_2}"
         track = pg.locator(".track-card").filter(has_text="0. Start here")
         assert "1/2 lessons · 1/1 exercises" in track.locator(".track-head").inner_text()
@@ -628,7 +629,7 @@ def test_due_exercise_goes_from_today_to_drill_and_a_clean_pass_clears_the_solut
     as_if_time_passed(edit_progress, next_day)
     tiles = open_dashboard(page, server)
     assert re.search(r"DUE FOR REVIEW TODAY\s+1\s+1 exercise · 0 concepts", tiles.inner_text())
-    assert page.get_by_role("link", name="Review 1 due").get_attribute("href") == "#/drill/due"
+    assert page.locator(".stat-grid a", has_text="Drill 1 due").get_attribute("href") == "#/drill/due"
 
     steps = open_today(page, server)
     assert "1 exercise due today" in steps.nth(1).inner_text()
@@ -719,7 +720,7 @@ def test_playground_keeps_code_you_did_not_run(page, server):
     page.keyboard.press("Control+End")
     page.keyboard.type("\nprint('my unsaved idea')")
     typed = get_code(editor)
-    page.locator(".topbar nav a", has_text="Today").click()
+    page.locator(".app-nav a", has_text="Today").click()
     page.locator("h1", has_text="Today").wait_for()
     page.go_back()
     page.locator("h1", has_text="Playground").wait_for()
@@ -755,7 +756,7 @@ def test_reload_keeps_the_page_and_back_forward_work(page, server):
     page.locator("#main h1", has_text="Timed drill").wait_for()
     page.go_forward()
     page.locator("#main h1", has_text="Review queue").wait_for()
-    assert page.locator(".topbar nav a[aria-current=page]").inner_text() == "Review"
+    assert page.locator(".app-nav a[aria-current=page]").inner_text() == "Review"
 
 
 # ---------- study time ----------
@@ -776,7 +777,7 @@ def test_study_time_counts_active_minutes_only(browser, server):
 
         pg.goto(server["url"] + "/#/")
         pg.locator(".track-card").first.wait_for()
-        tiles = pg.locator(".card .grid").first.inner_text()
+        tiles = pg.locator(".stat-grid").first.inner_text()
         assert re.search(rf"STUDY TIME THIS WEEK\s+{minutes}", tiles) and f"today {minutes}" in tiles
 
         pg.clock.run_for(10 * 60_000)  # ten minutes with no key and no mouse: away from the desk
@@ -963,7 +964,7 @@ def test_dashboard_shows_study_time_of_this_visit_without_a_reload(page, server)
     with page.expect_response(lambda r: r.url.endswith("/api/time")) as sent:
         page.clock.run_for(70_000)  # a report goes out after one minute of study
     assert sent.value.json()["time"]["lessons"][VALUES] == before + 60
-    page.locator(".topbar nav a", has_text="Dashboard").click()  # no reload
+    page.locator(".app-nav a", has_text="Dashboard").click()  # no reload
     row = page.locator(f'.lesson-list a[href="#/lesson/{VALUES}"]')
     row.first.wait_for(state="attached")
     assert f"{round((before + 60) / 60)} min studied" in row.first.text_content()

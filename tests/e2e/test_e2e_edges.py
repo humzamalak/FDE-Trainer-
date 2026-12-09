@@ -37,7 +37,7 @@ LOOPS_EXERCISE = LOOPS + "#ex-sum-of-even-numbers"
 
 # The top-level pages: address -> the heading the user sees.
 PAGES = {
-    "#/": "Zero to interview-ready",
+    "#/": "Dashboard",
     "#/today": "Today",
     "#/playground": "Playground",
     "#/drill": "Timed drill",
@@ -257,7 +257,7 @@ def test_server_stops_and_restarts_page_says_so_and_progress_is_kept(browser, sc
         _wait_progress({"data": scratch.data}, lambda p: STRINGS in p["lessons"])
 
         scratch.stop()
-        pg.locator(".topbar nav a", has_text="Today").click()
+        pg.locator(".app-nav a", has_text="Today").click()
         pg.locator("#main .notice", has_text="Cannot reach the app server").wait_for()
         assert "start.cmd" in main_text(pg)  # it says what to do
         assert pg.get_by_role("button", name="Try again").is_visible()
@@ -277,7 +277,7 @@ def test_server_stops_and_restarts_page_says_so_and_progress_is_kept(browser, sc
 def test_page_change_while_the_network_is_down_recovers_without_reload(browser, server):
     with visit(browser, server["url"]) as (pg, errors):
         pg.route("**/api/**", lambda route: route.abort())
-        pg.locator(".topbar nav a", has_text="Review").click()
+        pg.locator(".app-nav a", has_text="Review").click()
         pg.locator("#main .notice", has_text="Cannot reach the app server").wait_for()
         pg.unroute("**/api/**")
         pg.get_by_role("button", name="Try again").click()
@@ -297,7 +297,7 @@ def test_start_up_error_retries_by_itself_and_with_the_button(browser, server):
         assert "Trying again in" in main_text(pg)
         pg.unroute("**/api/curriculum")
         pg.wait_for_selector(".track-card", timeout=10000)
-        pg.locator(".topbar nav a", has_text="Today").click()  # the page was wired after the late start
+        pg.locator(".app-nav a", has_text="Today").click()  # the page was wired after the late start
         pg.locator("#main h1", has_text="Today").wait_for()
         assert not errors
 
@@ -476,7 +476,7 @@ def test_damaged_progress_file_app_starts_and_keeps_a_copy(browser, scratch, con
         go(pg, "#/jobs", "Job search tracker")
         add_application(pg)
         assert len(read_progress(scratch.data)["applications"]) == 1
-        go(pg, "#/", "Zero to interview-ready")
+        go(pg, "#/", "Dashboard")
         pg.wait_for_selector(".track-card")
         if damaged:  # said once; (the other case can still show the files of the tests before it)
             assert pg.locator("#main .notice", has_text="damaged data file").count() == 0
@@ -498,7 +498,7 @@ def test_progress_file_with_unknown_keys_and_old_block_ids_is_read_and_kept(brow
     }
     (scratch.data / "progress.json").write_text(json.dumps(old), encoding="utf-8")
     with visit(browser, scratch.url) as (pg, errors):
-        assert pg.locator("#sidebar .track-title", has_text="Python from zero").locator(".muted").inner_text().startswith("1/")
+        assert pg.locator("#sidebar .track-title", has_text="Python from zero").locator(".track-count").inner_text().startswith("1/")
         open_lesson(pg, LOOPS)
         card = pg.locator(".block-card").filter(has_text="Sum of even numbers")
         assert "return 0" in card.locator(".CodeMirror").first.evaluate("node => node.CodeMirror.getValue()")
@@ -545,7 +545,7 @@ def test_other_damaged_data_file_every_page_still_opens(browser, scratch, name, 
         else:
             assert len(copies) == 1
             assert kept_somewhere(scratch.data, content), sorted(p.name for p in scratch.data.iterdir())
-            go(pg, "#/", "Zero to interview-ready")  # the dashboard says so
+            go(pg, "#/", "Dashboard")  # the dashboard says so
             assert copies[0] in pg.locator("#main .notice", has_text="damaged data file").inner_text()
         assert not errors
 
@@ -611,17 +611,17 @@ def test_lesson_address_with_a_stray_percent_sign_says_not_found(page):
 def test_rapid_navigation_ends_on_the_last_page_only(browser, server):
     with visit(browser, server["url"], init_script=SLOW_API) as (pg, errors):
         for name in ("Today", "Drill", "Mock interviews", "Settings", "Today", "Review"):
-            pg.locator(".topbar nav a", has_text=name).click()
+            pg.locator(".app-nav a", has_text=name).click()
         pg.locator("#main h1", has_text="Review queue").wait_for()
         pg.wait_for_function("() => !window.__busy()")
         assert pg.locator("#main h1").all_inner_texts() == ["Review queue"]
         assert pg.locator("#main > *").count() == 1
         assert pg.title() == "Review queue · FDE Trainer"
-        assert pg.locator(".topbar nav a[aria-current=page]").inner_text() == "Review"
+        assert pg.locator(".app-nav a[aria-current=page]").inner_text() == "Review"
 
         # There and back again before the first answer arrives: the page is drawn once, not twice.
         for name in ("Today", "Review", "Today"):
-            pg.locator(".topbar nav a", has_text=name).click()
+            pg.locator(".app-nav a", has_text=name).click()
         pg.locator("#main h1", has_text="Today").wait_for()
         pg.wait_for_function("() => !window.__busy()")
         assert pg.locator("#main h1").all_inner_texts() == ["Today"]
@@ -632,7 +632,7 @@ def test_rapid_navigation_ends_on_the_last_page_only(browser, server):
 def test_late_error_of_a_page_you_left_does_not_replace_the_new_page(browser, server):
     with visit(browser, server["url"], init_script=SLOW_API) as (pg, errors):
         go(pg, "#/lesson/no-such-lesson")  # slow, and it will fail
-        pg.locator(".topbar nav a", has_text="Job search").click()  # drawn at once
+        pg.locator(".app-nav a", has_text="Job search").click()  # drawn at once
         pg.locator("#main h1", has_text="Job search tracker").wait_for()
         pg.wait_for_function("() => !window.__busy()")
         assert pg.locator("#main h1").all_inner_texts() == ["Job search tracker"]
@@ -658,24 +658,26 @@ FOCUS = """() => {
 def test_tab_order_on_the_dashboard_and_focus_is_visible(page):
     page.evaluate("document.activeElement.blur()")
     seen = []
-    for _ in range(14):
+    for _ in range(40):
         page.keyboard.press("Tab")
         seen.append(page.evaluate(FOCUS))
     labels = [s["label"] for s in seen]
-    assert labels[:10] == [
+    # The left rail: brand, the pages, the lesson tracks, Settings. Then the tools of the top bar.
+    assert labels[:9] == [
         "Skip to content",
         "FDE Trainer",
-        "Dashboard",
         "Today",
-        "Playground",
+        "Dashboard",
         "Drill",
         "Review",
+        "Playground",
         "Mock interviews",
         "Job search",
-        "Settings",
     ]
-    assert labels[10] == "Search lessons" and labels[11] == "Keyboard shortcuts"
-    assert labels[12].startswith("Theme") and labels[13] == "Ask tutor"
+    assert labels[9].startswith("0. Start here")
+    i = labels.index("Settings")
+    assert labels[i + 1] == "Search lessons" and labels[i + 2] == "Keyboard shortcuts"
+    assert labels[i + 3].startswith("Theme") and labels[i + 4] == "Ask tutor"
     for _ in range(60):  # then the lesson list, then the page itself
         page.keyboard.press("Tab")
         seen.append(page.evaluate(FOCUS))
@@ -855,7 +857,7 @@ def test_small_screen_has_no_sideways_scroll_and_the_menu_works(browser, server,
             menu.click()
             assert not side.is_visible() and menu.get_attribute("aria-expanded") == "false"
             menu.click()
-            side.locator(".side-nav a", has_text="Review").click()
+            side.locator(".app-nav a", has_text="Review").click()
             pg.locator("#main h1", has_text="Review queue").wait_for()
             assert not side.is_visible() and menu.get_attribute("aria-expanded") == "false"
             menu.click()
@@ -864,7 +866,7 @@ def test_small_screen_has_no_sideways_scroll_and_the_menu_works(browser, server,
             pg.locator("article h1", has_text="Strings").wait_for()
             assert not side.is_visible()
         else:
-            assert pg.locator("#sidebar").is_visible() and pg.locator(".topbar nav").is_visible()
+            assert pg.locator("#sidebar").is_visible() and pg.locator(".app-nav").first.is_visible()
         assert not errors
 
 
@@ -1151,7 +1153,7 @@ CONTRAST = """(selectors) => {
   return out;
 }"""
 EDITOR_PARTS = [".CodeMirror .cm-keyword", ".CodeMirror .cm-string", ".CodeMirror .cm-comment", ".CodeMirror .cm-variable"]
-PAGE_PARTS = ["#main h1", "#main p.muted", ".topbar nav a", "#main .btn.primary", ".editor-hint"]
+PAGE_PARTS = ["#main h1", "#main p.muted", ".app-nav a", "#main .btn.primary", ".editor-hint"]
 LESSON_PARTS = ["article p", "article pre code", "article pre code span", "article li", "#sidebar a"]
 
 
@@ -1174,7 +1176,7 @@ def test_text_and_code_are_readable_in_both_colour_schemes_and_the_switch_is_kep
     other = "dark" if scheme == "light" else "light"
     with visit(browser, server["url"], color_scheme=scheme) as (pg, errors):
         assert pg.evaluate("document.documentElement.dataset.theme") is None  # the computer's look
-        dark_now = pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(20, 20, 19)"
+        dark_now = pg.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(16, 19, 18)"
         assert dark_now == (scheme == "dark")
         _check_contrast(pg, f"computer {scheme}")
 

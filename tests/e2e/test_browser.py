@@ -482,11 +482,11 @@ def test_navigation_shows_the_page_and_keyboard_shortcuts_work(page, server):
     page.goto(server["url"] + "/#/today")
     page.locator("h1", has_text="Today").wait_for()
     assert page.title() == "Today · FDE Trainer"
-    assert page.locator(".topbar nav a[aria-current=page]").inner_text() == "Today"
+    assert page.locator(".app-nav a[aria-current=page]").inner_text() == "Today"
     page.keyboard.press("g")
     page.keyboard.press("r")
     page.locator("h1", has_text="Review queue").wait_for()
-    assert page.locator(".topbar nav a[aria-current=page]").inner_text() == "Review"
+    assert page.locator(".app-nav a[aria-current=page]").inner_text() == "Review"
     page.keyboard.press("?")
     page.locator("dialog.shortcuts[open]").wait_for()
     page.keyboard.press("Escape")
@@ -527,7 +527,7 @@ def test_leaving_a_running_mock_asks_first(browser, server):
         dialog.dismiss()  # stay
 
     pg.once("dialog", answer)
-    pg.locator(".topbar nav a", has_text="Today").click()
+    pg.locator(".app-nav a", has_text="Today").click()
     pg.wait_for_timeout(300)
     assert asked and "still running" in asked[0]
     assert "/mock/behavioural" in pg.url and pg.locator(".msg.assistant").count() == 1

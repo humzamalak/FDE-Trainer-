@@ -124,7 +124,9 @@ def test_new_user_is_sent_to_settings_and_ai_buttons_are_off(page, server):
     expect(ai).to_contain_text("Not ready")
     expect(ai.get_by_role("link", name="Open Settings")).to_have_attribute("href", "#/settings")
 
-    page.locator(".notice", has_text="The AI tutor is off").get_by_role("link", name="Open Settings").click()
+    # The guide says it once; the separate "AI tutor is off" notice shows only when the guide is hidden.
+    expect(page.locator(".notice", has_text="The AI tutor is off")).to_have_count(0)
+    ai.get_by_role("link", name="Open Settings").click()
     expect(page.get_by_role("heading", name="Settings and data")).to_be_visible()
 
     page.goto(server["url"] + LOOPS)
@@ -135,7 +137,7 @@ def test_new_user_is_sent_to_settings_and_ai_buttons_are_off(page, server):
 
 
 def test_new_user_notice_does_not_ask_for_a_file_edit_and_a_restart(page):
-    notice = page.locator(".notice", has_text="The AI tutor is off").inner_text()
+    notice = step(page, "Set up the AI tutor").inner_text()
     assert "restart" not in notice and ".env" not in notice, notice
 
 
@@ -346,7 +348,7 @@ def test_about_you_is_saved_cut_at_the_limit_and_shown_as_text(page, server):
 def test_guide_is_gone_when_all_five_steps_are_done(page, server):
     """Needs the tests above: the key, the profile, the placement test, the plan and a lesson."""
     assert saved_env(server).get("ANTHROPIC_API_KEY") and saved_progress(server)["plan"], "run the whole file"
-    expect(page.get_by_text("Zero to interview-ready")).to_be_visible()
+    expect(page.locator("#main h1", has_text="Dashboard")).to_be_visible()
     expect(page.locator(".start-card")).to_have_count(0)
     expect(page.get_by_role("heading", name="Get started")).to_have_count(0)
     expect(page.locator(".notice", has_text="The AI tutor is off")).to_have_count(0)

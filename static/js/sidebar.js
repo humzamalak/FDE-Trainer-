@@ -1,4 +1,5 @@
-// Left sidebar with all tracks and lessons. On narrow screens it opens from the ☰ button.
+// Left rail: the page links (static in index.html), then all tracks and lessons.
+// On narrow screens the rail opens from the ☰ button.
 
 import { $, el } from "./dom.js";
 import { lessonDone, state } from "./state.js";
@@ -13,15 +14,11 @@ function partial(lesson) {
   return el("span", { class: "part", title: `${passed} of ${ids.length} exercises passed` }, `${passed}/${ids.length}`);
 }
 
-// Draw the sidebar again from the state: the page links, then one folding list per track with
-// done/total. The track of the open lesson starts open.
+// Draw the lesson tree again from the state: one folding list per track with done/total
+// and a thin progress bar. The track of the open lesson starts open.
 export function renderSidebar() {
-  const side = $("#sidebar");
+  const side = $("#trackTree");
   side.innerHTML = "";
-  // The main pages; shown here only on narrow screens, where the top bar has no room.
-  side.append(el("nav", { class: "side-nav", "aria-label": "Pages" },
-    [["#/", "Dashboard"], ["#/today", "Today"], ["#/drill", "Drill"], ["#/review", "Review"], ["#/playground", "Playground"], ["#/mock", "Mock interviews"], ["#/jobs", "Job search"], ["#/settings", "Settings"]]
-      .map(([href, label]) => el("a", { href }, label))));
   for (const track of state.curriculum) {
     const done = track.lessons.filter((l) => lessonDone(l.id)).length;
     const open = state.lesson ? state.lesson.track_id === track.id : false;
@@ -35,7 +32,8 @@ export function renderSidebar() {
         list.style.display = show ? "" : "none";
         title.setAttribute("aria-expanded", String(show));
       } },
-    el("span", {}, track.title), el("span", { class: "muted" }, `${done}/${track.lessons.length}`));
+    el("span", { class: "track-name" }, track.title), el("span", { class: "track-count" }, `${done}/${track.lessons.length}`),
+    done ? el("span", { class: "track-bar", "aria-hidden": "true" }, el("i", { style: `width:${Math.round((done / track.lessons.length) * 100)}%` })) : "");
     side.append(el("div", { class: "track" }, title, list));
   }
   markCurrent();
