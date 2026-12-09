@@ -18,11 +18,13 @@ import atexit
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -237,6 +239,76 @@ def child_env(port: int) -> dict[str, str]:
     return {**env, **settings(port)}
 
 
+# ---------- Ollama, before Clicky ----------
+#
+# Clicky starts Ollama itself when its Ollama address does not answer. Clicky's Ollama address is
+# this app (OLLAMA_HOST=http://127.0.0.1:8765/clicky), and the Ollama it starts gets Clicky's
+# environment: an Ollama server reads OLLAMA_HOST as the address to LISTEN on, so it tried to take
+# the app's port, failed, and kept restarting, and Clicky said Ollama was not installed.
+# So the app gets Ollama answering first, started with an environment that is right for it.
+
+OLLAMA_WAIT_SECONDS = 25
+
+
+def ollama_answers(timeout: float = 2) -> bool:
+    """True when Ollama answers at LOCAL_BASE_URL."""
+    try:
+        with urllib.request.urlopen(config.local_url().rstrip("/") + "/api/tags", timeout=timeout):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def _ollama_program() -> Path | None:
+    """The installed Ollama: its tray app (which keeps the server running), else ollama.exe. None if not found."""
+    found = shutil.which("ollama")
+    folders = [Path(found).parent] if found else []
+    for name in ("LOCALAPPDATA", "PROGRAMFILES"):
+        if os.environ.get(name):
+            folders += [Path(os.environ[name]) / "Programs" / "Ollama", Path(os.environ[name]) / "Ollama"]
+    for place in folders:
+        for program in ("ollama app.exe", "ollama.exe"):
+            if (place / program).is_file():
+                return place / program
+    return None
+
+
+def ollama_env() -> dict[str, str]:
+    """The environment for an Ollama server this app starts: this app's, with OLLAMA_HOST set to the
+    address the app asks Ollama on (LOCAL_BASE_URL), never to a Clicky address."""
+    env = {name: value for name, value in os.environ.items() if name.upper() != "OLLAMA_HOST"}
+    address = urllib.parse.urlsplit(config.local_url())
+    host = address.hostname or "127.0.0.1"
+    env["OLLAMA_HOST"] = f"{f'[{host}]' if ':' in host else host}:{address.port or 11434}"
+    return env
+
+
+def ensure_ollama() -> None:
+    """Start the installed Ollama if it does not answer and is on this computer, and wait for it."""
+    if ollama_answers() or sys.platform != "win32":
+        return
+    if urllib.parse.urlsplit(config.local_url()).hostname not in {"127.0.0.1", "localhost", "::1"}:
+        return  # Ollama on another computer: not this app's to start
+    program = _ollama_program()
+    if program is None:
+        return  # not installed: Clicky offers its installer
+    command = [str(program)] if program.name == "ollama app.exe" else [str(program), "serve"]
+    try:
+        subprocess.Popen(
+            command,
+            env=ollama_env(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=0x00000008 | 0x00000200,  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: outlives the app
+        )
+    except OSError:
+        return
+    deadline = time.monotonic() + OLLAMA_WAIT_SECONDS
+    while time.monotonic() < deadline and not ollama_answers():
+        time.sleep(0.5)
+
+
 def _pid_file() -> Path:
     """The file with the process number of the Clicky the app started. The next run reads it (_stop_earlier)."""
     return config.DATA_DIR / "clicky.pid"
@@ -281,6 +353,7 @@ def start(port: int) -> str | None:
             return problem()
         try:
             _stop_earlier()
+            ensure_ollama()  # so Clicky never starts an Ollama of its own (see "Ollama, before Clicky")
             write_settings(path, settings(port))
             _process = subprocess.Popen([str(python), "main.py"], cwd=path, env=child_env(port))
             config.DATA_DIR.mkdir(parents=True, exist_ok=True)
