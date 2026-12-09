@@ -115,12 +115,13 @@ def _launch(cmd: list[str], env: dict[str, str]) -> None:
     subprocess.Popen(cmd, env=env, close_fds=True, **options)
 
 
-def start(wait: float = 0) -> str | None:
+def start(wait: float = 0, known_down: bool = False) -> str | None:
     """Make sure Ollama runs. Starts it if it is installed and does not answer, then waits up to
     `wait` seconds for it. Returns None when Ollama answers; otherwise one sentence that says what
-    to do (STARTING when it may only need a few more seconds)."""
+    to do (STARTING when it may only need a few more seconds). known_down: the caller just found
+    that Ollama does not answer, so do not ask again (on Windows a closed port takes 2 s to refuse)."""
     global _last_start
-    if is_up():
+    if not known_down and is_up():
         return None
     if not config.ollama_autostart():
         return NOT_RUNNING

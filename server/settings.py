@@ -126,7 +126,7 @@ def read() -> dict:
     ai = llm.status()
     models = local_models()
     # Ollama installed but not running (after a restart of the computer, or an Ollama update): start it.
-    down = (ollama.start() or "Ollama answers now. Reload this page.") if models is None else None
+    down = (ollama.start(known_down=True) or "Ollama answers now. Reload this page.") if models is None else None
     backends = {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS}
     # A model name alone does not make the local backend ready: Ollama must answer and have that model.
     if backends["local"]["problem"] is None:

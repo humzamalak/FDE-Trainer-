@@ -81,8 +81,18 @@ def test_windows_starts_the_tray_program_unless_it_is_already_open(monkeypatch, 
     assert ollama.command(Path("/x/ollama")) == [str(Path("/x/ollama")), "serve"]
 
 
-def down(path, method, data):
+def down(path, method, data, timeout=600):
     raise clicky.OllamaDown("refused")
+
+
+class Inline:
+    """A Thread that runs its target at once, so a test sees what it did."""
+
+    def __init__(self, target, kwargs=None, daemon=None):
+        self.target, self.kwargs = target, kwargs or {}
+
+    def start(self):
+        self.target(**self.kwargs)
 
 
 def test_bridge_never_tells_clicky_that_ollama_is_missing(fake, monkeypatch):
@@ -91,6 +101,7 @@ def test_bridge_never_tells_clicky_that_ollama_is_missing(fake, monkeypatch):
     monkeypatch.setenv("LOCAL_MODEL", "gemma4:12b")
     fake["up_after_launch"] = False
     monkeypatch.setattr(clicky, "forward", down)
+    monkeypatch.setattr(clicky.threading, "Thread", Inline)
     status, _, pieces = clicky.handle("tags", "GET", b"", lambda _: None)
     assert status == 200 and json.loads(b"".join(pieces))["models"][0]["name"] == "gemma4:12b"
     assert len(fake["launched"]) == 1
@@ -99,7 +110,7 @@ def test_bridge_never_tells_clicky_that_ollama_is_missing(fake, monkeypatch):
 def test_bridge_starts_ollama_and_asks_again(fake, monkeypatch):
     calls = []
 
-    def forward(path, method, data):
+    def forward(path, method, data, timeout=600):
         calls.append(path)
         if not fake["up"]:
             raise clicky.OllamaDown("refused")
@@ -129,7 +140,7 @@ def test_clicky_is_not_started_without_a_running_ollama(fake, monkeypatch, tmp_p
 
 def test_bridge_downloads_only_the_apps_own_model(monkeypatch):
     monkeypatch.setenv("LOCAL_MODEL", "gemma4:12b")
-    monkeypatch.setattr(clicky, "forward", lambda path, method, data: (200, "application/json", iter([b"{}"])))
+    monkeypatch.setattr(clicky, "forward", lambda path, method, data, timeout=600: (200, "application/json", iter([b"{}"])))
     assert clicky.handle("pull", "POST", b'{"model": "gemma4:12b"}', lambda _: None)[0] == 200
     assert clicky.handle("pull", "POST", b'{"model": "other:70b"}', lambda _: None)[0] == 403
     assert clicky.handle("pull", "POST", b"not json", lambda _: None)[0] == 403
@@ -143,3 +154,11 @@ def test_stopping_clicky_takes_the_apps_address_out_of_its_settings(tmp_path):
     target.write_text("OLLAMA_HOST=http://localhost:11434\n", encoding="utf-8")  # the user's own: kept
     clicky.forget_settings(tmp_path)
     assert "11434" in target.read_text(encoding="utf-8")
+
+
+def test_settings_page_does_not_ask_a_stopped_ollama_twice(fake, monkeypatch):
+    """On Windows a closed port takes 2 s to refuse: the Settings page must not wait for it again."""
+    asked = []
+    monkeypatch.setattr(ollama, "is_up", lambda timeout=2: asked.append(1) or False)
+    fake["up_after_launch"] = False
+    assert ollama.start(known_down=True) == ollama.STARTING and asked == []

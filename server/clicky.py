@@ -129,7 +129,7 @@ class OllamaDown(OSError):
     """Ollama does not answer at LOCAL_BASE_URL."""
 
 
-def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Iterator[bytes]]:
+def forward(path: str, method: str, data: bytes | None, timeout: float = 600) -> tuple[int, str, Iterator[bytes]]:
     """Send one request on to Ollama. Returns (status, content type, the reply in pieces).
     Raises OllamaDown when Ollama does not answer."""
     request = urllib.request.Request(
@@ -139,7 +139,7 @@ def forward(path: str, method: str, data: bytes | None) -> tuple[int, str, Itera
         headers={"Content-Type": "application/json"} if data is not None else {},
     )
     try:
-        response = urllib.request.urlopen(request, timeout=600)
+        response = urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers.get("Content-Type", "application/json"), iter([exc.read()])
     except OSError as exc:
@@ -187,21 +187,20 @@ def handle(path: str, method: str, data: bytes, lesson_lookup: Callable[[str], d
             data = json.dumps(body).encode("utf-8")
     sent = data if method == "POST" else None
     try:
-        return forward(path, method, sent)
+        # Clicky asks for the list of models to see whether Ollama runs, and gives up after 1.5 s.
+        return forward(path, method, sent, timeout=1.0 if path == "tags" else 600)
     except OllamaDown as exc:
         down = str(exc)
     # Ollama does not answer. Clicky must not see that: it would start Ollama itself, with the app's
     # address as OLLAMA_HOST, and that Ollama cannot listen (see server/ollama.py). So the app starts it.
     if path == "tags":
-        ollama.start(wait=1)  # Clicky gives up on this question after 1.5 s
-        try:
-            return forward(path, method, sent)
-        except OllamaDown:
-            # Starting. Say that the app's model is there, so Clicky waits instead of starting Ollama.
-            model = config.local_model()
-            listed = json.dumps({"models": [{"name": model, "model": model}] if model else []})
-            return 200, "application/json", iter([listed.encode()])
-    wrong = ollama.start(wait=30)
+        # In the background, and say at once that the app's model is there: Clicky then waits for its
+        # next question instead of starting Ollama.
+        threading.Thread(target=ollama.start, kwargs={"known_down": True}, daemon=True).start()
+        model = config.local_model()
+        listed = json.dumps({"models": [{"name": model, "model": model}] if model else []})
+        return 200, "application/json", iter([listed.encode()])
+    wrong = ollama.start(wait=30, known_down=True)
     if wrong is None:
         try:
             return forward(path, method, sent)
