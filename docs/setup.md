@@ -2,11 +2,27 @@
 
 ## What you need
 
-- A Windows, macOS or Linux computer.
-- **Python 3.12 or newer.**
-- **Git** (to clone the repo).
-- **Internet only for the AI features.** Lessons, live examples, exercises, quizzes, drills and the Playground work offline: Pyodide, CodeMirror, KaTeX, marked, DOMPurify and highlight.js are bundled in `static/vendor/`.
+- A Windows, macOS or Linux computer. Nothing else to install first: the [one-command install](#one-command-install-windows-macos-linux) gets Python 3.12+ when you do not have it.
+- **Internet only for the install and the AI features.** Lessons, live examples, exercises, quizzes, drills and the Playground work offline: Pyodide, CodeMirror, KaTeX, marked, DOMPurify and highlight.js are bundled in `static/vendor/`.
 - **For the AI features, one of:** a local model through [Ollama](https://ollama.com) (free, runs on your own graphics card or Apple Silicon Mac), an Anthropic API key, or Claude Code with a Claude subscription. The lessons, exercises and quizzes work without any of them. See [Choose where the AI runs](#choose-where-the-ai-runs).
+
+## One-command install (Windows, macOS, Linux)
+
+Windows, in PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/humzamalak/FDE-Trainer-/main/install.ps1 | iex
+```
+macOS or Linux, in Terminal:
+```bash
+curl -fsSL https://raw.githubusercontent.com/humzamalak/FDE-Trainer-/main/install.sh | bash
+```
+
+What it does:
+1. Puts the code in `~/FDE-Trainer` (Windows: `%USERPROFILE%\FDE-Trainer`). Set `FDE_DIR` to use another folder. With Git it clones (later: `git pull`); without Git it downloads the ZIP from GitHub.
+2. Makes an **FDE Trainer** shortcut: on Windows on the desktop and in the Start menu; on a Mac, `FDE Trainer.command` on the desktop.
+3. Starts the app with `run.ps1` / `run.sh`. The first start makes `.venv` with a Python 3.12+ it finds (`python`, `py -3.13`, `py -3.12`, `python3.13`, `python3.12`, `python3`). When there is none (for example a Mac with only the old Apple `python3`), it installs [uv](https://docs.astral.sh/uv/) for your user and lets uv download Python 3.12. No admin rights. Then it installs the packages and opens the browser.
+
+**To update:** run the same command again. Your `data/`, `.env` and `learner_profile.md` are never touched. CI runs this install on clean Windows (also with no Git and no Python) and macOS machines (`.github/workflows/install.yml`).
 
 ## Windows installer
 
@@ -29,7 +45,7 @@ Who builds it: GitHub Actions (`.github/workflows/windows-installer.yml`) builds
 
 ## Install and run on Windows from the source code (step by step)
 
-### Step 1 — Install Python
+### Step 1 — Install Python (optional: start.cmd gets one with uv if you have none)
 
 1. Go to https://www.python.org/downloads/ and download Python 3.12 (or newer).
 2. Run the installer. **Select "Add python.exe to PATH"** on the first screen.
@@ -85,18 +101,17 @@ You do not need to edit `.env` or restart the app.
 
 Use **Get started** on the dashboard, or copy `learner_profile.example.md` to `learner_profile.md` and edit it: your role, what you are good at, what you are weak at, your goal. Git ignores this file.
 
-## Install and run on macOS or Linux
+## Install and run on macOS or Linux from the source code
+
+The [one-command install](#one-command-install-windows-macos-linux) does all of this. By hand:
 
 ```bash
 git clone https://github.com/humzamalak/FDE-Trainer-.git fde-trainer
 cd fde-trainer
-./run.sh            # first run: creates .venv, installs packages, creates .env
-nano .env           # add ANTHROPIC_API_KEY=sk-ant-...
-cp learner_profile.example.md learner_profile.md   # optional
-./run.sh
+./run.sh            # first run: finds or gets Python 3.12+, creates .venv, installs packages, opens the browser
 ```
 
-Open http://127.0.0.1:8765. On a Mac you can also double-click `start.command` in Finder (the first time: right-click it and choose **Open**).
+Then set up the AI in the app: **Settings → Which AI answers**. You do not need to edit `.env`. On a Mac you can also double-click `start.command` in Finder (if macOS blocks it the first time: right-click it and choose **Open**).
 
 ### An Apple Silicon Mac with a local model (for example an M4 Pro)
 

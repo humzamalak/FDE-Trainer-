@@ -9,12 +9,45 @@ $Python = ".\.venv\Scripts\python.exe"
 $Stamp = ".venv\requirements.sha256"
 $Url = "http://127.0.0.1:8765"
 
+# A Python 3.12+ that really runs. The "python" of the Microsoft Store alias only opens the Store, so it fails the test.
+function Find-Python {
+    foreach ($line in @("python", "py -3.13", "py -3.12", "python3")) {
+        $t = $line -split " "
+        if (-not (Get-Command $t[0] -ErrorAction SilentlyContinue)) { continue }
+        try {
+            $args2 = @($t | Select-Object -Skip 1) + @("-c", "import sys; print(sys.version_info >= (3, 12))")
+            $ok = & $t[0] @args2 2>$null
+            if ($LASTEXITCODE -eq 0 -and "$ok".Trim() -eq "True") { return ,$t }
+        } catch { }
+    }
+    return $null
+}
+
+# uv: a small tool that downloads its own Python. Used only when no Python 3.12+ is installed.
+function Find-Uv {
+    $uv = Get-Command uv -ErrorAction SilentlyContinue
+    if ($uv) { return $uv.Source }
+    foreach ($p in @("$env:USERPROFILE\.local\bin\uv.exe", "$env:USERPROFILE\.cargo\bin\uv.exe")) { if (Test-Path $p) { return $p } }
+    return $null
+}
+
 if (-not (Test-Path $Python)) {
-    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python is not installed or not on PATH. Install Python 3.12+ from python.org and tick 'Add python.exe to PATH'." }
-    $v = & python -c "import sys; print(sys.version_info >= (3, 12))"
-    if ($v -ne "True") { throw "Python 3.12 or newer is needed. You have: $(& python --version 2>&1). Install a newer one from python.org." }
-    Write-Host "Creating virtual environment..."
-    python -m venv .venv
+    $py = Find-Python
+    if ($py) {
+        Write-Host "Creating virtual environment with $($py -join ' ')..."
+        $rest = @($py | Select-Object -Skip 1)
+        & $py[0] @rest -m venv .venv
+    } else {
+        Write-Host "Python 3.12 or newer is not installed. Getting it with uv (no admin rights, about 30 MB, once)..."
+        $uv = Find-Uv
+        if (-not $uv) {
+            powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+            $uv = Find-Uv
+        }
+        if (-not $uv) { throw "Could not install uv. Install Python 3.12+ from python.org (tick 'Add python.exe to PATH'), then run start.cmd again." }
+        & $uv venv --seed --python 3.12 .venv
+    }
+    if (-not (Test-Path $Python)) { throw "Could not create the virtual environment in .venv. See the error above." }
 }
 
 $want = (Get-FileHash requirements.txt -Algorithm SHA256).Hash
