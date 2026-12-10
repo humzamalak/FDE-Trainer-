@@ -56,7 +56,7 @@ $have = if (Test-Path $Stamp) { (Get-Content $Stamp -Raw).Trim() } else { "" }
 if ($want -ne $have) {
     Write-Host "Installing packages (requirements.txt changed or first run)..."
     & $Python -m pip install --upgrade pip --quiet
-    & $Python -m pip install -r requirements.txt
+    & $Python -m pip install -r requirements.txt --quiet --disable-pip-version-check
     if ($LASTEXITCODE -ne 0) { throw "pip install failed. Fix the error above and run start.cmd again." }
     Set-Content -Path $Stamp -Value $want   # written only after a successful install
 }
@@ -65,6 +65,16 @@ if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
     Write-Host "Created .env. To use the AI features, open Settings in the app (no need to edit .env)."
 }
+
+# Already running (a second start, or the window was hidden): open the browser and stop here.
+try {
+    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "$Url/api/health"
+    if ($r.Content -match '"ok"') {
+        Write-Host "FDE Trainer already runs at $Url. Opening the browser."
+        Start-Process $Url
+        exit 0
+    }
+} catch { }
 
 # Open the browser in the background as soon as /api/health answers (max 60 s).
 Start-Job -ArgumentList $Url -ScriptBlock {
@@ -78,5 +88,8 @@ Start-Job -ArgumentList $Url -ScriptBlock {
     }
 } | Out-Null
 
-Write-Host "Starting FDE Trainer at $Url  (close this window or press Ctrl+C to stop)"
-& $Python -m uvicorn server.app:app --host 127.0.0.1 --port 8765
+Write-Host ""
+Write-Host "  FDE Trainer runs at $Url"
+Write-Host "  Keep this window open while you study. Close it (or press Ctrl+C) to stop."
+Write-Host ""
+& $Python -m uvicorn server.app:app --host 127.0.0.1 --port 8765 --log-level warning

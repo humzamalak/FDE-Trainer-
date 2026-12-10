@@ -24,6 +24,8 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 UninstallDisplayName=FDE Trainer
+SetupIconFile=..\..\static\favicon.ico
+UninstallDisplayIcon={app}\FDE Trainer.exe
 
 [Tasks]
 Name: "desktopicon"; Description: "Make a desktop shortcut"; GroupDescription: "Shortcuts:"

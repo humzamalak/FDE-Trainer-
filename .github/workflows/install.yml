@@ -51,12 +51,16 @@ jobs:
             if (Get-Command python -ErrorAction SilentlyContinue) { throw "python still on PATH" }
             $env:FDE_TEST_NO_PYTHON = "1"   # the runner has py.exe in C:\Windows, which finds its Python
           }
-          $w = Start-Job -ScriptBlock {
+          $w = Start-Job -ArgumentList $env:FDE_DIR -ScriptBlock {
+            param($dir)
             $ok = $false
             for ($i = 0; $i -lt 600; $i++) {
               try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
               catch { Start-Sleep -Seconds 1 }
             }
+            # A second start while the app runs must open the browser and stop, not fail on the port.
+            $second = powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\run.ps1" 2>&1 | Out-String
+            if ($second -notmatch "already runs") { $ok = "second-start-failed: $second" }
             Start-Sleep -Seconds 2
             Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
             "health=$ok"

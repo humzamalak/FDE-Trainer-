@@ -48,6 +48,8 @@ foreach ($folder in @([Environment]::GetFolderPath("Desktop"), [Environment]::Ge
     $lnk.TargetPath = Join-Path $Dir "start.cmd"
     $lnk.WorkingDirectory = $Dir
     $lnk.Description = "Start FDE Trainer"
+    $icon = Join-Path $Dir "static\favicon.ico"
+    if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
     $lnk.Save()
 }
 Write-Host "Made 'FDE Trainer' shortcuts on the desktop and in the Start menu."

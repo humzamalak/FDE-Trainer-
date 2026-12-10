@@ -38,11 +38,18 @@ have=$(cat "$STAMP" 2>/dev/null || true)
 if [ "$want" != "$have" ]; then
   echo "Installing packages (requirements.txt changed or first run)..."
   .venv/bin/pip install --upgrade pip --quiet
-  .venv/bin/pip install -r requirements.txt
+  .venv/bin/pip install -r requirements.txt --quiet --disable-pip-version-check
   echo "$want" > "$STAMP"
 fi
 
 [ -f .env ] || { cp .env.example .env; echo "Created .env. To use the AI features, open Settings in the app (no need to edit .env)."; }
+
+# Already running (a second start): open the browser and stop here.
+if curl -fs "$URL/api/health" 2>/dev/null | grep -q '"ok"'; then
+  echo "FDE Trainer already runs at $URL. Opening the browser."
+  (command -v xdg-open >/dev/null && xdg-open "$URL") || (command -v open >/dev/null && open "$URL") || true
+  exit 0
+fi
 
 (
   for _ in $(seq 120); do
@@ -54,5 +61,8 @@ fi
   done
 ) &
 
-echo "Starting FDE Trainer at $URL (Ctrl+C to stop)"
-exec .venv/bin/python -m uvicorn server.app:app --host 127.0.0.1 --port 8765
+echo ""
+echo "  FDE Trainer runs at $URL"
+echo "  Keep this window open while you study. Close it (or press Ctrl+C) to stop."
+echo ""
+exec .venv/bin/python -m uvicorn server.app:app --host 127.0.0.1 --port 8765 --log-level warning
