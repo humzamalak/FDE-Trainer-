@@ -40,36 +40,43 @@ export async function renderDashboard() {
 
   // One tile. With href the whole tile is a link.
   const tile = (label, value, extra, href) => el(href ? "a" : "div", { class: href ? "tile link-tile" : "tile", href: href || false },
-    el("div", { class: "muted small" }, label), el("div", { class: "stat" }, value), extra || "");
+    el("div", { class: "tile-label" }, label), el("div", { class: "stat" }, value), extra || "");
+  // The one thing to do now: due reviews first, then the lesson to continue.
+  const dueAll = due + dueConcepts;
+  const hero = el("section", { class: "hero", "aria-label": "Next step" },
+    el("div", {},
+      el("div", { class: "eyebrow" }, "Next step"),
+      el("h2", {}, dueAll ? `Review ${plural(dueAll, "item")} due today` : target ? `Continue: ${target.title}` : "All lessons done"),
+      el("p", { class: "muted" }, dueAll ? "Review first: it is the part that makes the learning stay. Then the next lesson."
+        : target ? `About ${target.minutes || 15} min. Today gives you the reviews that are due, then this lesson.` : "Do mock interviews to get ready for the real loop.")),
+    el("div", { class: "toolbar" },
+      el("a", { class: "btn primary", href: "#/today" }, "Start today's session"),
+      target ? el("a", { class: "btn", href: `#/lesson/${target.id}` }, "Open the lesson") : el("a", { class: "btn", href: "#/mock" }, "Mock interviews")));
   const main = $("#main");
   main.innerHTML = "";
   const inner = el("div", { class: "inner" });
+  const guide = await startCard();
   inner.append(
-    el("h1", {}, "Zero to interview-ready"),
-    el("p", { class: "muted" }, "Each day, open Today: it gives you the reviews that are due, then the next lesson. Work through the tracks in order. Do one customer practice each week from week 1, and the mock interviews from track 6 onwards."),
+    el("h1", {}, "Dashboard"),
+    el("p", { class: "muted" }, "Zero to interview-ready. Each day, open Today: it gives you the reviews that are due, then the next lesson. Do one customer practice each week from week 1, and the mock interviews from track 6 onwards."),
     setAsideNotice(stats?.set_aside),
-    await startCard(),
-    !state.tutorReady ? el("div", { class: "notice" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
-    el("div", { class: "card" },
-      el("div", { class: "grid" },
-        tile("LESSONS DONE", `${done} / ${lessons.length}`, el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })), target ? `#/lesson/${target.id}` : null),
-        tile("DUE FOR REVIEW TODAY", String(due + dueConcepts),
-          el("div", { class: "muted small" }, due + dueConcepts ? `${plural(due, "exercise")} · ${plural(dueConcepts, "concept")} · open Today →` : "Nothing due. Pass exercises and answer quizzes to add items."),
-          "#/today"),
-        tile("EXERCISES PASSED", t ? `${t.exercises_passed} / ${t.exercises}` : "–", el("div", { class: "muted small" }, "Practise in Drill →"), "#/drill"),
-        tile("STUDY STREAK", stats ? plural(stats.streak, "day") : "–",
-          el("div", { class: "muted small" }, stats ? `${stats.active_days} study days in total` : "")),
-        tile("STUDY TIME THIS WEEK", stats ? formatDuration(stats.seconds_week) : "–",
-          el("div", {}, el("div", { class: "bar" }, el("i", { style: `width:${weekPct}%` })),
-            el("div", { class: "muted small" }, `Plan: ${WEEKLY_TARGET_HOURS} h per week · today ${formatDuration(stats?.seconds_today || 0)}`))),
-        tile("QUIZ ACCURACY", quizPct === null ? "–" : `${quizPct}%`,
-          el("div", { class: "muted small" }, wrong > 0 ? `Review ${plural(wrong, "wrong answer")} →` : "Review queue →"), "#/review")),
-      el("div", { class: "toolbar", style: "margin-top:16px" },
-        el("a", { class: "btn primary", href: "#/today" }, "Start today's session"),
-        target ? el("a", { class: "btn", href: `#/lesson/${target.id}` }, `Continue: ${target.title}`)
-          : el("span", { class: "muted" }, "All lessons done. Do mock interviews."),
-        el("a", { class: "btn", href: due ? "#/drill/due" : "#/drill" }, due ? `Review ${due} due` : "Timed drill (20 min)"),
-        el("a", { class: "btn", href: "#/review" }, "Review queue"))),
+    hero,
+    guide,
+    // The guide's first step already says the tutor is off; the notice is for when the guide is hidden.
+    !state.tutorReady && !guide ? el("div", { class: "notice info" }, `The AI tutor is off. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")) : "",
+    el("div", { class: "stat-grid" },
+      tile("LESSONS DONE", `${done} / ${lessons.length}`, el("div", { class: "bar" }, el("i", { style: `width:${pct}%` })), target ? `#/lesson/${target.id}` : null),
+      tile("DUE FOR REVIEW TODAY", String(dueAll),
+        el("div", { class: "muted small" }, dueAll ? `${plural(due, "exercise")} · ${plural(dueConcepts, "concept")} · open Today →` : "Nothing due. Pass exercises and answer quizzes to add items."),
+        "#/today"),
+      tile("EXERCISES PASSED", t ? `${t.exercises_passed} / ${t.exercises}` : "–", el("div", { class: "muted small" }, due ? `Drill ${due} due →` : "Practise in Drill →"), due ? "#/drill/due" : "#/drill"),
+      tile("STUDY STREAK", stats ? plural(stats.streak, "day") : "–",
+        el("div", { class: "muted small" }, stats ? `${stats.active_days} study days in total` : "")),
+      tile("STUDY TIME THIS WEEK", stats ? formatDuration(stats.seconds_week) : "–",
+        el("div", {}, el("div", { class: "bar" }, el("i", { style: `width:${weekPct}%` })),
+          el("div", { class: "muted small" }, `Plan: ${WEEKLY_TARGET_HOURS} h per week · today ${formatDuration(stats?.seconds_today || 0)}`))),
+      tile("QUIZ ACCURACY", quizPct === null ? "–" : `${quizPct}%`,
+        el("div", { class: "muted small" }, wrong > 0 ? `Review ${plural(wrong, "wrong answer")} →` : "Review queue →"), "#/review")),
   );
 
   if (stats) inner.append(planCard(stats.plan), skillCard(stats.skills, stats.placement));

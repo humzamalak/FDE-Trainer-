@@ -2,6 +2,7 @@
 fake Ollama server, and Claude Code through a fake program. No model and no login is needed."""
 
 import json
+import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -172,10 +173,48 @@ def claude_code(monkeypatch, tmp_path):
 
     monkeypatch.setattr(llm, "_claude_code_command", with_fake_program)
     monkeypatch.setattr(llm, "claude_code_path", lambda: "claude")
+    monkeypatch.setattr(llm, "claude_code_signed_in", lambda: True)
     monkeypatch.setenv("AI_BACKEND", "claude-code")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
     seen = lambda: json.loads((tmp_path / "fake_claude.py.seen.json").read_text(encoding="utf-8"))  # noqa: E731
     return with_fake_program, seen
+
+
+def fake_auth(tmp_path, stdout: str) -> str:
+    """A fake `claude` program for `claude auth status`. Returns the command to put in CLAUDE_CODE_PATH."""
+    script = tmp_path / "claude_auth.py"
+    script.write_text(f"import sys\nprint({stdout!r})\nsys.exit(0)\n", encoding="utf-8")
+    if os.name == "nt":
+        launcher = tmp_path / "claude.cmd"
+        launcher.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+    else:
+        launcher = tmp_path / "claude"
+        launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+        launcher.chmod(0o755)
+    return str(launcher)
+
+
+@pytest.mark.parametrize(
+    ("stdout", "state"),
+    [('{"loggedIn": true}', "ready"), ('{"loggedIn": false}', "warn"), ("not json", "ready")],
+)
+def test_claude_code_ready_state_follows_the_sign_in(monkeypatch, tmp_path, stdout, state):
+    monkeypatch.setenv("CLAUDE_CODE_PATH", fake_auth(tmp_path, stdout))
+    llm._SIGN_IN.clear()
+    got, problem = llm.backend_check("claude-code")
+    assert got == state
+    assert (problem is None) == (state == "ready")
+    if state == "warn":
+        assert "/login" in problem and "not signed in" in problem
+
+
+def test_ready_states_for_missing_backends(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_CODE_PATH", str(tmp_path / "no-such-claude"))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("LOCAL_MODEL", "")
+    assert [llm.backend_check(b)[0] for b in ("claude-code", "api", "local")] == ["off", "off", "off"]
+    monkeypatch.setenv("AI_BACKEND", "api")
+    assert llm.status()["features"]["tutor"]["state"] == "off"
 
 
 def test_claude_code_stream_is_locked_down(claude_code):

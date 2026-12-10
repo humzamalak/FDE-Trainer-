@@ -1,0 +1,110 @@
+name: install
+
+# Checks the one-command install (install.ps1, install.sh) the way a new user runs it:
+# a clean folder, and also a computer with no Git and no suitable Python (run.ps1 / run.sh then get
+# Python with uv). The scripts install this branch (FDE_REF), not main.
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    paths: ["install.ps1", "install.sh", "run.ps1", "run.sh", "start.cmd", "start.command", "requirements.txt", ".github/workflows/install.yml"]
+  pull_request:
+    paths: ["install.ps1", "install.sh", "run.ps1", "run.sh", "start.cmd", "start.command", "requirements.txt", ".github/workflows/install.yml"]
+  workflow_dispatch:
+
+env:
+  FDE_REF: ${{ github.head_ref || github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        computer: ["has-git-and-python", "no-git-no-python"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with install.ps1
+        shell: pwsh
+        run: |
+          $env:FDE_DIR = Join-Path $env:RUNNER_TEMP "FDE-Trainer"
+          $env:FDE_NO_START = "1"
+          if ("${{ matrix.computer }}" -eq "no-git-no-python") {
+            # Hide Git and every Python, as on a new Windows computer.
+            $env:PATH = ($env:PATH -split ";" | Where-Object { $_ -notmatch "(?i)git|python|WindowsApps|pipx" }) -join ";"
+            if (Get-Command git -ErrorAction SilentlyContinue) { throw "git still on PATH" }
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if (-not (Test-Path "$env:FDE_DIR\start.cmd")) { throw "code not installed" }
+          $desk = [Environment]::GetFolderPath("Desktop")
+          if (-not (Test-Path "$desk\FDE Trainer.lnk")) { throw "desktop shortcut missing" }
+          "FDE_DIR=$env:FDE_DIR" | Out-File -Append $env:GITHUB_ENV
+      - name: First start (run.ps1, as the shortcut runs it)
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          if ("${{ matrix.computer }}" -eq "no-git-no-python") {
+            $env:PATH = ($env:PATH -split ";" | Where-Object { $_ -notmatch "(?i)git|python|WindowsApps|pipx|\\.cargo|uv" }) -join ";"
+            if (Get-Command python -ErrorAction SilentlyContinue) { throw "python still on PATH" }
+            $env:FDE_TEST_NO_PYTHON = "1"   # the runner has py.exe in C:\Windows, which finds its Python
+          }
+          $w = Start-Job -ArgumentList $env:FDE_DIR -ScriptBlock {
+            param($dir)
+            $ok = $false
+            for ($i = 0; $i -lt 600; $i++) {
+              try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health | Out-Null; $ok = $true; break }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            # A second start while the app runs must open the browser and stop, not fail on the port.
+            $second = powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\run.ps1" 2>&1 | Out-String
+            if ($second -notmatch "already runs") { $ok = "second-start-failed: $second" }
+            Start-Sleep -Seconds 2
+            Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+            "health=$ok"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:FDE_DIR\run.ps1" 2>&1 | Tee-Object -FilePath out.txt
+          $r = Receive-Job $w -Wait
+          Write-Host "Watcher: $r"
+          if ($r -ne "health=True") { throw "App did not start: $r" }
+          if ("${{ matrix.computer }}" -eq "no-git-no-python" -and -not ((Get-Content out.txt -Raw) -match "Getting it with uv")) { throw "uv path not used" }
+          $global:LASTEXITCODE = 0
+      - name: Running install.ps1 again updates and keeps the data
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:FDE_DIR\data" | Out-Null
+          Set-Content "$env:FDE_DIR\data\keep.txt" "mine"
+          $env:FDE_NO_START = "1"
+          if ("${{ matrix.computer }}" -eq "no-git-no-python") {
+            $env:PATH = ($env:PATH -split ";" | Where-Object { $_ -notmatch "(?i)git|python|WindowsApps|pipx" }) -join ";"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if ((Get-Content "$env:FDE_DIR\data\keep.txt") -ne "mine") { throw "data lost" }
+          if (-not (Test-Path "$env:FDE_DIR\.env")) { throw ".env lost" }
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with install.sh, with only the Python that macOS ships (too old)
+        run: |
+          export FDE_DIR="$RUNNER_TEMP/FDE-Trainer" FDE_NO_START=1
+          bash install.sh
+          test -x "$FDE_DIR/run.sh"
+          test -x "$HOME/Desktop/FDE Trainer.command"
+          echo "FDE_DIR=$FDE_DIR" >> "$GITHUB_ENV"
+      - name: First start (run.sh) with no Python 3.12+ on PATH
+        timeout-minutes: 12
+        run: |
+          export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          ( for i in $(seq 600); do
+              if curl -fs http://127.0.0.1:8765/api/health >/dev/null; then echo ok > "$RUNNER_TEMP/health"; break; fi
+              sleep 1
+            done
+            sleep 2; pkill -f "uvicorn server.app" || true ) &
+          bash "$FDE_DIR/run.sh" 2>&1 | tee out.txt || true
+          test "$(cat "$RUNNER_TEMP/health" 2>/dev/null)" = ok || { echo "App did not start"; exit 1; }
+          "$FDE_DIR/.venv/bin/python" -c 'import sys; assert sys.version_info >= (3, 12), sys.version'

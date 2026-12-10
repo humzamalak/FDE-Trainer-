@@ -11,31 +11,39 @@ A local, self-contained learning app that takes you from **"I cannot code"** to 
 - **Spaced repetition** for exercises, quiz questions and flashcards; a review queue; a **placement test** and **skill map**; a **24-week plan** that shows whether you are ahead or behind; project milestone checklists; a **job search tracker**; study streak and time. Progress is saved on disk and in the browser.
 - Works **offline**: Python (Pyodide with pandas), SQLite, the editor and the maths renderer are bundled. Only the AI features use the internet, and with a local model they do not need it either.
 
-## Install on Windows (easiest)
+## Install
+
+Pick one. Each way takes about 5 minutes, and you never edit a file: the app's **Get started** guide does the rest.
+
+### Windows: the installer
 
 1. Download **FDE-Trainer-Setup-<version>.exe** from the [Releases page](https://github.com/humzamalak/FDE-Trainer-/releases).
-2. Run it. Windows can show "Windows protected your PC", because the installer is not signed: click **More info**, then **Run anyway**. No admin rights are needed.
-3. Start **FDE Trainer** from the Start menu. A small window opens (keep it open; close it to stop the app) and your browser opens the app.
-4. Follow **Get started** on the dashboard (step 4 below).
+2. Run it. If Windows shows "Windows protected your PC" (the installer is not signed): click **More info**, then **Run anyway**. No admin rights are needed.
+3. Start **FDE Trainer** from the Start menu. Keep its small window open while you study; close it to stop the app.
 
-Your progress and settings are in `%LOCALAPPDATA%\FDE Trainer` (Start menu → FDE Trainer → **Your data folder**). To update, run the new installer: your data stays. Uninstall (Windows Settings → Apps) also keeps your data. You do not need Python or Git. Details: [Windows installer](docs/setup.md#windows-installer).
+You do not need Python or Git. Your data is in `%LOCALAPPDATA%\FDE Trainer`. To update, run the new installer: your data stays. Not in the installer: voice and the local-model scripts (use the one-command install for those).
 
-## Quick start from the source code (Windows)
+### Windows, macOS or Linux: one command
 
+**Windows** (PowerShell):
+```powershell
+irm https://raw.githubusercontent.com/humzamalak/FDE-Trainer-/main/install.ps1 | iex
+```
 
-1. Install **Python 3.12+** from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and **Git** from https://git-scm.com/download/win.
-2. Get the code. In PowerShell:
-   ```powershell
-   mkdir $HOME\Documents\Code -Force
-   cd $HOME\Documents\Code
-   git clone https://github.com/humzamalak/FDE-Trainer-.git fde-trainer
-   ```
-   No Git? On GitHub click **Code → Download ZIP**, and extract it to a folder. To update later you must download the ZIP again, so Git is better.
-3. Double-click **`start.cmd`** in the `fde-trainer` folder. The first run installs everything and opens the app at **http://127.0.0.1:8765**.
-4. Follow **Get started** on the dashboard. Its first step sets up the AI in **Settings → Which AI answers**: paste an Anthropic API key (from https://console.anthropic.com/), or choose a local model. No file to edit and no restart. The lessons and exercises work without any AI.
-5. Then tell the tutor about you, take the **placement test**, set your **study plan**, and start with **0. Start here → How to use this app**. After that, open **Today** each day.
+**macOS / Linux** (Terminal):
+```bash
+curl -fsSL https://raw.githubusercontent.com/humzamalak/FDE-Trainer-/main/install.sh | bash
+```
 
-macOS / Linux: `./run.sh` (on a Mac you can double-click `start.command`). To run the AI on your own graphics card or Apple Silicon Mac at no cost, see "Choose where the AI runs" in the setup guide. Details, manual setup and settings: [docs/setup.md](docs/setup.md).
+It puts the code in `FDE-Trainer` in your home folder, makes an **FDE Trainer** shortcut on your desktop (and in the Windows Start menu), and starts the app. You do not need to install anything first: if you have no Python 3.12+, it gets one with [uv](https://docs.astral.sh/uv/) (no admin rights). Git is used when you have it. **To update, run the same command again**; your data stays. Read [install.ps1](install.ps1) / [install.sh](install.sh) first if you like: they are short.
+
+### Then, in the app
+
+Follow **Get started** on the dashboard:
+1. **Set up the AI tutor**: in **Settings → Which AI answers**, paste an Anthropic API key (from https://console.anthropic.com/) or choose a free local model. The lessons and exercises work without any AI.
+2. Tell the tutor about you, take the **placement test**, set your **study plan**, and open the first lesson. After that, open **Today** each day.
+
+Already cloned the repo? Double-click `start.cmd` (Windows) or `start.command` (Mac), or run `./run.sh`. Details, manual setup and every setting: [docs/setup.md](docs/setup.md).
 
 ## Documentation
 

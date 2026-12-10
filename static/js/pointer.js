@@ -81,7 +81,7 @@ function collect() {
     const title = [...(head?.childNodes || [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ");
     add(`block-${i + 1}`, `${tag}: '${short(title, 60)}'`, () => head || c);
   });
-  document.querySelectorAll(".topbar nav a").forEach((a) => add(`menu-${slug(a.textContent)}`, `top menu link '${a.textContent.trim()}'`, () => a));
+  document.querySelectorAll(".app-nav a").forEach((a) => add(`menu-${slug(a.textContent)}`, `left menu link '${a.textContent.trim()}'`, () => a));
   return out;
 }
 

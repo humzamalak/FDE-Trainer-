@@ -37,7 +37,7 @@ export function renderPlayground() {
   const picker = el("select", { class: "select", "aria-label": "Language" },
     ["python", "js", "sql"].map((l) => el("option", { value: l }, { python: "Python", js: "JavaScript", sql: "SQL (SQLite)" }[l])));
   picker.value = lang;
-  const inner = el("div", { class: "inner" }, el("h1", {}, "Playground"),
+  const inner = el("div", { class: "inner wide" }, el("h1", {}, "Playground"),
     el("p", { class: "muted" }, "Try ideas safely. Nothing here is graded. Your code is kept in this browser."),
     el("div", { class: "toolbar" }, el("label", { class: "muted small" }, "Language: "), picker), host);
   main.append(inner);

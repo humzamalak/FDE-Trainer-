@@ -27,6 +27,6 @@ exe = EXE(
     exclude_binaries=True,
     name="FDE Trainer",
     console=True,  # the window shows the address and your data folder; closing it stops the app
-    icon=None,
+    icon=str(ROOT / "static" / "favicon.ico"),
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="FDE Trainer")

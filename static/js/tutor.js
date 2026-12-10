@@ -88,7 +88,7 @@ export function renderTutor() {
   log.innerHTML = "";
   $("#tutorLesson").textContent = state.lesson ? state.lesson.title : "General questions";
   if (!state.tutorReady) {
-    log.append(el("div", { class: "notice" }, `Tutor not set up. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")));
+    log.append(el("div", { class: "notice info" }, `Tutor not set up. ${state.tutorHelp} `, el("a", { href: "#/settings" }, "Open Settings")));
   }
   const messages = chat(state.chatKey);
   if (!messages.length) {

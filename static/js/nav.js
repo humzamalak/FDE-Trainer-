@@ -29,11 +29,11 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 // ---------- after each route ----------
-// Marks the link of the page you are on (top bar, and the page list in the narrow-screen menu).
+// Marks the link of the page you are on in the left rail.
 export function markCurrent() {
   const page = location.hash.replace(/^#\/?/, "").split("/")[0] || "";
   const section = { "mock-view": "mock", loop: "mock" }[page] ?? page;
-  document.querySelectorAll(".topbar nav a, .side-nav a").forEach((a) => {
+  document.querySelectorAll(".app-nav a").forEach((a) => {
     const target = a.getAttribute("href").replace(/^#\/?/, "");
     if (target === section && page !== "lesson") a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -42,6 +42,9 @@ export function markCurrent() {
 
 export function afterRoute(firstLoad) {
   markCurrent();
+  // Top bar: where you are. A lesson shows its track; other pages show nothing (the rail marks them).
+  const crumb = $("#crumb");
+  if (crumb) crumb.textContent = state.lesson ? (state.curriculum.find((t) => t.id === state.lesson.track_id)?.title || "") : "";
   const heading = $("#main h1, #main h2")?.textContent?.trim();
   document.title = heading ? `${heading} · FDE Trainer` : "FDE Trainer";
   // Screen readers and keyboard users start at the new page, not at the link they pressed.
