@@ -11,6 +11,7 @@ $Url = "http://127.0.0.1:8765"
 
 # A Python 3.12+ that really runs. The "python" of the Microsoft Store alias only opens the Store, so it fails the test.
 function Find-Python {
+    if ($env:FDE_TEST_NO_PYTHON -eq "1") { return $null }   # CI: act as a computer with no Python (py.exe is in C:\Windows there)
     foreach ($line in @("python", "py -3.13", "py -3.12", "python3")) {
         $t = $line -split " "
         if (-not (Get-Command $t[0] -ErrorAction SilentlyContinue)) { continue }

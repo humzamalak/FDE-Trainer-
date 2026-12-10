@@ -49,6 +49,7 @@ jobs:
           if ("${{ matrix.computer }}" -eq "no-git-no-python") {
             $env:PATH = ($env:PATH -split ";" | Where-Object { $_ -notmatch "(?i)git|python|WindowsApps|pipx|\\.cargo|uv" }) -join ";"
             if (Get-Command python -ErrorAction SilentlyContinue) { throw "python still on PATH" }
+            $env:FDE_TEST_NO_PYTHON = "1"   # the runner has py.exe in C:\Windows, which finds its Python
           }
           $w = Start-Job -ScriptBlock {
             $ok = $false
