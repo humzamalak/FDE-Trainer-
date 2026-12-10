@@ -19,6 +19,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -52,23 +53,64 @@ def claude_code_path() -> str | None:
     return shutil.which(os.environ.get("CLAUDE_CODE_PATH") or "claude")
 
 
+# `claude auth status` costs about a second, and the page asks for the status often: keep the answer a short time.
+_SIGN_IN: dict[str, tuple[float, bool | None]] = {}
+SIGN_IN_TTL = 15.0
+
+
+def claude_code_signed_in() -> bool | None:
+    """True or False from `claude auth status`. None when it cannot tell (an old version, a timeout): then the
+    app does not block, and a real call explains any problem."""
+    path = claude_code_path()
+    if not path:
+        return False
+    now = time.monotonic()
+    cached = _SIGN_IN.get(path)
+    if cached and now - cached[0] < SIGN_IN_TTL:
+        return cached[1]
+    # Without the API key in the environment, as for a real call: the subscription sign-in is what counts.
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    answer: bool | None = None
+    try:
+        done = subprocess.run(
+            [path, "auth", "status"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )  # fmt: skip
+        logged_in = json.loads(done.stdout or "{}").get("loggedIn")
+        answer = logged_in if isinstance(logged_in, bool) else None
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        answer = None
+    _SIGN_IN[path] = (now, answer)
+    return answer
+
+
+# Ready states for the coloured dots: "ready" (green), "warn" (orange: set up, but not working now),
+# "off" (red: not set up).
+def backend_check(backend: str) -> tuple[str, str | None]:
+    """(state, problem). problem is None when the backend is ready; otherwise one sentence that says what to do."""
+    if backend == "api":
+        if config.api_key_present():
+            return "ready", None
+        return "off", "Add an Anthropic API key in Settings (Which AI answers), or choose another AI there."
+    if backend == "local":
+        if config.local_model():
+            return "ready", None
+        return "off", "Choose a local model in Settings (Which AI answers). It needs Ollama: see Setup, Local model."
+    if backend == "claude-code":
+        if not claude_code_path():
+            return "off", "Install Claude Code, then sign in (in a terminal: claude, then /login)."
+        if claude_code_signed_in() is False:
+            return (
+                "warn",
+                "Claude Code is installed but not signed in, or the sign-in expired. In a terminal: claude, then /login.",
+            )
+        return "ready", None
+    return "off", f"Unknown backend '{backend}'."
+
+
 def backend_problem(backend: str) -> str | None:
     """None if the backend is set up; otherwise one sentence that says what to do."""
-    if backend == "api":
-        return (
-            None
-            if config.api_key_present()
-            else "Add an Anthropic API key in Settings (Which AI answers), or choose another AI there."
-        )
-    if backend == "local":
-        return (
-            None
-            if config.local_model()
-            else "Choose a local model in Settings (Which AI answers). It needs Ollama: see Setup, Local model."
-        )
-    if backend == "claude-code":
-        return None if claude_code_path() else "Install Claude Code and sign in (run `claude`, then /login)."
-    return f"Unknown backend '{backend}'."
+    return backend_check(backend)[1]
 
 
 def status() -> dict:
@@ -76,7 +118,8 @@ def status() -> dict:
     features = {}
     for feature in FEATURES:
         backend = backend_for(feature)
-        features[feature] = {"backend": backend, "name": BACKEND_NAMES[backend], "problem": backend_problem(backend)}
+        state, problem = backend_check(backend)
+        features[feature] = {"backend": backend, "name": BACKEND_NAMES[backend], "state": state, "problem": problem}
     return {
         "features": features,
         "local_model": config.local_model(),

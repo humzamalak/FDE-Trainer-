@@ -500,7 +500,8 @@ def test_local_backend_is_not_ready_while_ollama_is_not_running(page, server):
     expect(page.get_by_label("New exercises runs on")).to_have_value("local")
     expect(card(page, "Which AI answers").locator(".save-status")).to_have_text("Saved. It is in use now.")
     expect(status_cell).to_have_text(NO_OLLAMA)
-    expect(pick.locator("option[value=local]")).to_have_text("local model (not set up)")
+    expect(status_cell.locator(".state-dot.warn")).to_have_count(1)  # orange: set up, but Ollama does not answer
+    expect(pick.locator("option[value=local]")).to_have_text("local model (not working now)")
     with saving(page):
         page.get_by_label("New exercises runs on").select_option("api")
     expect(feature_row(page, "New exercises").locator("td").nth(2)).to_have_text("Ready")

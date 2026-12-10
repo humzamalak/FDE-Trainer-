@@ -39,6 +39,12 @@ const statusLine = () => el("p", { class: "muted small save-status", role: "stat
 
 // ---------- Settings page: which AI answers ----------
 
+// A coloured dot for a ready state: green "ready", orange "warn" (set up, but not working now), red "off".
+const STATE_LABELS = { ready: "Ready", warn: "Needs attention", off: "Not set up" };
+export const stateDot = (st) => el("span", { class: `state-dot ${st || "off"}`, "aria-hidden": "true", title: STATE_LABELS[st] || STATE_LABELS.off });
+// A table cell with the dot and the state in words.
+const stateCell = (st, problem) => el("td", { class: problem ? (st === "warn" ? "warn-text" : "bad-text") : "" }, stateDot(problem ? st : "ready"), problem || "Ready");
+
 // The card where you choose a backend for each feature, the local model and the API key.
 export async function aiCard() {
   const card = el("div", { class: "card" }, el("h2", {}, "Which AI answers"));
@@ -48,14 +54,14 @@ export async function aiCard() {
 
   // Draw the card from the settings `s`. After each successful save it is drawn again from the reply.
   const draw = (s) => {
-    const option = (name) => el("option", { value: name }, s.backends[name].name + (s.backends[name].problem ? " (not set up)" : ""));
+    const option = (name) => el("option", { value: name }, s.backends[name].name + (!s.backends[name].problem ? "" : s.backends[name].state === "warn" ? " (not working now)" : " (not set up)"));
     // One row per feature: the backend picker, and whether that backend is ready.
     const rows = Object.entries(FEATURES).map(([key, label]) => {
       const f = s.features[key];
       const pick = el("select", { class: "select", "aria-label": `${label} runs on` }, Object.keys(s.backends).map(option));
       pick.value = f.backend;
       pick.onchange = async () => { const next = await save({ changes: { [`AI_BACKEND_${key.toUpperCase()}`]: pick.value } }, status); if (next) draw(next); };
-      return el("tr", {}, el("td", {}, label), el("td", {}, pick), el("td", { class: f.problem ? "bad-text" : "" }, f.problem || "Ready"));
+      return el("tr", {}, el("td", {}, label), el("td", {}, pick), stateCell(f.state, f.problem));
     });
 
     // The local model: the ones Ollama has on this computer.
@@ -81,16 +87,18 @@ export async function aiCard() {
       if (next) draw(next);
     };
 
+    const label = (name, text) => el("td", {}, stateDot(s.backends[name].state), text);
     body.replaceChildren(
       el("p", { class: "muted small" }, "Choose where each AI feature runs. A local model and a Claude subscription cost nothing per call. The Claude API costs money per call and gives the best grading."),
       el("table", { class: "result-table" },
         el("thead", {}, el("tr", {}, ["Feature", "Runs on", "Status"].map((h) => el("th", {}, h)))),
         el("tbody", {}, rows)),
       el("table", { class: "result-table" }, el("tbody", {},
-        el("tr", {}, el("td", {}, "Local model"), el("td", {}, local)),
-        el("tr", {}, el("td", {}, "Claude API"), el("td", {}, el("div", { class: "toolbar", style: "margin:0" }, key, keyBtn),
+        el("tr", {}, label("local", "Local model"), el("td", {}, local, s.backends.local.problem && s.local_models?.length ? el("div", { class: "muted small" }, s.backends.local.problem) : "")),
+        el("tr", {}, label("api", "Claude API"), el("td", {}, el("div", { class: "toolbar", style: "margin:0" }, key, keyBtn),
           el("div", { class: "muted small" }, s.api_key_set ? `A key is saved. Model: ${s.api_model}.` : "No key saved. Get one at console.anthropic.com → API keys. It is stored in the .env file on this computer only."))),
-        el("tr", {}, el("td", {}, "Claude subscription"), el("td", {}, s.backends["claude-code"].problem || "Claude Code is installed. Sign in with: claude, then /login.")))));
+        el("tr", {}, label("claude-code", "Claude subscription"), el("td", {}, s.backends["claude-code"].problem || "Claude Code is installed and signed in.")))),
+      el("p", { class: "muted small state-key" }, stateDot("ready"), "Ready ", stateDot("warn"), "Set up, but not working now ", stateDot("off"), "Not set up"));
   };
 
   try { draw(await api("/api/settings")); } catch (e) { body.append(el("p", { class: "muted" }, e.message)); }

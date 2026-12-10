@@ -483,3 +483,14 @@ h2{font-weight:650;letter-spacing:-.01em}
 
 /* code output */
 .output{border-radius:10px}
+
+/* Ready states: green ready, orange set up but not working now, red not set up */
+:root{--warn:#a3560a}
+:root[data-theme="dark"]{--warn:#f0a050}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--warn:#f0a050}}
+.state-dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.45rem;vertical-align:-.05rem;flex-shrink:0;background:var(--bad)}
+.state-dot.ready{background:var(--good)}
+.state-dot.warn{background:var(--warn)}
+.warn-text{color:var(--warn)}
+.state-key .state-dot{margin-left:.6rem}
+.state-key .state-dot:first-child{margin-left:0}

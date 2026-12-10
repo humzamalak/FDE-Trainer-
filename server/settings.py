@@ -125,16 +125,20 @@ def read() -> dict:
     """Everything the Settings page and the first-run guide show. No secret values."""
     ai = llm.status()
     models = local_models()
-    backends = {name: {"name": llm.BACKEND_NAMES[name], "problem": llm.backend_problem(name)} for name in llm.BACKENDS}
+    backends = {}
+    for name in llm.BACKENDS:
+        state, problem = llm.backend_check(name)
+        backends[name] = {"name": llm.BACKEND_NAMES[name], "state": state, "problem": problem}
     # A model name alone does not make the local backend ready: Ollama must answer and have that model.
-    if backends["local"]["problem"] is None:
+    local = backends["local"]
+    if local["problem"] is None:
         if models is None:
-            backends["local"]["problem"] = "Ollama is not running. Start it, then reload this page."
+            local.update(state="warn", problem="Ollama is not running. Start it, then reload this page.")
         elif config.local_model() not in {m["name"] for m in models}:
-            backends["local"]["problem"] = f"The model {config.local_model()} is not downloaded. Choose one from the list."
+            local.update(state="warn", problem=f"The model {config.local_model()} is not downloaded. Choose one from the list.")
     for feature in ai["features"].values():
         if feature["backend"] == "local":
-            feature["problem"] = backends["local"]["problem"]
+            feature["state"], feature["problem"] = local["state"], local["problem"]
     return {
         "features": ai["features"],
         "backends": backends,
